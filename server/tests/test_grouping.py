@@ -52,3 +52,13 @@ def test_empty_input():
     groups, stats = group_lines([])
     assert groups == []
     assert stats.lines == 0
+
+
+def test_vertical_bubbles_do_not_merge_across_a_gap():
+    # Two narrow tategaki columns 50 px apart belong to separate bubbles.
+    lines = [
+        line("日本語の縦書きです", 282, 88, 35, 291, direction="vertical"),
+        line("右から左へ読みます", 561, 109, 37, 291, direction="vertical"),
+    ]
+    groups, _ = group_lines(lines)
+    assert len(groups) == 2

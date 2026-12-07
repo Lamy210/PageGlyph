@@ -50,3 +50,17 @@ def test_wrap_cjk_by_character():
     font = font_for(ImageSettings(), 20, cjk=True)
     lines = _wrap_horizontal("日本語のテキストを折り返します", font, 60)
     assert len(lines) > 1
+
+
+def test_horizontal_translation_of_vertical_column_gets_bubble_width():
+    from pageglyph.image.render import _expand_to_bubble
+
+    image = Image.new("RGB", (400, 400), (238, 235, 226))
+    from PIL import ImageDraw
+
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((50, 40, 300, 360), radius=20, fill="white", outline="black", width=3)
+    draw.text((150, 80), "あ", fill="black")
+    group = make_group("あ" * 6, "It is vertical writing", Rect(150, 80, 30, 200))
+    target = _expand_to_bubble(image, group.rect)
+    assert target.width > group.rect.width * 3
