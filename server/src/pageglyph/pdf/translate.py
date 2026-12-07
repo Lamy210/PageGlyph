@@ -5,7 +5,6 @@ from __future__ import annotations
 import io
 import logging
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from typing import Any
 
@@ -73,15 +72,10 @@ def translate_pdf(
             )
         return index, image
 
-    workers = 2 if page_count > 1 else 1
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = {pool.submit(render, index): index for index in range(page_count)}
-        rendered: dict[int, Image.Image] = {}
-        for future in as_completed(futures):
-            index, image = future.result()
-            rendered[index] = image
-
-    ordered = [rendered[index] for index in range(page_count)]
+    # PDFium objects are not safe to share across rendering threads.  Render
+    # sequentially; translation is the dominant cost for typical pages, and a
+    # process-based renderer can be added later without changing the API.
+    ordered = [render(index)[1] for index in range(page_count)]
     for index, image in enumerate(ordered):
         decoded = DecodedImage(
             image=image,

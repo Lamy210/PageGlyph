@@ -34,8 +34,9 @@ def _error(message: str, status_code: int = 502, kind: str = "upstream_error") -
 async def models(pipeline: PipelineDep, auth: AuthDep) -> dict[str, Any]:
     del auth
     try:
-        model = pipeline.translator.model or "pageglyph"
-        engine = pipeline.translator.name
+        info = pipeline.engine_info()
+        model = info.get("model") or "pageglyph"
+        engine = info.get("translation") or "none"
     except Exception:
         model, engine = "pageglyph", "none"
     return {
