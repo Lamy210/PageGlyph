@@ -180,6 +180,7 @@ class Pipeline:
         context: str = "",
         output_format: str | None = None,
         progress: ProgressCallback | None = None,
+        no_cache: bool = False,
     ) -> PageResult:
         def report(stage: str, done: int = 0, total: int = 1) -> None:
             if progress is not None:
@@ -208,7 +209,7 @@ class Pipeline:
             json.dumps(self.settings.ocr.model_dump(), sort_keys=True),
         )
         report("cache")
-        if self.cache.enabled:
+        if self.cache.enabled and not no_cache:
             cached = self.cache.get_image(render_key)
             if cached is not None and cached[2]:
                 image_bytes, media_type, meta_raw = cached
@@ -271,6 +272,7 @@ class Pipeline:
                 target_lang=target,
                 translator=translator,
                 context=context or template,
+                use_cache=not no_cache,
             )
             translate_ms = (time.perf_counter() - translate_started) * 1000
             for group, text in zip(groups, translated, strict=False):
@@ -310,7 +312,7 @@ class Pipeline:
                 "render_ms": round(render_ms, 1),
             },
         )
-        if image_bytes and self.cache.enabled:
+        if image_bytes and self.cache.enabled and not no_cache:
             self.cache.put_image(
                 render_key,
                 image_bytes,
