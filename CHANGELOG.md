@@ -4,6 +4,17 @@ All notable changes to PageGlyph are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] — 2026-12-08
+
+### Fixed
+
+- Long webtoon strips are OCR'd in overlapping native-resolution tiles. This
+  fixes B/E substitutions on tall long webtoon pages (`PIP THB SUN RSB` →
+  `DID THE SUN RISE`).
+- `ocr.provider = "hybrid"` uses Apple Vision for Latin-only portrait images.
+- Render cache keys now change with the version, so the fix cannot be masked by
+  an older cached translation.
+
 ## [0.1.1] — 2026-12-08
 
 ### Added
