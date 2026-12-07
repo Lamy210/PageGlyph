@@ -46,6 +46,9 @@ class ServerSettings(BaseModel):
     tls_key: str = ""
     #: Log request metadata only; never log image bytes or source text.
     access_log: bool = True
+    #: Include source/target previews in /api/v1/status and recent history.
+    #: Disable before screen sharing or on a shared workstation.
+    status_preview: bool = True
 
     @field_validator("port")
     @classmethod
@@ -67,6 +70,9 @@ class OcrSettings(BaseModel):
     group_lines: bool = True
     #: Vertical Japanese/Chinese support (rotate tall crops before recognition).
     vertical: bool = True
+    #: Re-run OCR on individual Latin lines from very long tiled strips.  This
+    #: fixes small-caps confusions (B/E) at the cost of extra OCR calls.
+    line_reocr: bool = True
     tesseract_cmd: str = "tesseract"
     rapidocr_det_model: str = ""
     rapidocr_rec_model: str = ""

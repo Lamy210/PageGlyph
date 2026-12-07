@@ -170,3 +170,25 @@ def test_pdf_translation(pipeline, settings, sample_image):
     assert output.startswith(b"%PDF")
     assert len(pages) == 1
     assert pages[0].boxes > 0
+
+
+def test_tiled_ocr_can_refine_latin_lines():
+    from PIL import Image
+
+    from pageglyph.core.types import OcrResult, Rect, TextLine
+    from pageglyph.ocr.base import OcrEngine
+
+    class RefiningEngine(OcrEngine):
+        name = "refining"
+        line_reocr = True
+
+        def _recognize(self, image, languages):
+            text = "WRONG" if image.height > 300 else "RIGHT"
+            return OcrResult(
+                lines=[TextLine(text=text, rect=Rect(10, 10, 100, 20), score=0.9)],
+                engine=self.name,
+            )
+
+    result = RefiningEngine().recognize(Image.new("RGB", (690, 8785)), ["en"], max_side=3000)
+    assert result.engine.startswith("tiled:")
+    assert result.lines[0].text == "RIGHT"

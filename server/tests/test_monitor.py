@@ -69,3 +69,14 @@ def test_snapshot_does_not_expose_mutable_meta():
     snapshot = monitor.snapshot()
     monitor.update(request_id, preview=["new"])
     assert snapshot["active"][0]["meta"]["preview"] == ["old"]
+
+
+def test_previews_can_be_disabled():
+    monitor = Monitor(store_previews=False)
+    request_id = monitor.begin("/api/v1/translate/image")
+    monitor.update(request_id, preview=["secret"], width=100)
+    active = monitor.snapshot()["active"][0]["meta"]
+    assert "preview" not in active
+    assert active["width"] == 100
+    monitor.finish(request_id, success=True, summary={"pages": 1, "preview": ["secret"]})
+    assert "preview" not in monitor.snapshot()["recent"][0]["summary"]

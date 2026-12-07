@@ -45,7 +45,7 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
         app.state.settings = settings
         app.state.pipeline = pipeline or Pipeline(settings)
         app.state.metrics = Metrics()
-        app.state.monitor = Monitor()
+        app.state.monitor = Monitor(store_previews=settings.server.status_preview)
         log.info(
             "PageGlyph %s listening on %s:%s (ocr=%s, translate=%s)",
             __version__,
@@ -70,7 +70,7 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
     )
     app.state.settings = settings
     app.state.metrics = Metrics()
-    app.state.monitor = Monitor()
+    app.state.monitor = Monitor(store_previews=settings.server.status_preview)
 
     app.add_middleware(
         CORSMiddleware,
@@ -107,12 +107,26 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
         metrics.observe("request_duration", elapsed)
         if response.status_code >= 500:
             metrics.inc("requests_errors_total")
+        summary = getattr(request.state, "monitor_summary", None) or {}
         monitor.finish(
             request_id,
             success=response.status_code < 400,
             stage="done",
-            summary=getattr(request.state, "monitor_summary", None),
+            summary=summary,
         )
+        pages = int(summary.get("pages") or 0)
+        if pages > 0 and not summary.get("cached") and not summary.get("diagnostic"):
+            try:
+                request.app.state.pipeline.cache.record_page(
+                    kind=path,
+                    pages=pages,
+                    seconds=elapsed,
+                    engine=str(summary.get("engine") or ""),
+                    model=str(summary.get("model") or ""),
+                    success=response.status_code < 400,
+                )
+            except Exception:
+                log.debug("page statistics write failed", exc_info=True)
         response.headers["X-PageGlyph-Version"] = __version__
         response.headers["Access-Control-Allow-Private-Network"] = "true"
         response.headers["X-Content-Type-Options"] = "nosniff"

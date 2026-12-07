@@ -47,6 +47,18 @@ def test_translate_image_native(client, sample_image):
     assert body["imgMap"]["boxes"]
 
 
+def test_status_uses_persisted_page_stats(client, sample_image):
+    response = client.post(
+        "/api/v1/translate/image",
+        files={"image": ("test.png", sample_image, "image/png")},
+        data={"sourceLang": "ja", "targetLang": "en"},
+    )
+    assert response.status_code == 200
+    stats = client.get("/api/v1/status").json()["pageStats"]
+    assert stats["samples"] >= 1
+    assert stats["pages"] >= 1
+
+
 def test_openai_models(client):
     body = client.get("/v1/models").json()
     assert body["object"] == "list"

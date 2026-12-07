@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
@@ -86,9 +87,54 @@ class OcrEngine(ABC):
                     )
                     line.polygon = [(x + start, y) for x, y in line.polygon]
                 lines.append(line)
-        return OcrResult(
-            lines=_dedupe_lines(lines), engine="tiled:" + "+".join(sorted(engine_names))
-        )
+        lines = _dedupe_lines(lines)
+        if getattr(self, "line_reocr", False) and lines:
+            lines = self._refine_tiled_lines(image, languages, lines)
+        return OcrResult(lines=lines, engine="tiled:" + "+".join(sorted(engine_names)))
+
+    def _refine_tiled_lines(
+        self, image: Image.Image, languages: list[str], lines: list[TextLine]
+    ) -> list[TextLine]:
+        """Re-OCR individual Latin lines with a tight crop.
+
+        Whole-strip detection gives the recogniser too much context; small caps
+        can become B/E substitutions.  A crop with the line and a small pad is
+        more accurate.  Japanese/CJK-only lines are skipped because their
+        column orientation is already handled by the full strip.
+        """
+        refined: list[TextLine] = []
+        for line in lines:
+            if not re.search(r"[A-Za-z]", line.text) or line.rect.height > 96:
+                refined.append(line)
+                continue
+            pad = max(3, line.rect.height // 3)
+            rect = line.rect.expand(pad)
+            crop = image.crop(
+                (
+                    max(0, rect.x),
+                    max(0, rect.y),
+                    min(image.width, rect.right),
+                    min(image.height, rect.bottom),
+                )
+            )
+            if crop.width < 8 or crop.height < 8:
+                refined.append(line)
+                continue
+            try:
+                part = self._recognize(crop, languages)
+            except Exception:
+                refined.append(line)
+                continue
+            if len(part.lines) != 1:
+                refined.append(line)
+                continue
+            candidate = part.lines[0]
+            if candidate.text.strip() and candidate.score >= line.score - 0.03:
+                line.text = candidate.text.strip()
+                line.score = candidate.score
+                line.direction = candidate.direction
+            refined.append(line)
+        return refined
 
 
 def _needs_tiling(image: Image.Image, max_side: int) -> bool:

@@ -30,6 +30,7 @@ def build_ocr(settings: OcrSettings) -> OcrEngine:
         raise ValueError(f"unknown OCR provider: {settings.provider!r}")
 
     rapid = _rapid(settings)
+    rapid.line_reocr = settings.line_reocr
     if not rapid.available:
         vision = _vision(settings)
         if vision.available:
@@ -68,4 +69,8 @@ def _hybrid(settings: OcrSettings) -> OcrEngine | None:
         return None
     from .hybrid import HybridOcrEngine
 
-    return HybridOcrEngine(fast=vision, robust=rapid)
+    hybrid = HybridOcrEngine(fast=vision, robust=rapid)
+    hybrid.line_reocr = settings.line_reocr
+    vision.line_reocr = settings.line_reocr
+    rapid.line_reocr = settings.line_reocr
+    return hybrid
