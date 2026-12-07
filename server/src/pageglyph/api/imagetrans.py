@@ -240,6 +240,7 @@ async def translate_region(
                 source_lang=source_lang,
                 target_lang=target_lang,
                 progress=progress_callback(request),
+                on_details=details_callback(request),
             ),
             timeout=settings.server.request_timeout_s,
         )

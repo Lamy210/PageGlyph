@@ -68,7 +68,10 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const STAGES = { cache: "Cache lookup", cached: "Cache hit", ocr: "OCR", group: "Grouping", translate: "Translation", render: "Typesetting", pdf: "PDF page", batch: "Batch", done: "Done", starting: "Starting" };
-function fmt(ms) { return ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : Math.round(ms) + " ms"; }
+function fmt(ms) {
+  if (ms >= 60000) return Math.floor(ms / 60000) + "m " + Math.round((ms % 60000) / 1000) + "s";
+  return ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : Math.round(ms) + " ms";
+}
 function esc(value) { return String(value ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 
 async function refresh() {

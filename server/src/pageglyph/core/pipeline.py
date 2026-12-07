@@ -87,6 +87,18 @@ class Pipeline:
     def last_error(self) -> str:
         return self._last_error
 
+    def engine_info(self) -> dict[str, str]:
+        """Report engines without initialising a model just to answer status."""
+        ocr = getattr(self._ocr, "name", None) or self.settings.ocr.provider or "auto"
+        translator = self._translator
+        if translator is not None:
+            translation = translator.name
+            model = translator.model
+        else:
+            translation = self.settings.translate.provider or "auto"
+            model = self.settings.translate.model
+        return {"ocr": str(ocr), "translation": str(translation), "model": str(model)}
+
     # -- OCR -----------------------------------------------------------
     def ocr_image(
         self,
@@ -371,13 +383,32 @@ class Pipeline:
         target_lang: str = "",
         translator: Translator | None = None,
         progress: ProgressCallback | None = None,
+        on_details: DetailsCallback | None = None,
     ) -> dict[str, Any]:
         if progress:
             progress("ocr", 0, 1)
         decoded = data if isinstance(data, DecodedImage) else decode_image(data)
+        if on_details:
+            on_details(
+                {
+                    "width": decoded.width,
+                    "height": decoded.height,
+                    "sourceLang": normalize(source_lang),
+                    "targetLang": normalize(target_lang or self.settings.translate.target_lang),
+                    "page": 1,
+                    "pages": 1,
+                }
+            )
         ocr_result = self.ocr_image(decoded, source_lang=source_lang, cache=False)
         source_text = " ".join(line.text for line in ocr_result.lines if line.text).strip()
         target = normalize(target_lang or self.settings.translate.target_lang)
+        if on_details:
+            on_details(
+                {
+                    "ocrLines": len(ocr_result.lines),
+                    "preview": [source_text[:180]] if source_text else [],
+                }
+            )
         targets: list[dict[str, str]] = []
         if source_text:
             if progress:
@@ -390,6 +421,8 @@ class Pipeline:
                 use_cache=True,
             )
             targets.append({"engine": translator.name, "text": translations[0]})
+            if on_details:
+                on_details({"targets": [translations[0][:180]]})
         return {
             "source": source_text,
             "target": targets,
