@@ -1,0 +1,30 @@
+PageGlyph
+Copyright 2026 PageGlyph contributors
+
+This product includes software developed by third parties. The project code is
+licensed under the Apache License, Version 2.0. Model weights and optional
+external tools are licensed separately by their authors.
+
+Runtime dependencies (representative; see pyproject.toml for versions):
+- FastAPI, Starlette, Pydantic, Uvicorn — MIT / BSD-3-Clause / Apache-2.0
+- Pillow — MIT-CMU
+- OpenCV — Apache-2.0 (opencv-python-headless)
+- NumPy — BSD-3-Clause
+- RapidOCR — Apache-2.0
+- ONNX Runtime — MIT
+- pypdfium2 / PDFium — Apache-2.0 / BSD-3-Clause
+- Jinja2 — BSD-3-Clause
+- httpx — BSD-3-Clause
+- MLX / mlx-lm — MIT (optional)
+- PyObjC — MIT (optional, macOS)
+
+Default model families:
+- PP-OCRv6 (PaddleOCR) — Apache-2.0
+- Hy-MT3 (Tencent) — Apache-2.0
+- Qwen3 (Alibaba) — Apache-2.0
+
+Compatibility note: "ImageTrans" is a product of BasicCAT. PageGlyph implements
+a compatible public HTTP interface for interoperability and is not affiliated
+with or endorsed by BasicCAT. No GPL ImageTrans extension code is included.
+
+See docs/research/2026-12-ocr-mt-licensing.md for the full licence analysis.
