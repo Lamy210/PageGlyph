@@ -49,6 +49,20 @@ jobs:
       - name: OCR integration
         run: pytest -m "ocr or integration" -q
 
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: extension
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm test
+          npm run build
+
   docker:
     runs-on: ubuntu-latest
     steps:

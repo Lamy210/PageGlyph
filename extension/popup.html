@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PageGlyph</title>
+  <link rel="stylesheet" href="ui.css">
+  <style>body { width: 330px; }</style>
+</head>
+<body>
+<main>
+  <h1>Page<span>Glyph</span></h1>
+  <p class="sub">Local-first page translation</p>
+
+  <div class="row">
+    <button class="primary" id="translate" style="flex:1">Translate page</button>
+    <button id="revert">Revert</button>
+  </div>
+  <p class="status" id="status"></p>
+
+  <div class="card">
+    <div class="row">
+      <label style="flex:1">Source
+        <select id="source">
+          <option value="auto">Auto</option>
+          <option value="ja">Japanese</option>
+          <option value="en">English</option>
+          <option value="zh">Chinese</option>
+          <option value="ko">Korean</option>
+          <option value="fr">French</option>
+          <option value="de">German</option>
+          <option value="es">Spanish</option>
+        </select>
+      </label>
+      <label style="flex:1">Target
+        <select id="target">
+          <option value="en">English</option>
+          <option value="ja">Japanese</option>
+          <option value="zh">Chinese</option>
+          <option value="ko">Korean</option>
+          <option value="en">English</option>
+          <option value="fr">French</option>
+          <option value="de">German</option>
+          <option value="es">Spanish</option>
+        </select>
+      </label>
+    </div>
+    <label class="check"><input type="checkbox" id="text"> Translate text</label>
+    <label class="check"><input type="checkbox" id="images"> Translate images</label>
+    <label class="check"><input type="checkbox" id="canvas"> Translate canvas</label>
+    <label class="check"><input type="checkbox" id="svg"> Translate SVG text</label>
+    <div class="row">
+      <label style="flex:1">Mode
+        <select id="mode">
+          <option value="replace">Replace inline</option>
+          <option value="bilingual">Show both</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <footer>
+    <span id="server">checking…</span>
+    <a href="#" id="options">Settings</a>
+  </footer>
+</main>
+<script src="lib/shared.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>
