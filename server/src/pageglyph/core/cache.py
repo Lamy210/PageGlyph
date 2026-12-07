@@ -1,0 +1,272 @@
+"""SQLite cache for OCR, translations and rendered images.
+
+The cache never leaves the machine.  Keys are SHA-256 digests, so the database
+itself does not expose filenames.  Source text is stored so that translation
+can be reused; users can disable caching or delete the database at any time.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+import threading
+import time
+from collections.abc import Iterable
+from pathlib import Path
+
+from pageglyph.core.types import OcrResult, TextLine
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS translations (
+    key TEXT PRIMARY KEY,
+    engine TEXT NOT NULL,
+    model TEXT NOT NULL,
+    source_lang TEXT NOT NULL,
+    target_lang TEXT NOT NULL,
+    source TEXT NOT NULL,
+    translated TEXT NOT NULL,
+    created REAL NOT NULL,
+    hits INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_translations_created ON translations(created);
+
+CREATE TABLE IF NOT EXISTS ocr (
+    key TEXT PRIMARY KEY,
+    engine TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    created REAL NOT NULL,
+    hits INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS images (
+    key TEXT PRIMARY KEY,
+    media_type TEXT NOT NULL,
+    payload BLOB NOT NULL,
+    meta TEXT NOT NULL DEFAULT '',
+    created REAL NOT NULL,
+    hits INTEGER NOT NULL DEFAULT 0
+);
+"""
+
+
+def digest(*parts: object) -> str:
+    hasher = hashlib.sha256()
+    for part in parts:
+        if isinstance(part, bytes):
+            hasher.update(part)
+        else:
+            hasher.update(str(part).encode("utf-8", "replace"))
+        hasher.update(b"\x1f")
+    return hasher.hexdigest()
+
+
+class Cache:
+    def __init__(self, path: Path, *, enabled: bool = True, ttl_days: int = 0) -> None:
+        self.path = path
+        self.enabled = enabled
+        self.ttl_days = ttl_days
+        self._local = threading.local()
+        if enabled:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with self.connection() as conn:
+                conn.executescript(SCHEMA)
+                columns = {row[1] for row in conn.execute("PRAGMA table_info(images)")}
+                if "meta" not in columns:
+                    conn.execute("ALTER TABLE images ADD COLUMN meta TEXT NOT NULL DEFAULT ''")
+                conn.commit()
+
+    def connection(self) -> sqlite3.Connection:
+        conn = getattr(self._local, "conn", None)
+        if conn is None:
+            conn = sqlite3.connect(self.path, timeout=30, check_same_thread=False)
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
+            self._local.conn = conn
+        return conn
+
+    # -- translations -------------------------------------------------
+    def get_translations(
+        self,
+        engine: str,
+        model: str,
+        source_lang: str,
+        target_lang: str,
+        texts: Iterable[str],
+        variant: str = "",
+    ) -> dict[str, str]:
+        if not self.enabled:
+            return {}
+        text_list = list(texts)
+        if not text_list:
+            return {}
+        conn = self.connection()
+        found: dict[str, str] = {}
+        for text in text_list:
+            key = digest("t", engine, model, source_lang, target_lang, variant, text)
+            row = conn.execute(
+                "SELECT translated FROM translations WHERE key = ?", (key,)
+            ).fetchone()
+            if row:
+                found[text] = row[0]
+                conn.execute("UPDATE translations SET hits = hits + 1 WHERE key = ?", (key,))
+        conn.commit()
+        return found
+
+    def put_translations(
+        self,
+        engine: str,
+        model: str,
+        source_lang: str,
+        target_lang: str,
+        pairs: dict[str, str],
+        variant: str = "",
+    ) -> None:
+        if not self.enabled or not pairs:
+            return
+        now = time.time()
+        rows = [
+            (
+                digest("t", engine, model, source_lang, target_lang, variant, source),
+                engine,
+                model,
+                source_lang,
+                target_lang,
+                source,
+                translated,
+                now,
+            )
+            for source, translated in pairs.items()
+        ]
+        conn = self.connection()
+        conn.executemany(
+            "INSERT INTO translations(key,engine,model,source_lang,target_lang,source,translated,created) "
+            "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET translated=excluded.translated, created=excluded.created",
+            rows,
+        )
+        conn.commit()
+
+    # -- OCR ----------------------------------------------------------
+    def get_ocr(self, key: str) -> OcrResult | None:
+        if not self.enabled:
+            return None
+        conn = self.connection()
+        row = conn.execute("SELECT payload FROM ocr WHERE key = ?", (key,)).fetchone()
+        if not row:
+            return None
+        conn.execute("UPDATE ocr SET hits = hits + 1 WHERE key = ?", (key,))
+        conn.commit()
+        try:
+            data = json.loads(row[0])
+        except (TypeError, json.JSONDecodeError):
+            return None
+        lines = [
+            TextLine(
+                text=item["text"],
+                rect=_rect(item["rect"]),
+                polygon=[tuple(p) for p in item.get("polygon", [])],
+                score=float(item.get("score", 1.0)),
+                direction=item.get("direction", "horizontal"),
+            )
+            for item in data.get("lines", [])
+        ]
+        return OcrResult(lines=lines, engine=data.get("engine", "cache"), elapsed_ms=0.0)
+
+    def put_ocr(self, key: str, result: OcrResult) -> None:
+        if not self.enabled:
+            return
+        payload = json.dumps(
+            {
+                "engine": result.engine,
+                "lines": [
+                    {
+                        "text": line.text,
+                        "rect": [line.rect.x, line.rect.y, line.rect.width, line.rect.height],
+                        "polygon": line.polygon,
+                        "score": line.score,
+                        "direction": line.direction,
+                    }
+                    for line in result.lines
+                ],
+            },
+            ensure_ascii=False,
+        )
+        conn = self.connection()
+        conn.execute(
+            "INSERT INTO ocr(key,engine,payload,created) VALUES(?,?,?,?) "
+            "ON CONFLICT(key) DO UPDATE SET payload=excluded.payload, created=excluded.created",
+            (key, result.engine, payload, time.time()),
+        )
+        conn.commit()
+
+    # -- rendered images ---------------------------------------------
+    def get_image(self, key: str) -> tuple[bytes, str, str] | None:
+        if not self.enabled:
+            return None
+        conn = self.connection()
+        row = conn.execute(
+            "SELECT payload, media_type, meta FROM images WHERE key = ?", (key,)
+        ).fetchone()
+        if not row:
+            return None
+        conn.execute("UPDATE images SET hits = hits + 1 WHERE key = ?", (key,))
+        conn.commit()
+        return bytes(row[0]), str(row[1]), str(row[2] or "")
+
+    def put_image(self, key: str, payload: bytes, media_type: str, meta: str = "") -> None:
+        if not self.enabled:
+            return
+        conn = self.connection()
+        conn.execute(
+            "INSERT INTO images(key,media_type,payload,meta,created) VALUES(?,?,?,?,?) "
+            "ON CONFLICT(key) DO UPDATE SET payload=excluded.payload, media_type=excluded.media_type, meta=excluded.meta, created=excluded.created",
+            (key, media_type, payload, meta, time.time()),
+        )
+        conn.commit()
+
+    # -- maintenance --------------------------------------------------
+    def stats(self) -> dict[str, object]:
+        if not self.enabled:
+            return {"enabled": False}
+        conn = self.connection()
+        result: dict[str, object] = {"enabled": True, "path": str(self.path)}
+        for table in ("translations", "ocr", "images"):
+            row = conn.execute(f"SELECT COUNT(*), COALESCE(SUM(hits),0) FROM {table}").fetchone()
+            result[table] = {"entries": int(row[0]), "hits": int(row[1])}
+        return result
+
+    def prune(self, days: int | None = None) -> int:
+        if not self.enabled:
+            return 0
+        ttl = self.ttl_days if days is None else days
+        if ttl <= 0:
+            return 0
+        cutoff = time.time() - ttl * 86400
+        conn = self.connection()
+        removed = 0
+        for table in ("translations", "ocr", "images"):
+            cursor = conn.execute(f"DELETE FROM {table} WHERE created < ?", (cutoff,))
+            removed += cursor.rowcount
+        conn.commit()
+        return removed
+
+    def clear(self) -> None:
+        if not self.enabled:
+            return
+        conn = self.connection()
+        for table in ("translations", "ocr", "images"):
+            conn.execute(f"DELETE FROM {table}")
+        conn.commit()
+        conn.execute("VACUUM")
+
+    def close(self) -> None:
+        conn = getattr(self._local, "conn", None)
+        if conn is not None:
+            conn.close()
+            self._local.conn = None
+
+
+def _rect(values: list[int]) -> Rect:  # noqa: F821 - imported lazily to avoid cycle
+    from pageglyph.core.types import Rect
+
+    return Rect(int(values[0]), int(values[1]), int(values[2]), int(values[3]))

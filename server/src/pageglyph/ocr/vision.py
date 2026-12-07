@@ -1,0 +1,108 @@
+"""Apple Vision OCR backend (macOS only).
+
+Uses the on-device Vision framework, which is fast, private and has strong
+Japanese/Latin accuracy.  It is optional; RapidOCR remains the portable
+default.  Vertical CJK is handled best by RapidOCR, so the automatic backend
+chooser prefers RapidOCR for vertical manga sources.
+"""
+
+from __future__ import annotations
+
+import logging
+
+from PIL import Image
+
+from pageglyph.core.types import OcrResult, Rect, TextLine
+
+from .base import OcrEngine, estimate_vertical
+
+log = logging.getLogger(__name__)
+
+_VISION_LANGS = {
+    "ja": "ja-JP",
+    "en": "en-US",
+    "zh": "zh-Hans",
+    "zh-Hant": "zh-Hant",
+    "ko": "ko-KR",
+    "fr": "fr-FR",
+    "de": "de-DE",
+    "es": "es-ES",
+    "pt": "pt-BR",
+    "it": "it-IT",
+    "ru": "ru-RU",
+    "uk": "uk-UA",
+    "ar": "ar-SA",
+    "vi": "vi-VN",
+    "th": "th-TH",
+}
+
+
+class VisionOcrEngine(OcrEngine):
+    name = "vision"
+
+    def __init__(self, *, min_score: float = 0.3) -> None:
+        self.min_score = min_score
+
+    @property
+    def available(self) -> bool:
+        try:
+            import Vision  # noqa: F401
+        except Exception:
+            return False
+        return True
+
+    def _recognize(self, image: Image.Image, languages: list[str]) -> OcrResult:
+        import io
+
+        import Vision
+        from Foundation import NSData
+
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+        data = buffer.getvalue()
+        request = Vision.VNRecognizeTextRequest.alloc().init()
+        request.setRecognitionLevel_(Vision.VNRequestTextRecognitionLevelAccurate)
+        request.setUsesLanguageCorrection_(True)
+        if languages:
+            codes = [_VISION_LANGS.get(lang, lang) for lang in languages for _ in [0]]
+            request.setRecognitionLanguages_(codes)
+        handler = Vision.VNImageRequestHandler.alloc().initWithData_options_(
+            NSData.dataWithBytes_length_(data, len(data)), None
+        )
+        ok, error = handler.performRequests_error_([request], None)
+        if not ok:
+            raise RuntimeError(f"Vision OCR failed: {error}")
+
+        width, height = image.size
+        lines: list[TextLine] = []
+        for observation in request.results() or []:
+            candidates = observation.topCandidates_(1)
+            if not candidates:
+                continue
+            candidate = candidates[0]
+            text = str(candidate.string()).strip()
+            score = float(candidate.confidence())
+            if not text or score < self.min_score:
+                continue
+            bbox = observation.boundingBox()
+            x = float(bbox.origin.x) * width
+            y = (1.0 - float(bbox.origin.y) - float(bbox.size.height)) * height
+            w = float(bbox.size.width) * width
+            h = float(bbox.size.height) * height
+            rect = Rect(round(x), round(y), max(1, round(w)), max(1, round(h)))
+            direction = "vertical" if estimate_vertical(text, rect) else "horizontal"
+            lines.append(
+                TextLine(
+                    text=text,
+                    rect=rect,
+                    polygon=[
+                        (rect.x, rect.y),
+                        (rect.right, rect.y),
+                        (rect.right, rect.bottom),
+                        (rect.x, rect.bottom),
+                    ],
+                    score=score,
+                    direction=direction,
+                )
+            )
+        return OcrResult(lines=lines, engine=self.name)
