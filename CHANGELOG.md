@@ -4,6 +4,18 @@ All notable changes to PageGlyph are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] — 2026-12-08
+
+### Added
+
+- Live `/status` dashboard and `/api/v1/status` with active OCR → translate →
+  render stages, recent requests, cache counters and engine information.
+- Gemma 4 12B / E4B / 26B-A4B in the model catalogue (Ollama); automatic
+  thinking-off (`reasoning_effort: none`) for Gemma 4 translation.
+- Local Gemma 4 comparison and Apple M4 benchmarks.
+- Gemini OpenAI-compatible base URL (`/v1beta/openai`) support.
+- Vertical-source bubble grouping and horizontal typesetting fixes.
+
 ## [Unreleased]
 
 ### Added
