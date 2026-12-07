@@ -237,7 +237,7 @@ class Pipeline:
 
         report("ocr")
         ocr_started = time.perf_counter()
-        ocr_result = self.ocr_image(decoded, source_lang=source)
+        ocr_result = self.ocr_image(decoded, source_lang=source, cache=not no_cache)
         ocr_ms = (time.perf_counter() - ocr_started) * 1000
         if source == "auto":
             joined = " ".join(line.text for line in ocr_result.lines)
