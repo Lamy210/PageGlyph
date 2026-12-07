@@ -125,10 +125,12 @@ image ──▶ decode/EXIF ──▶ OCR (PP-OCRv6 / Vision)
   columns). Apple Vision and Tesseract are optional.
 - **Translation:** MLX in-process (Apple Silicon), Ollama, LM Studio, llama.cpp,
   vLLM or any OpenAI-compatible server.
-- **Model guidance:** Hy-MT3 (Apache-2.0, translation-specialised) first;
-  Qwen3-4B-Instruct as the automatic MLX fallback. Restricted licences
-  (TranslateGemma, NLLB, SakuraLLM, Hunyuan-MT 2025) are never downloaded by
-  default.
+- **Model guidance:** Hy-MT3-1.8B is the fast default (Apache-2.0);
+  Hy-MT3-7B is the quality upgrade. Gemma 4 12B (Apache-2.0) gives stronger
+  nuance at ~20 s/page, and Gemma 4 E4B is the faster Gemma option. Qwen3 is
+  the automatic MLX fallback. Restricted licences (TranslateGemma, NLLB,
+  SakuraLLM, old Hunyuan-MT) are never downloaded by default.
+  See `docs/benchmarks/2026-12-08-gemma4-local.md`.
 - **PDF:** PDFium via `pypdfium2` (no AGPL PyMuPDF, no GPL Poppler).
 - **Cache:** SQLite (WAL) for OCR and translations.
 

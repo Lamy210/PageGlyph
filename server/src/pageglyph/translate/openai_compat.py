@@ -84,6 +84,11 @@ class OpenAICompatibleTranslator(Translator):
         self.allow_external = allow_external
         self.json_mode = json_mode
         self.prompt_profile = prompt_profile or ("hymt" if is_hymt_model(model) else "generic")
+        # Gemma 4 enables thinking by default.  Translation wants the answer,
+        # not a reasoning trace (and a small token budget can otherwise return
+        # an empty string).  Ollama's OpenAI surface honours this field.
+        if "gemma4" in model.lower() or "gemma-4" in model.lower():
+            self.extra_body.setdefault("reasoning_effort", "none")
         if provider_label:
             self.name = provider_label
         if not allow_external and not is_local_url(base_url):
