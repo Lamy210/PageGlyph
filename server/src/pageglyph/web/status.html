@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PageGlyph — processing status</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  .active-card { border-left: 3px solid var(--accent); }
+  .progress { height: .55rem; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: .55rem; }
+  .progress > span { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+  .stage { font-weight: 600; }
+  .mono { font-variant-numeric: tabular-nums; }
+  .ok { color: var(--accent); }
+  .err { color: #b3403a; }
+  .grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 1rem; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Page<span>Glyph</span></div>
+  <div class="grow"></div>
+  <span class="badge" id="engine">connecting…</span>
+  <a class="badge" href="/" style="text-decoration:none">Workbench</a>
+</header>
+<main>
+  <h1>Processing status</h1>
+  <p class="lede">Live view of local OCR, translation, PDF and batch work. Refreshes every second; nothing is sent off-device.</p>
+
+  <div class="grid">
+    <section>
+      <div class="card">
+        <h3 style="margin-top:0">Active</h3>
+        <div id="active"><p class="hint">Idle — waiting for work.</p></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Recent requests</h3>
+        <table>
+          <thead><tr><th>Time</th><th>Kind</th><th>Result</th><th>Elapsed</th><th>Details</th></tr></thead>
+          <tbody id="recent"><tr><td colspan="5" class="hint">No requests yet.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <section>
+      <div class="card">
+        <h3 style="margin-top:0">Runtime</h3>
+        <table>
+          <tbody>
+            <tr><th>OCR</th><td id="ocr">—</td></tr>
+            <tr><th>Translation</th><td id="translation">—</td></tr>
+            <tr><th>Model</th><td id="model" style="word-break:break-all">—</td></tr>
+            <tr><th>Uptime</th><td id="uptime" class="mono">—</td></tr>
+            <tr><th>Requests</th><td id="counters" class="mono">—</td></tr>
+            <tr><th>Cache</th><td id="cache" class="mono">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">How to read this</h3>
+        <p class="hint"><strong>cache</strong> → <strong>ocr</strong> → <strong>group</strong> → <strong>translate</strong> → <strong>render</strong> → <strong>done</strong>. PDF jobs show page progress. A cached page finishes immediately after <strong>cache</strong>.</p>
+        <p class="hint">Logs remain on stdout. Prometheus metrics: <code>/metrics</code>. Machine-readable status: <code>/api/v1/status</code>.</p>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const STAGES = { cache: "Cache lookup", cached: "Cache hit", ocr: "OCR", group: "Grouping", translate: "Translation", render: "Typesetting", pdf: "PDF page", batch: "Batch", done: "Done", starting: "Starting" };
+function fmt(ms) { return ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : Math.round(ms) + " ms"; }
+function esc(value) { return String(value ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+async function refresh() {
+  try {
+    const response = await fetch("/api/v1/status", { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    $("engine").textContent = `${data.translation} · ${data.ocr} · v${data.version}`;
+    $("ocr").textContent = data.ocr;
+    $("translation").textContent = data.translation;
+    $("model").textContent = data.model || "—";
+    $("uptime").textContent = fmt((data.uptimeSeconds || 0) * 1000);
+    $("counters").textContent = `${data.counters.requests} total · ${data.counters.failed} failed · ${data.counters.cacheHits} cached`;
+    const cache = data.cache || {};
+    const t = cache.translations || {};
+    const o = cache.ocr || {};
+    const i = cache.images || {};
+    $("cache").textContent = `text ${t.entries || 0}/${t.hits || 0} · ocr ${o.entries || 0}/${o.hits || 0} · images ${i.entries || 0}/${i.hits || 0}`;
+
+    const active = data.active || [];
+    if (!active.length) {
+      $("active").innerHTML = '<p class="hint">Idle — waiting for work.</p>';
+    } else {
+      $("active").innerHTML = active.map((item) => {
+        const label = STAGES[item.stage] || item.stage;
+        const total = item.total || 0;
+        const pct = total > 0 ? Math.min(100, Math.round((item.progress / total) * 100)) : (item.stage === "done" ? 100 : 25);
+        return `<div class="active-card" style="padding:.7rem .9rem;border:1px solid var(--line);border-radius:10px;margin-bottom:.6rem">
+          <div class="stage">${esc(label)} <span class="hint">· ${esc(item.kind)}</span></div>
+          <div class="hint mono">${fmt(item.elapsedMs)}${total ? ` · ${item.progress}/${total}` : ""}</div>
+          <div class="progress"><span style="width:${pct}%"></span></div>
+        </div>`;
+      }).join("");
+    }
+
+    const recent = data.recent || [];
+    $("recent").innerHTML = recent.length ? recent.map((item) => {
+      const time = new Date(item.finishedAt * 1000).toLocaleTimeString();
+      const details = Object.entries(item.summary || {}).filter(([k, v]) => v !== "" && v != null).map(([k, v]) => `${k}: ${v}`).join(", ");
+      return `<tr><td class="mono">${time}</td><td>${esc(item.kind)}</td>
+        <td class="${item.success ? "ok" : "err"}">${item.success ? "ok" : "failed"}</td>
+        <td class="mono">${fmt(item.elapsedMs)}</td><td class="hint">${esc(details || item.detail)}</td></tr>`;
+    }).join("") : '<tr><td colspan="5" class="hint">No requests yet.</td></tr>';
+  } catch (error) {
+    $("engine").textContent = "server unavailable";
+    $("active").innerHTML = `<p class="status error">${esc(error.message || error)}</p>`;
+  }
+}
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>

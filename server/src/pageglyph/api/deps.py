@@ -53,3 +53,18 @@ def require_token(request: Request) -> None:
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 PipelineDep = Annotated[Pipeline, Depends(get_pipeline)]
 AuthDep = Annotated[None, Depends(require_token)]
+
+
+def progress_callback(request: Request):
+    """Return a stage callback bound to the current request's monitor entry."""
+    monitor = request.app.state.monitor
+    request_id = getattr(request.state, "monitor_id", None)
+
+    def update(stage: str, done: int = 0, total: int = 1) -> None:
+        monitor.progress(request_id, stage, done=done, total=total)
+
+    return update
+
+
+def set_monitor_summary(request: Request, **summary) -> None:
+    request.state.monitor_summary = summary
