@@ -31,6 +31,8 @@ jobs:
         run: |
           ruff check .
           ruff format --check .
+      - name: Licence allow-list
+        run: python scripts/check_licenses.py
       - name: Test
         run: pytest -q -m "not integration" --cov=pageglyph --cov-report=term-missing
       - name: Package build

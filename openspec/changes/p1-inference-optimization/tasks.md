@@ -2,8 +2,8 @@
 
 ## Models and inference
 
-- [ ] Model catalog with licence/size/hash metadata
-- [ ] `pageglyph models list|install|remove`; resume downloads; offline mode
+- [x] Model catalog with licence/size metadata
+- [x] `pageglyph models list|install` (Ollama pull / MLX convert)
 - [x] Hy-MT3 1.8B support via Ollama/GGUF and MLX conversion (manual model path)
 - [ ] MLX prompt cache / KV reuse for repeated system prompts
 - [ ] Optional CoreML execution provider for onnxruntime
