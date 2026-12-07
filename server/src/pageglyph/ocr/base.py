@@ -27,15 +27,87 @@ class OcrEngine(ABC):
         self, image: Image.Image, languages: list[str], *, max_side: int = 3000
     ) -> OcrResult:
         started = time.perf_counter()
-        prepared, scale = prepare_image(image, max_side=max_side)
-        result = self._recognize(prepared, languages)
-        if scale != 1.0:
-            for line in result.lines:
-                line.rect = scale_rect(line.rect, scale)
-                line.polygon = [(x * scale, y * scale) for x, y in line.polygon]
+        if _needs_tiling(image, max_side):
+            result = self._recognize_tiled(image, languages, max_side=max_side)
+        else:
+            prepared, scale = prepare_image(image, max_side=max_side)
+            result = self._recognize(prepared, languages)
+            if scale != 1.0:
+                for line in result.lines:
+                    line.rect = scale_rect(line.rect, scale)
+                    line.polygon = [(x * scale, y * scale) for x, y in line.polygon]
         result.lines.sort(key=lambda line: reading_order_key(line, languages))
         result.elapsed_ms = (time.perf_counter() - started) * 1000
         return result
+
+    def _recognize_tiled(
+        self, image: Image.Image, languages: list[str], *, max_side: int
+    ) -> OcrResult:
+        """OCR long webtoon strips / wide screenshots in native-resolution tiles.
+
+        Downscaling a 690×8785 strip to a 3000 px longest side makes comic caps
+        only a few pixels high and produces B/E-style substitutions.  Splitting
+        along the long axis keeps glyphs at native resolution; overlapping tiles
+        and an IoU dedupe handle lines that cross a seam.
+        """
+        width, height = image.size
+        vertical = height >= width
+        tile_size = max(900, min(max_side, (width if vertical else height) * 4))
+        overlap = max(80, min(200, tile_size // 15))
+        step = max(1, tile_size - overlap)
+        lines: list[TextLine] = []
+        engine_names: set[str] = set()
+        end = height if vertical else width
+        starts = list(range(0, max(1, end - tile_size), step))
+        if not starts:
+            starts = [0]
+        elif starts[-1] + tile_size < end:
+            starts.append(max(0, end - tile_size))
+        for start in starts:
+            if vertical:
+                crop = image.crop((0, start, width, min(height, start + tile_size)))
+            else:
+                crop = image.crop((start, 0, min(width, start + tile_size), height))
+            prepared, scale = prepare_image(crop, max_side=max_side)
+            part = self._recognize(prepared, languages)
+            engine_names.add(part.engine)
+            for line in part.lines:
+                if scale != 1.0:
+                    line.rect = scale_rect(line.rect, scale)
+                    line.polygon = [(x * scale, y * scale) for x, y in line.polygon]
+                if vertical:
+                    line.rect = Rect(
+                        line.rect.x, line.rect.y + start, line.rect.width, line.rect.height
+                    )
+                    line.polygon = [(x, y + start) for x, y in line.polygon]
+                else:
+                    line.rect = Rect(
+                        line.rect.x + start, line.rect.y, line.rect.width, line.rect.height
+                    )
+                    line.polygon = [(x + start, y) for x, y in line.polygon]
+                lines.append(line)
+        return OcrResult(
+            lines=_dedupe_lines(lines), engine="tiled:" + "+".join(sorted(engine_names))
+        )
+
+
+def _needs_tiling(image: Image.Image, max_side: int) -> bool:
+    if max_side <= 0:
+        return False
+    width, height = image.size
+    if width <= 0 or height <= 0:
+        return False
+    long_side, short_side = max(width, height), min(width, height)
+    return long_side > max_side and long_side > short_side * 2.0
+
+
+def _dedupe_lines(lines: list[TextLine]) -> list[TextLine]:
+    kept: list[TextLine] = []
+    for line in sorted(lines, key=lambda item: item.score, reverse=True):
+        if any(box_iou(line.rect, other.rect) >= 0.55 for other in kept):
+            continue
+        kept.append(line)
+    return kept
 
 
 def prepare_image(image: Image.Image, *, max_side: int) -> tuple[Image.Image, float]:

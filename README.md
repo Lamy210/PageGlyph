@@ -122,7 +122,9 @@ image ──▶ decode/EXIF ──▶ OCR (PP-OCRv6 / Vision)
 ```
 
 - **OCR:** RapidOCR + PP-OCRv6 by default (Apache-2.0, JA/ZH/KO/EN, vertical
-  columns). Apple Vision and Tesseract are optional.
+  columns). Apple Vision and Tesseract are optional. Long webtoon strips are
+  split into overlapping native-resolution tiles so OCR does not downscale
+  comic lettering; English pages use the Vision fast path via `hybrid`.
 - **Translation:** MLX in-process (Apple Silicon), Ollama, LM Studio, llama.cpp,
   vLLM or any OpenAI-compatible server.
 - **Model guidance:** Hy-MT3-1.8B is the fast default (Apache-2.0);

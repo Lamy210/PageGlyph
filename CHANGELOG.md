@@ -18,6 +18,14 @@ All notable changes to PageGlyph are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Long webtoon strips (e.g. 690×8785) are now OCR'd in overlapping
+  native-resolution tiles instead of being downscaled to 3000 px, which caused
+  B/E substitutions such as `PIP THB SUN RSB`.
+- `ocr.provider = "hybrid"` now uses Apple Vision for Latin-only text even on
+  portrait images.
+
 ### Added
 
 - ImageTrans-compatible HTTP API (`/translate`, `/translateRegion`, `/list`,
