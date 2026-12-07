@@ -64,7 +64,7 @@ class VisionOcrEngine(OcrEngine):
         request.setRecognitionLevel_(Vision.VNRequestTextRecognitionLevelAccurate)
         request.setUsesLanguageCorrection_(True)
         if languages:
-            codes = [_VISION_LANGS.get(lang, lang) for lang in languages for _ in [0]]
+            codes = [_VISION_LANGS.get(lang, lang) for lang in languages]
             request.setRecognitionLanguages_(codes)
         handler = Vision.VNImageRequestHandler.alloc().initWithData_options_(
             NSData.dataWithBytes_length_(data, len(data)), None
