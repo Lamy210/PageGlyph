@@ -1,0 +1,148 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+import logging
+import os
+import time
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+
+from pageglyph import __version__
+from pageglyph.api import imagetrans, openai, rest
+from pageglyph.config import Settings, load_settings
+from pageglyph.core.metrics import Metrics
+from pageglyph.core.pipeline import Pipeline
+
+log = logging.getLogger(__name__)
+
+PACKAGE_DIR = Path(__file__).resolve().parent
+WEB_DIR = PACKAGE_DIR / "web"
+
+
+def create_app(settings: Settings | None = None, pipeline: Pipeline | None = None) -> FastAPI:
+    settings = settings or load_settings()
+    loopback_hosts = {"127.0.0.1", "::1", "localhost"}
+    token_missing = (
+        settings.server.api_token is None or not settings.server.api_token.get_secret_value()
+    )
+    if settings.server.public and token_missing:
+        raise RuntimeError("server.public=true requires server.api_token")
+    if settings.server.host not in loopback_hosts and token_missing:
+        raise RuntimeError(
+            "binding to a non-loopback address requires server.api_token "
+            "(set PAGEGLYPH_SERVER__API_TOKEN)"
+        )
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.settings = settings
+        app.state.pipeline = pipeline or Pipeline(settings)
+        app.state.metrics = Metrics()
+        log.info(
+            "PageGlyph %s listening on %s:%s (ocr=%s, translate=%s)",
+            __version__,
+            settings.server.host,
+            settings.server.port,
+            settings.ocr.provider,
+            settings.translate.provider,
+        )
+        try:
+            yield
+        finally:
+            app.state.pipeline.close()
+
+    app = FastAPI(
+        title="PageGlyph",
+        version=__version__,
+        description=(
+            "Local-first translation for web pages, images, canvas, SVG and scanned PDFs. "
+            "Includes an ImageTrans-compatible API."
+        ),
+        lifespan=lifespan,
+    )
+    app.state.settings = settings
+    app.state.metrics = Metrics()
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.server.cors_origins or ["*"],
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["X-PageGlyph-Pages", "X-PageGlyph-Boxes", "X-PageGlyph"],
+    )
+
+    @app.middleware("http")
+    async def observe(request: Request, call_next):
+        started = time.perf_counter()
+        response = await call_next(request)
+        elapsed = time.perf_counter() - started
+        metrics: Metrics = request.app.state.metrics
+        metrics.inc("requests_total")
+        metrics.observe("request_duration", elapsed)
+        if response.status_code >= 500:
+            metrics.inc("requests_errors_total")
+        response.headers["X-PageGlyph-Version"] = __version__
+        response.headers["Access-Control-Allow-Private-Network"] = "true"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    app.include_router(imagetrans.router)
+    app.include_router(openai.router)
+    app.include_router(rest.router)
+
+    if WEB_DIR.is_dir():
+        app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+    async def index() -> str:
+        return _index_html(settings)
+
+    @app.get("/healthz", response_class=PlainTextResponse, include_in_schema=False)
+    async def healthz() -> str:
+        return "ok"
+
+    @app.get("/metrics", response_class=PlainTextResponse, include_in_schema=False)
+    async def metrics_endpoint(request: Request) -> str:
+        metrics: Metrics = request.app.state.metrics
+        return metrics.render()
+
+    return app
+
+
+def _index_html(settings: Settings) -> str:
+    page = WEB_DIR / "index.html"
+    if page.is_file():
+        return page.read_text(encoding="utf-8")
+    return (
+        "<!doctype html><meta charset=utf-8><title>PageGlyph</title>"
+        "<h1>PageGlyph</h1><p>Workbench files are missing from this installation.</p>"
+    )
+
+
+def run() -> None:
+    import uvicorn
+
+    settings = load_settings()
+    uvicorn.run(
+        "pageglyph.app:create_app",
+        factory=True,
+        host=settings.server.host,
+        port=settings.server.port,
+        log_level=settings.observability.log_level.lower(),
+        access_log=settings.server.access_log,
+        ssl_certfile=settings.server.tls_cert or None,
+        ssl_keyfile=settings.server.tls_key or None,
+    )
+
+
+if __name__ == "__main__":  # pragma: no cover
+    os.environ.setdefault("PAGEGLYPH_HOME", str(Path.home() / ".pageglyph"))
+    run()

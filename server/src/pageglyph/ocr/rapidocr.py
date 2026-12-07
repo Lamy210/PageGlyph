@@ -1,0 +1,99 @@
+"""RapidOCR (PP-OCRv6 via ONNX Runtime) backend.
+
+RapidOCR is Apache-2.0, runs on CPU with no external service, and its default
+model handles Japanese, Chinese, Korean and Latin text, including vertical
+columns.  It is the default backend because it works identically on macOS and
+Linux.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+from typing import Any
+
+from PIL import Image
+
+from pageglyph.core.types import OcrResult, Rect, TextLine
+
+from .base import OcrEngine, estimate_vertical
+
+log = logging.getLogger(__name__)
+
+
+class RapidOcrEngine(OcrEngine):
+    name = "rapidocr"
+
+    def __init__(
+        self,
+        *,
+        det_model: str = "",
+        rec_model: str = "",
+        lang: str = "ch",
+        min_score: float = 0.3,
+    ) -> None:
+        self.det_model = det_model
+        self.rec_model = rec_model
+        self.lang = lang
+        self.min_score = min_score
+        self._engine: Any = None
+        self._lock = threading.Lock()
+
+    def _get_engine(self) -> Any:
+        if self._engine is not None:
+            return self._engine
+        with self._lock:
+            if self._engine is not None:
+                return self._engine
+            from rapidocr import RapidOCR
+
+            params: dict[str, Any] = {}
+            if self.det_model:
+                params["Det.model_path"] = self.det_model
+            if self.rec_model:
+                params["Rec.model_path"] = self.rec_model
+            if self.lang and self.lang != "ch":
+                params["Rec.lang_type"] = self.lang
+            self._engine = RapidOCR(params=params) if params else RapidOCR()
+            return self._engine
+
+    def _recognize(self, image: Image.Image, languages: list[str]) -> OcrResult:
+        import numpy as np
+
+        engine = self._get_engine()
+        result = engine(np.asarray(image))
+        boxes = getattr(result, "boxes", None)
+        texts = getattr(result, "txts", None) or ()
+        scores = getattr(result, "scores", None) or ()
+        lines: list[TextLine] = []
+        if boxes is not None:
+            for index, box in enumerate(boxes):
+                try:
+                    text = str(texts[index]) if index < len(texts) else ""
+                    score = float(scores[index]) if index < len(scores) else 0.0
+                except (IndexError, TypeError):
+                    continue
+                if not text.strip() or score < self.min_score:
+                    continue
+                points = [(float(p[0]), float(p[1])) for p in box]
+                rect = Rect.from_polygon(points)
+                direction = "vertical" if estimate_vertical(text, rect) else "horizontal"
+                lines.append(
+                    TextLine(
+                        text=text.strip(),
+                        rect=rect,
+                        polygon=points,
+                        score=score,
+                        direction=direction,
+                    )
+                )
+        return OcrResult(lines=lines, engine=self.name)
+
+    @property
+    def available(self) -> bool:
+        try:
+            import onnxruntime  # noqa: F401
+            import rapidocr  # noqa: F401
+        except Exception:  # pragma: no cover - depends on optional install
+            return False
+        return True

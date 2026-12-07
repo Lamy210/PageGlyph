@@ -1,0 +1,13 @@
+.git
+.venv
+node_modules
+extension/node_modules
+extension/dist
+docs/benchmarks
+fixtures
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.DS_Store
