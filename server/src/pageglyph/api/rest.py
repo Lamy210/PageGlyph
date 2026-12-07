@@ -21,9 +21,12 @@ from pageglyph.api.deps import (
     PipelineDep,
     SettingsDep,
     progress_callback,
+    record_timings,
     set_monitor_summary,
 )
+from pageglyph.core.grouping import group_lines
 from pageglyph.core.lang import normalize
+from pageglyph.image.debug import annotate
 from pageglyph.image.io import ImageDecodeError, decode_image
 from pageglyph.pdf.translate import PdfError, translate_pdf
 from pageglyph.translate.base import TranslationError
@@ -209,7 +212,9 @@ async def translate_image(
         model=result.model,
         boxes=len(result.groups),
         elapsedMs=result.elapsed_ms,
+        timings=result.timings,
     )
+    record_timings(request, result.timings)
     payload: dict[str, Any] = {
         "success": True,
         "width": result.width,
@@ -219,11 +224,145 @@ async def translate_image(
         "engine": result.engine,
         "model": result.model,
         "elapsedMs": result.elapsed_ms,
+        "timings": result.timings,
         "imgMap": result.img_map(),
     }
     if result.image and not without_image:
         payload["image"] = base64.b64encode(result.image).decode("ascii")
         payload["mediaType"] = result.media_type
+    return JSONResponse(payload)
+
+
+@router.post("/diagnostics/image")
+async def diagnostics_image(
+    request: Request,
+    pipeline: PipelineDep,
+    settings: SettingsDep,
+    auth: AuthDep,
+) -> JSONResponse:
+    """Inspect OCR, groups, translation and stage timings for one image.
+
+    This is the "why did it translate like that?" endpoint.  It returns the
+    individual OCR lines with confidence and geometry, the grouped translations,
+    engine/model, cache state and stage timings.  ``annotate=true`` also returns
+    a JPEG with boxes drawn on the original.
+    """
+    del auth
+    content_type = request.headers.get("content-type", "")
+    data: str | bytes | None = None
+    source_lang = "auto"
+    target_lang = ""
+    do_translate = True
+    do_annotate = False
+    if content_type.startswith("multipart/"):
+        form = await request.form()
+        upload = form.get("image") or form.get("file")
+        if isinstance(upload, StarletteUploadFile):
+            data = await upload.read()
+        source_lang = str(form.get("sourceLang") or form.get("source_lang") or "auto")
+        target_lang = str(form.get("targetLang") or form.get("target_lang") or "")
+        do_translate = str(form.get("translate") or "true").lower() != "false"
+        do_annotate = str(form.get("annotate") or "false").lower() == "true"
+    else:
+        try:
+            body = await request.json()
+        except Exception:
+            return _error("invalid JSON body")
+        data = body.get("image") or body.get("src")
+        source_lang = str(body.get("sourceLang") or body.get("source_lang") or "auto")
+        target_lang = str(body.get("targetLang") or body.get("target_lang") or "")
+        do_translate = bool(body.get("translate", True))
+        do_annotate = bool(body.get("annotate", False))
+    if data is None:
+        return _error("image is required")
+    if _remote_path(data, request):
+        return _error("file paths are disabled for remote clients", 403, "forbidden")
+    try:
+        decoded = decode_image(data)
+        if do_translate:
+            result = await asyncio.wait_for(
+                asyncio.to_thread(
+                    pipeline.translate_image,
+                    decoded,
+                    source_lang=source_lang,
+                    target_lang=target_lang,
+                    without_image=True,
+                    progress=progress_callback(request),
+                    no_cache=True,
+                ),
+                timeout=settings.server.request_timeout_s,
+            )
+            lines = result.lines
+            groups = result.groups
+            timings = result.timings
+            engine = result.engine
+            model = result.model
+            target = result.target_lang
+            cached = result.cached
+        else:
+            import time as _time
+
+            started = _time.perf_counter()
+            progress_callback(request)("ocr")
+            ocr_result = await asyncio.to_thread(
+                pipeline.ocr_image, decoded, source_lang=source_lang, cache=False
+            )
+            groups, _stats = group_lines(ocr_result.lines)
+            progress_callback(request)("group")
+            lines = ocr_result.lines
+            timings = {
+                "ocr_ms": round(ocr_result.elapsed_ms, 1),
+                "translate_ms": 0.0,
+                "render_ms": 0.0,
+                "total_ms": round((_time.perf_counter() - started) * 1000, 1),
+            }
+            engine = ""
+            model = ""
+            target = normalize(target_lang or pipeline.settings.translate.target_lang)
+            cached = False
+        annotated = annotate(decoded.image, lines, groups) if do_annotate else b""
+    except ImageDecodeError as exc:
+        return _error(str(exc))
+    except TimeoutError:
+        return _error("diagnostics timed out", 504, "timeout")
+    except Exception as exc:
+        log.exception("diagnostics failed")
+        return _error(str(exc), 500, "diagnostics_error")
+    payload: dict[str, Any] = {
+        "success": True,
+        "width": decoded.width,
+        "height": decoded.height,
+        "sourceLang": normalize(source_lang),
+        "targetLang": target,
+        "engine": engine,
+        "model": model,
+        "cached": cached,
+        "timings": timings,
+        "ocr": [
+            {
+                "text": line.text,
+                "confidence": round(line.score, 4),
+                "geometry": line.rect.to_dict(),
+                "polygon": line.polygon,
+                "direction": line.direction,
+            }
+            for line in lines
+        ],
+        "groups": [group.to_dict() for group in groups],
+    }
+    if annotated:
+        payload["annotated"] = base64.b64encode(annotated).decode("ascii")
+        payload["annotatedMediaType"] = "image/jpeg"
+    set_monitor_summary(
+        request,
+        boxes=len(groups),
+        lines=len(lines),
+        engine=engine,
+        model=model,
+        cached=cached,
+        timings=timings,
+    )
+    record_timings(request, timings)
     return JSONResponse(payload)
 
 

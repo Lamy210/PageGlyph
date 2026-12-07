@@ -27,7 +27,13 @@ from fastapi.responses import (
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from pageglyph import __version__
-from pageglyph.api.deps import PipelineDep, SettingsDep, progress_callback, set_monitor_summary
+from pageglyph.api.deps import (
+    PipelineDep,
+    SettingsDep,
+    progress_callback,
+    record_timings,
+    set_monitor_summary,
+)
 from pageglyph.core.pipeline import result_to_imagetrans
 from pageglyph.image.io import ImageDecodeError
 from pageglyph.translate.base import TranslationError
@@ -169,13 +175,16 @@ async def translate(request: Request, pipeline: PipelineDep, settings: SettingsD
         model=result.model,
         boxes=len(result.groups),
         elapsedMs=result.elapsed_ms,
+        timings=result.timings,
     )
+    record_timings(request, result.timings)
     payload = result_to_imagetrans(result, include_image=not without_image)
     payload.update(
         {
             "engine": result.engine,
             "model": result.model,
             "elapsedMs": result.elapsed_ms,
+            "timings": result.timings,
             "sourceLang": result.source_lang,
             "targetLang": result.target_lang,
         }

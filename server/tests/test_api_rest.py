@@ -92,3 +92,32 @@ def test_openai_translate(client):
 def test_cache_stats(client):
     body = client.get("/api/v1/cache/stats").json()
     assert body["enabled"] is True
+
+
+def test_diagnostics_image_returns_ocr_and_timings(client, sample_image):
+    response = client.post(
+        "/api/v1/diagnostics/image",
+        files={"image": ("test.png", sample_image, "image/png")},
+        data={"sourceLang": "ja", "targetLang": "en", "translate": "true", "annotate": "true"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["success"] is True
+    assert body["ocr"]
+    assert body["groups"]
+    assert body["timings"]["ocr_ms"] >= 0
+    assert body["annotated"]
+    assert body["engine"] == "fake"
+
+
+def test_diagnostics_ocr_only(client, sample_image):
+    response = client.post(
+        "/api/v1/diagnostics/image",
+        files={"image": ("test.png", sample_image, "image/png")},
+        data={"sourceLang": "ja", "translate": "false"},
+    )
+    body = response.json()
+    assert body["success"] is True
+    assert body["ocr"]
+    assert body["groups"]
+    assert body["timings"]["translate_ms"] == 0.0

@@ -1,0 +1,179 @@
+# Inspecting status, accuracy and performance
+
+PageGlyph is local-first, so all diagnostics stay on the machine. There are
+three layers: live status, per-image inspection, and repeatable evaluation.
+
+## 1. Live status
+
+```bash
+open http://127.0.0.1:51042/status
+```
+
+The dashboard shows:
+
+- **active stage**: `cache → ocr → group → translate → render → done`
+- PDF page and batch progress
+- recent requests with success/failure, elapsed time and stage timings
+- cache entries/hits, OCR engine, translation engine and model
+- uptime and request counters
+
+Machine-readable equivalents:
+
+```bash
+curl http://127.0.0.1:51042/api/v1/health
+curl http://127.0.0.1:51042/api/v1/status
+curl http://127.0.0.1:51042/metrics
+```
+
+`/metrics` is Prometheus text. It includes request counts, latency summaries
+and, after image requests, `pageglyph_ocr_duration_seconds`,
+`pageglyph_translate_duration_seconds` and `pageglyph_render_duration_seconds`.
+
+## 2. Per-image diagnostics
+
+Use the native endpoint to see exactly what OCR read, how it was grouped, what
+was translated, and where the time went.
+
+```bash
+curl -X POST http://127.0.0.1:51042/api/v1/diagnostics/image \
+  -F image=@page.png \
+  -F sourceLang=ja \
+  -F targetLang=en \
+  -F annotate=true
+```
+
+Response fields:
+
+| Field | Meaning |
+|---|---|
+| `ocr[]` | every OCR line: text, confidence, geometry, polygon, direction |
+| `groups[]` | translation units: source, target, geometry, member lines |
+| `timings` | `ocr_ms`, `translate_ms`, `render_ms` |
+| `engine`, `model`, `cached` | which backend produced the result |
+| `annotated` | base64 JPEG with blue OCR boxes and green group boxes |
+
+To isolate OCR from translation:
+
+```bash
+curl -X POST http://127.0.0.1:51042/api/v1/diagnostics/image \
+  -F image=@page.png -F sourceLang=ja -F translate=false
+```
+
+This is the quickest way to answer "is the problem OCR or translation?".
+If `ocr[].text` is already wrong, the problem is OCR. If OCR is correct but
+`groups[].target` is wrong, the problem is translation/grouping.
+
+The same extra fields are included in normal translate responses
+(`timings`, `imgMap` groups), and ImageTrans clients safely ignore them.
+
+## 3. Repeatable OCR evaluation
+
+`scripts/eval_ocr.py` computes character error rate (CER) on a JSONL manifest:
+
+```bash
+python scripts/eval_ocr.py --provider hybrid --out docs/benchmarks/ocr.json
+```
+
+Manifest:
+
+```json
+{"image": "fixtures/manga-ja.png", "lang": "ja", "text": "ground truth text"}
+```
+
+The current fixture baseline (`hybrid`):
+
+| Fixture | CER |
+|---|---:|
+| `screenshot-mixed.png` | 1.66% |
+| `manga-ja.png` | 21.9%* |
+| `vertical-ja.png` | 53.3%* |
+
+\* These two include **reading-order** differences between separate bubbles /
+columns, not only character errors. For pure OCR accuracy use single-column
+crops; the screenshot result is the cleanest signal. The script prints the
+hypothesis and reference so ordering can be inspected.
+
+For a production regression set, add real crops with known text (public-domain
+or generated) and keep the manifest in `fixtures/`.
+
+## 4. Translation evaluation
+
+```bash
+# JA→EN fixture
+python scripts/eval_translation.py --provider ollama --model gemma4:e4b
+
+# EN→JA fixture
+python scripts/eval_translation.py --provider ollama --model gemma4:e4b \
+  --dataset fixtures/eval-en-ja.jsonl \
+  --out docs/benchmarks/en-ja.json
+```
+
+Reports:
+
+- token F1 (lexical overlap; useful for English targets)
+- character F1 (more useful for Japanese/Chinese targets)
+- optional chrF++ if `sacrebleu` is installed
+- per-segment source, prediction and reference
+- segments/second
+
+Current EN→JA baseline with Gemma 4 E4B:
+
+| Metric | Value |
+|---|---:|
+| character F1 | 0.721 |
+| token F1 | 0.100* |
+| segments/s | 0.94 |
+
+\* Token F1 splits Japanese poorly; use character F1 for CJK targets.
+
+## 5. Performance evaluation
+
+```bash
+python scripts/benchmark.py --images fixtures --repeat 3 \
+  --provider ollama --model gemma4:e4b \
+  --out docs/benchmarks/page.json
+```
+
+Records p50/p95, pages/minute, Python RSS, cache state and per-page stage
+timings. For a cold run add `--no-cache`.
+
+Measured M4 24 GB:
+
+| Model | Manga page | JA→EN token F1 |
+|---|---:|---:|
+| Hy-MT3-1.8B | 4.46 s | 0.877 |
+| Gemma 4 E4B | ~9 s | — |
+| Gemma 4 12B | 21.3 s | 0.899 |
+
+Long webtoon (690×8785, English→Japanese, Vision tiled + E4B): ~25 s.
+
+## 6. Improvement loop
+
+1. Pick 10–30 representative pages (manga, screenshot, webtoon, PDF).
+2. Record `diagnostics/image` JSON for each before a change.
+3. Run `eval_ocr.py` and `eval_translation.py`.
+4. Change one variable: model, OCR provider, tile size, prompt, glossary.
+5. Re-run and compare CER/F1, stage timings and memory.
+6. Keep the change only if accuracy improves without unacceptable latency.
+7. Add the hard cases to `fixtures/` so they become regression tests.
+
+## 7. Where to improve next
+
+| Area | Lever | Expected effect |
+|---|---|---|
+| OCR | PP-OCRv6 medium, CoreML EP | accuracy / speed |
+| OCR | hybrid Vision (Latin) + Rapid (CJK) | English accuracy, 3–5× faster OCR |
+| OCR | line-level crops for very small text | fewer B/E errors |
+| Grouping | bubble detection / line merge | better context, fewer mixed boxes |
+| Translation | Gemma 4 12B / Hy-MT3-7B | better nuance, ~2–5× slower |
+| Translation | glossary + page context | terminology consistency |
+| Translation | OCR correction pass | fixes residual OCR noise before MT |
+| Typesetting | LaMa inpainting / bubble masks | cleaner art |
+| Performance | render cache, batching, Vision | already significant |
+| Performance | parallel batch / PDF jobs | throughput |
+
+## Privacy
+
+Diagnostics are served by the local server only. The API does not write source
+text to logs, and `annotate=true` is generated in memory. Do not expose
+`/api/v1/diagnostics` on a public instance without an API token.
