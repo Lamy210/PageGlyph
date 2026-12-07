@@ -33,6 +33,24 @@ def tokens(text: str) -> list[str]:
     return TOKEN_RE.findall(text.lower())
 
 
+def char_f1(prediction: str, reference: str) -> float:
+    pred = [ch for ch in prediction.lower() if not ch.isspace() and ch.isalnum()]
+    ref = [ch for ch in reference.lower() if not ch.isspace() and ch.isalnum()]
+    if not pred or not ref:
+        return 0.0
+    remaining = list(ref)
+    common = 0
+    for char in pred:
+        if char in remaining:
+            remaining.remove(char)
+            common += 1
+    precision = common / len(pred)
+    recall = common / len(ref)
+    if precision + recall == 0:
+        return 0.0
+    return 2 * precision * recall / (precision + recall)
+
+
 def token_f1(prediction: str, reference: str) -> float:
     pred = tokens(prediction)
     ref = tokens(reference)
@@ -104,6 +122,7 @@ def main() -> int:
         )
         row["prediction"] = result.texts[0]
         row["token_f1"] = round(token_f1(row["prediction"], row["reference"]), 4)
+        row["char_f1"] = round(char_f1(row["prediction"], row["reference"]), 4)
         predictions.append(row["prediction"])
     elapsed = time.perf_counter() - started
     references = [row["reference"] for row in rows]
@@ -114,6 +133,7 @@ def main() -> int:
         "model": translator.model,
         "segments": len(rows),
         "token_f1_mean": round(statistics.mean(row["token_f1"] for row in rows), 4),
+        "char_f1_mean": round(statistics.mean(row["char_f1"] for row in rows), 4),
         "chrf_pp": round(chrf_score, 2),
         "elapsed_s": round(elapsed, 2),
         "segments_per_second": round(len(rows) / elapsed, 2) if elapsed else 0,

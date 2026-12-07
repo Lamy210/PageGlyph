@@ -19,6 +19,10 @@ All notable changes to PageGlyph are documented here. Format follows
 
 ### Added
 
+- Per-image diagnostics endpoint (`/api/v1/diagnostics/image`) with OCR lines,
+  confidence, groups, stage timings and optional annotated JPEG.
+- OCR evaluation (`scripts/eval_ocr.py`) and character-level translation F1.
+- `docs/diagnostics.md` describing status, accuracy and performance checks.
 - Live `/status` dashboard and `/api/v1/status` with active OCR → translate →
   render stages, recent requests, cache counters and engine information.
 - Gemma 4 12B / E4B / 26B-A4B in the model catalogue (Ollama); automatic
