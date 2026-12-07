@@ -15,6 +15,8 @@ All notable changes to PageGlyph are documented here. Format follows
 - Local image pipeline: RapidOCR/PP-OCRv6, Apple Vision and Tesseract backends;
   bubble grouping; batched translation; OpenCV text removal; Pillow typesetting.
 - MLX, Ollama, OpenAI-compatible and identity translation backends.
+- Gemma 4 12B/E4B/26B-A4B catalogue entries and automatic thinking-off handling
+  for local Gemma 4 translation.
 - SQLite OCR/translation cache.
 - Scanned PDF translation with PDFium and batched image translation.
 - Workbench UI and CLI (`serve`, `translate`, `ocr`, `pdf`, `doctor`, `config`).
