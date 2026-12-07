@@ -18,6 +18,20 @@ def test_pipeline_translates_and_counts(pipeline, sample_image, fake_translator)
     assert fake_translator.calls
 
 
+def test_page_context_is_injected_without_a_glossary(pipeline, sample_image, fake_translator):
+    pipeline.settings.translate.page_context = True
+    pipeline.settings.translate.glossary_path = ""
+    pipeline.translate_image(sample_image, source_lang="ja", target_lang="en")
+    assert fake_translator.contexts
+    assert "Keep names, titles, ranks" in fake_translator.contexts[0]
+
+
+def test_page_context_can_be_disabled(pipeline, sample_image, fake_translator):
+    pipeline.settings.translate.page_context = False
+    pipeline.translate_image(sample_image, source_lang="ja", target_lang="en")
+    assert fake_translator.contexts == [""]
+
+
 def test_pipeline_reuses_translation_cache(pipeline, sample_image, fake_translator):
     pipeline.translate_image(sample_image, source_lang="ja", target_lang="en")
     first_calls = len(fake_translator.calls)

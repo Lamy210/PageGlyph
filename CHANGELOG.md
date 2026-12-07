@@ -19,6 +19,8 @@ All notable changes to PageGlyph are documented here. Format follows
 
 ### Added
 
+- Page-context translation mode (no glossary required) and
+  `scripts/compare_models.py` for local A/B model comparisons.
 - Per-image diagnostics endpoint (`/api/v1/diagnostics/image`) with OCR lines,
   confidence, groups, stage timings and optional annotated JPEG.
 - Workbench **Diagnostics** tab for uploading an image and inspecting OCR,

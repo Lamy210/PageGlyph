@@ -14,6 +14,13 @@ SYSTEM_TRANSLATE = (
     "content. Output only the translation."
 )
 
+PAGE_CONTEXT_NOTE = (
+    "This is one page of a comic, manga, webtoon or illustrated document. "
+    "Keep names, titles, ranks, honorifics and tone consistent across all "
+    "segments. Use surrounding segments to resolve ambiguous terms. Do not add "
+    "explanations, notes or content that is not in the source."
+)
+
 SYSTEM_BATCH = (
     "You are a professional translator for comics, images and web pages. "
     "You receive a JSON array of text segments in reading order. Translate every "

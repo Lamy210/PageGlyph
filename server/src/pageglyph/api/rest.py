@@ -163,6 +163,7 @@ async def translate_image(
     target_lang = ""
     without_image = False
     output_format: str | None = None
+    context = ""
     if content_type.startswith("multipart/"):
         form = await request.form()
         upload = form.get("image") or form.get("file")
@@ -172,6 +173,7 @@ async def translate_image(
         target_lang = str(form.get("targetLang") or form.get("target_lang") or "")
         without_image = str(form.get("withoutImage") or "").lower() == "true"
         output_format = str(form.get("format") or "") or None
+        context = str(form.get("context") or "")
     else:
         try:
             body = await request.json()
@@ -182,6 +184,7 @@ async def translate_image(
         target_lang = str(body.get("targetLang") or body.get("target_lang") or "")
         without_image = bool(body.get("withoutImage", False))
         output_format = body.get("format")
+        context = str(body.get("context") or "")
     if data is None:
         return _error("image is required")
     if _remote_path(data, request):
@@ -195,6 +198,7 @@ async def translate_image(
                 target_lang=target_lang,
                 without_image=without_image,
                 output_format=output_format,
+                context=context,
                 progress=progress_callback(request),
             ),
             timeout=pipeline.settings.server.request_timeout_s,
@@ -254,6 +258,7 @@ async def diagnostics_image(
     target_lang = ""
     do_translate = True
     do_annotate = False
+    context = ""
     if content_type.startswith("multipart/"):
         form = await request.form()
         upload = form.get("image") or form.get("file")
@@ -263,6 +268,7 @@ async def diagnostics_image(
         target_lang = str(form.get("targetLang") or form.get("target_lang") or "")
         do_translate = str(form.get("translate") or "true").lower() != "false"
         do_annotate = str(form.get("annotate") or "false").lower() == "true"
+        context = str(form.get("context") or "")
     else:
         try:
             body = await request.json()
@@ -273,6 +279,7 @@ async def diagnostics_image(
         target_lang = str(body.get("targetLang") or body.get("target_lang") or "")
         do_translate = bool(body.get("translate", True))
         do_annotate = bool(body.get("annotate", False))
+        context = str(body.get("context") or "")
     if data is None:
         return _error("image is required")
     if _remote_path(data, request):
@@ -287,6 +294,7 @@ async def diagnostics_image(
                     source_lang=source_lang,
                     target_lang=target_lang,
                     without_image=True,
+                    context=context,
                     progress=progress_callback(request),
                     no_cache=True,
                 ),

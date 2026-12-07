@@ -132,7 +132,23 @@ The differences are small on this small set; the references favour one wording,
 and single-segment throughput is not the same as batched page throughput.
 Token F1 splits Japanese poorly; use character F1 for CJK targets.
 
-## 5. Performance evaluation
+## 5. A/B model comparison
+
+```bash
+python scripts/compare_models.py   --image page.png   --models gemma4:e4b,gemma4:12b   --source en --target ja   --out /tmp/model-compare.json
+```
+
+The output is grouped per model with stage timings and source/target boxes. Use
+`--no-cache` for a clean comparison. OCR is reused across models when caching is
+enabled, so the comparison focuses on translation.
+
+`translate.page_context = true` (default) adds a generic instruction to keep
+names, ranks, honorifics and tone consistent. It is not a glossary; it does not
+add user-maintained terms. On a small single-page sample the instruction had
+little visible effect, while moving E4B → 12B improved fantasy ranks and register
+at roughly 2–3× the latency. Measure on your own pages before choosing a model.
+
+## 6. Performance evaluation
 
 ```bash
 python scripts/benchmark.py --images fixtures --repeat 3 \
@@ -153,7 +169,7 @@ Measured M4 24 GB:
 
 Long webtoon (690×8785, English→Japanese, Vision tiled + E4B): ~25 s.
 
-## 6. Improvement loop
+## 7. Improvement loop
 
 1. Pick 10–30 representative pages (manga, screenshot, webtoon, PDF).
 2. Record `diagnostics/image` JSON for each before a change.
@@ -163,7 +179,7 @@ Long webtoon (690×8785, English→Japanese, Vision tiled + E4B): ~25 s.
 6. Keep the change only if accuracy improves without unacceptable latency.
 7. Add the hard cases to `fixtures/` so they become regression tests.
 
-## 7. Where to improve next
+## 8. Where to improve next
 
 | Area | Lever | Expected effect |
 |---|---|---|
