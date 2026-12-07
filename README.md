@@ -61,7 +61,13 @@ pageglyph translate manga/page-01.jpg -s ja -t en -o out --json
 pageglyph ocr screenshot.png -s ja
 pageglyph pdf scan.pdf -s ja -t en -o scan-en.pdf
 pageglyph doctor
+pageglyph models list
+pageglyph models install hymt3-1.8b   # Ollama, Apache-2.0
+pageglyph models install qwen3-4b --backend mlx
 ```
+
+`models list` shows licence, size, installed state and a suggested
+`translate.model`. Restricted models are opt-in and clearly flagged.
 
 ## ImageTrans compatibility
 

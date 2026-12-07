@@ -50,6 +50,11 @@ def main(argv: list[str] | None = None) -> int:
     pdf.add_argument("-t", "--target", default="en")
     pdf.add_argument("--config", default=None)
 
+    models = sub.add_parser("models", help="list or install recommended local models")
+    models.add_argument("action", nargs="?", default="list", choices=["list", "install"])
+    models.add_argument("alias", nargs="?")
+    models.add_argument("--backend", choices=["ollama", "mlx"], default=None)
+
     sub.add_parser("doctor", help="check local OCR/translation backends")
     sub.add_parser("config", help="print the effective configuration (secrets redacted)")
 
@@ -62,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
         return _ocr(args)
     if args.command == "pdf":
         return _translate_pdf_cmd(args)
+    if args.command == "models":
+        return _models(args)
     if args.command == "doctor":
         return _doctor()
     if args.command == "config":
@@ -174,6 +181,45 @@ def _translate_pdf_cmd(args) -> int:
     target = Path(args.output) if args.output else source.with_name(source.stem + "-translated.pdf")
     target.write_bytes(output)
     print(f"{source} -> {target} ({len(pages)} pages)")
+    return 0
+
+
+def _models(args) -> int:
+    from pageglyph.core import models
+
+    settings = load_settings()
+    if args.action == "list" or not args.alias:
+        print("Recommended models:\n")
+        for spec in models.CATALOG:
+            print(f"  {spec.alias:20} {spec.licence:22} {spec.size:14} {spec.name}")
+            print(f"  {'':20} {spec.note}")
+        ollama = models.installed_ollama_models()
+        mlx = models.installed_mlx_models(settings)
+        print("\nInstalled:")
+        print("  Ollama:", ", ".join(ollama) if ollama else "none")
+        print("  MLX   :", ", ".join(mlx) if mlx else "none")
+        suggestion = models.recommendation(settings)
+        if suggestion:
+            print(f"\nSuggested translate.model = {suggestion}")
+        return 0
+    try:
+        spec = models.find(args.alias)
+    except KeyError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    if "gated" in spec.licence.lower() or "terms" in spec.licence.lower():
+        print(
+            f"warning: {spec.name} is not Apache-2.0 ({spec.licence}). "
+            "You must accept the upstream terms before use.",
+            file=sys.stderr,
+        )
+    try:
+        location = models.install(spec, settings, backend=args.backend)
+    except Exception as exc:
+        print(f"install failed: {exc}", file=sys.stderr)
+        return 1
+    print(f"installed {spec.alias}: {location}")
+    print(f"set translate.model = {location} (or use auto-detection)")
     return 0
 
 
