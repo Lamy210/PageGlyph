@@ -13,6 +13,7 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
+from pageglyph import __version__
 from pageglyph.config import Settings
 from pageglyph.core.cache import Cache, digest
 from pageglyph.core.grouping import group_lines
@@ -187,6 +188,7 @@ class Pipeline:
             active_translator = None
         render_key = digest(
             "render",
+            __version__,
             decoded.raw,
             source,
             target,
