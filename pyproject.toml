@@ -1,0 +1,106 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pageglyph"
+version = "0.1.0"
+description = "Local-first translation for web pages, images, canvas, SVG and scanned PDFs."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+authors = [{ name = "PageGlyph contributors" }]
+keywords = ["translation", "ocr", "imagetrans", "local-first", "apple-silicon", "manga"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Web Environment",
+  "License :: OSI Approved :: Apache Software License",
+  "Operating System :: MacOS :: MacOS X",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Multimedia :: Graphics",
+  "Topic :: Text Processing :: Linguistic",
+]
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn[standard]>=0.30,<1",
+  "pydantic>=2.8,<3",
+  "pydantic-settings>=2.4,<3",
+  "httpx>=0.27,<1",
+  "pillow>=10.4,<13",
+  "numpy>=1.26,<3",
+  "opencv-python-headless>=4.10,<5",
+  "rapidocr>=3.4,<4",
+  "onnxruntime>=1.19,<2",
+  "pypdfium2>=4.30,<5",
+  "jinja2>=3.1,<4",
+  "python-multipart>=0.0.9,<1",
+  "orjson>=3.10,<4",
+  "typing-extensions>=4.12,<5",
+]
+
+[project.optional-dependencies]
+macos = [
+  "pyobjc-framework-Vision>=10.3; sys_platform == 'darwin'",
+  "pyobjc-framework-Quartz>=10.3; sys_platform == 'darwin'",
+]
+mlx = [
+  "mlx>=0.22; sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "mlx-lm>=0.20; sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+dev = [
+  "pytest>=8.2,<9",
+  "pytest-asyncio>=0.23,<2",
+  "pytest-cov>=5,<8",
+  "ruff>=0.6,<1",
+  "mypy>=1.11,<2",
+  "types-pillow>=10.2",
+]
+
+[project.scripts]
+pageglyph = "pageglyph.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/Lamy210/PageGlyph"
+Documentation = "https://github.com/Lamy210/PageGlyph/tree/main/docs"
+Issues = "https://github.com/Lamy210/PageGlyph/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["server/src/pageglyph"]
+
+[tool.pytest.ini_options]
+testpaths = ["server/tests"]
+addopts = "-q --strict-markers"
+markers = [
+  "integration: needs real models or network access",
+  "ocr: needs a local OCR runtime",
+  "gpu: needs Apple Silicon / Metal",
+]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["server/src", "server/tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501", "B008", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"server/tests/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = false
+warn_unused_ignores = true
+warn_redundant_casts = true
+check_untyped_defs = true
+ignore_missing_imports = true
+exclude = ["\\.venv", "extension/"]
+
+[tool.coverage.run]
+source = ["pageglyph"]
+omit = ["*/tests/*"]

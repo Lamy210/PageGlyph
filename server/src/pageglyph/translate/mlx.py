@@ -1,0 +1,230 @@
+"""Apple MLX in-process translator.
+
+Loads a 4-bit MLX model on Apple Silicon and runs inference in-process: no
+daemon, no network, unified memory.  The model is loaded lazily on first use
+and generation is serialised because MLX is not thread-safe.
+
+Recommended models:
+- ``mlx-community/Qwen3-4B-Instruct-2507-4bit`` (Apache-2.0, general)
+- ``mlx-community/Hunyuan-MT-7B-4bit`` (translation-specialised; check licence)
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+from typing import Any
+
+from pageglyph.core.prompts import is_hymt_model
+from pageglyph.core.types import TranslationRequest, TranslationResult
+
+from .base import TranslationError, Translator, parse_json_translations
+
+log = logging.getLogger(__name__)
+
+DEFAULT_MLX_MODEL = "mlx-community/Qwen3-4B-Instruct-2507-4bit"
+
+
+class MLXTranslator(Translator):
+    name = "mlx"
+
+    def __init__(
+        self,
+        *,
+        model: str = "",
+        temperature: float = 0.1,
+        max_tokens: int = 2048,
+        batch_size: int = 12,
+        max_input_chars: int = 8000,
+        strategy: str = "batched-json",
+        lazy: bool = True,
+    ) -> None:
+        self.model = model or DEFAULT_MLX_MODEL
+        self.prompt_profile = "hymt" if is_hymt_model(self.model) else "generic"
+        self.temperature = temperature
+        self.max_tokens = max_tokens
+        self.batch_size = max(1, batch_size)
+        self.max_input_chars = max_input_chars
+        self.strategy = strategy
+        self._model: Any = None
+        self._tokenizer: Any = None
+        self._lock = threading.Lock()
+        self._loaded = False
+        if not lazy:
+            self._ensure_loaded()
+
+    @property
+    def available(self) -> bool:
+        try:
+            import mlx.core  # noqa: F401
+            import mlx_lm  # noqa: F401
+        except Exception:
+            return False
+        return True
+
+    def _ensure_loaded(self) -> None:
+        if self._loaded:
+            return
+        with self._lock:
+            if self._loaded:
+                return
+            from mlx_lm import load
+
+            log.info("loading MLX model %s (first run downloads weights)", self.model)
+            model, tokenizer = load(self.model)
+            self._model = model
+            self._tokenizer = tokenizer
+            self._loaded = True
+
+    def _translate(self, request: TranslationRequest) -> TranslationResult:
+        if self.strategy == "single":
+            return self._translate_single(request)
+        outputs: list[str] = []
+        chunks = _chunks(request.texts, self.batch_size, self.max_input_chars)
+        for chunk in chunks:
+            chunk_request = TranslationRequest(
+                texts=chunk,
+                source_lang=request.source_lang,
+                target_lang=request.target_lang,
+                context=request.context,
+                glossary=request.glossary,
+            )
+            try:
+                content = self._generate(
+                    self.batch_prompt(chunk_request).system, self.batch_prompt(chunk_request).user
+                )
+                outputs.extend(parse_json_translations(content, len(chunk)))
+            except Exception as exc:
+                log.warning("MLX batch failed, falling back to single segments: %s", exc)
+                for text in chunk:
+                    prompt = self.single_prompt(
+                        text,
+                        TranslationRequest(
+                            texts=[text],
+                            source_lang=request.source_lang,
+                            target_lang=request.target_lang,
+                            context=request.context,
+                            glossary=request.glossary,
+                        ),
+                    )
+                    outputs.append(self._generate(prompt.system, prompt.user).strip())
+        return TranslationResult(
+            texts=outputs,
+            engine=self.name,
+            model=self.model,
+            usage={"segments": len(request.texts)},
+        )
+
+    def _translate_single(self, request: TranslationRequest) -> TranslationResult:
+        outputs: list[str] = []
+        for text in request.texts:
+            prompt = self.single_prompt(
+                text,
+                TranslationRequest(
+                    texts=[text],
+                    source_lang=request.source_lang,
+                    target_lang=request.target_lang,
+                    context=request.context,
+                    glossary=request.glossary,
+                ),
+            )
+            outputs.append(self._generate(prompt.system, prompt.user).strip())
+        return TranslationResult(
+            texts=outputs,
+            engine=self.name,
+            model=self.model,
+            usage={"segments": len(request.texts)},
+        )
+
+    def chat(self, messages: list[dict[str, Any]], **options: Any) -> dict[str, Any]:
+        if not self.available:
+            raise TranslationError("MLX is not installed")
+        self._ensure_loaded()
+        from mlx_lm import generate
+
+        try:
+            prompt = self._tokenizer.apply_chat_template(
+                messages,
+                add_generation_prompt=True,
+                enable_thinking=False,
+                tokenize=False,
+            )
+        except TypeError:
+            prompt = self._tokenizer.apply_chat_template(
+                messages, add_generation_prompt=True, tokenize=False
+            )
+        with self._lock:
+            text = generate(
+                self._model,
+                self._tokenizer,
+                prompt=prompt,
+                max_tokens=int(options.get("max_tokens", self.max_tokens)),
+                verbose=False,
+                temp=float(options.get("temperature", self.temperature)),
+                top_p=0.9,
+            )
+        return {
+            "content": text,
+            "usage": {},
+            "model": self.model,
+            "finish_reason": "stop",
+        }
+
+    def _generate(self, system: str, user: str) -> str:
+        if not self.available:
+            raise TranslationError(
+                "MLX is not installed. Install with `pip install 'pageglyph[mlx]'` "
+                "or use Ollama instead."
+            )
+        self._ensure_loaded()
+        from mlx_lm import generate
+
+        messages = []
+        if system:
+            messages.append({"role": "system", "content": system})
+        messages.append({"role": "user", "content": user})
+        try:
+            prompt = self._tokenizer.apply_chat_template(
+                messages, add_generation_prompt=True, enable_thinking=False, tokenize=False
+            )
+        except TypeError:
+            prompt = self._tokenizer.apply_chat_template(
+                messages, add_generation_prompt=True, tokenize=False
+            )
+        with self._lock:
+            try:
+                text = generate(
+                    self._model,
+                    self._tokenizer,
+                    prompt=prompt,
+                    max_tokens=self.max_tokens,
+                    verbose=False,
+                    temp=self.temperature,
+                    top_p=0.9,
+                )
+            except TypeError:
+                text = generate(
+                    self._model,
+                    self._tokenizer,
+                    prompt=prompt,
+                    max_tokens=self.max_tokens,
+                    verbose=False,
+                )
+        if not text.strip():
+            raise TranslationError("MLX returned an empty response")
+        return text
+
+
+def _chunks(texts: list[str], batch_size: int, max_chars: int) -> list[list[str]]:
+    chunks: list[list[str]] = []
+    current: list[str] = []
+    chars = 0
+    for text in texts:
+        if current and (len(current) >= batch_size or chars + len(text) > max_chars):
+            chunks.append(current)
+            current, chars = [], 0
+        current.append(text)
+        chars += len(text)
+    if current:
+        chunks.append(current)
+    return chunks
