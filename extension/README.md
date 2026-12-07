@@ -47,9 +47,11 @@ unreachable the extension shows an error and leaves the page unchanged.
 
 ## What is translated
 
-- **Text:** visible text nodes in normal block elements; code, inputs, scripts,
-  `contenteditable`, `translate=no` and `.notranslate` are skipped.
-- **Images:** `<img>` and inline CSS background images above the minimum size.
+- **Text:** visible text nodes in normal block elements (including Japanese,
+  Chinese and Korean); code, inputs, scripts, `contenteditable`,
+  `translate=no` and `.notranslate` are skipped.
+- **Images:** `<img>` and CSS background images (inline or stylesheet) above
+  the minimum size. Relative URLs are resolved against the page.
   The original `src`/`srcset` is stored and restored on revert.
 - **Canvas:** snapshotted, translated, and shown as a positioned overlay; the
   original canvas is untouched.

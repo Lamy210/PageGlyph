@@ -4,6 +4,26 @@ All notable changes to PageGlyph are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.5] — 2026-12-08
+
+### Added
+
+- `server.status_preview` switch (hide Active source/target previews when
+  screen sharing).
+- Persistent per-page timing statistics in SQLite (Clear cache resets them).
+- External/stylesheet CSS background images are translated, with exact inline
+  style restoration on revert.
+- Optional line-level re-OCR for Latin text in very long tiled strips
+  (Vision/hybrid path; fixes small-caps B/E-style errors).
+
+### Fixed
+
+- Unicode-only page text is no longer skipped by the extension.
+- Auto-translate domains now run.
+- Canvas position restoration and relative background URLs.
+- PDF rendering is sequential for PDFium safety.
+- Corrupt rendered-image cache metadata is recomputed.
+
 ## [0.1.4] — 2026-12-08
 
 ### Fixed

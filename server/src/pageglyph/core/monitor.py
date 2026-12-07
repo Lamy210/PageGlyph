@@ -67,8 +67,9 @@ class FinishedRequest:
 
 
 class Monitor:
-    def __init__(self, *, history: int = 20) -> None:
+    def __init__(self, *, history: int = 20, store_previews: bool = True) -> None:
         self.started = time.time()
+        self.store_previews = store_previews
         self._lock = threading.Lock()
         self._active: dict[str, ActiveRequest] = {}
         self._history: deque[FinishedRequest] = deque(maxlen=history)
@@ -113,8 +114,11 @@ class Monitor:
             if active is None:
                 return
             for key, value in fields.items():
-                if value is not None:
-                    active.meta[key] = value
+                if value is None:
+                    continue
+                if not self.store_previews and key in {"preview", "targets"}:
+                    continue
+                active.meta[key] = value
 
     def finish(
         self,
@@ -141,6 +145,10 @@ class Monitor:
                 self._page_seconds.append(max(0.0, time.time() - active.started) / pages)
                 if len(self._page_seconds) > 1000:
                     del self._page_seconds[: len(self._page_seconds) - 1000]
+            stored_summary = dict(summary or {})
+            if not self.store_previews:
+                stored_summary.pop("preview", None)
+                stored_summary.pop("targets", None)
             self._history.appendleft(
                 FinishedRequest(
                     id=request_id,
@@ -150,7 +158,7 @@ class Monitor:
                     success=success,
                     stage=stage,
                     detail=detail,
-                    summary=summary or {},
+                    summary=stored_summary,
                 )
             )
 

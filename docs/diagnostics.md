@@ -18,6 +18,7 @@ The dashboard shows:
   `pages` / `per page`
 - recent requests with success/failure, elapsed time and stage timings
 - aggregate page stats: pages, average, p50 and max seconds per page
+  (persisted in SQLite; Clear cache resets them)
 - cache entries/hits, OCR engine, translation engine and model
 - uptime and request counters
 
@@ -206,10 +207,12 @@ Long webtoon (690×8785, English→Japanese, Vision tiled + E4B): ~25 s.
 ## Privacy
 
 Active previews and recent history are held in memory only. They are not
-written to access logs. The normal OCR/translation/render cache is a separate
-local SQLite store and may contain source/translated text; disable caching or
-clear it to remove those entries. A public instance protects `/api/v1/status`
-with the API token.
+written to access logs. Set `server.status_preview = false` before screen
+sharing to omit source/target previews from status responses. The normal
+OCR/translation/render cache and page timing statistics are a local SQLite store;
+the cache may contain source/translated text. Disable caching or Clear cache to
+remove those entries. A public instance protects `/api/v1/status` with the API
+token.
 
 Diagnostics are served by the local server only. The API does not write source
 text to logs, and `annotate=true` is generated in memory. Do not expose

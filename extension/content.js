@@ -231,12 +231,25 @@
 
   async function translateBackgrounds(root) {
     if (!state.settings.translateImages) return 0;
-    const elements = Array.from((root.querySelectorAll ? root.querySelectorAll("[style]") : [])).slice(0, 200);
-    let done = 0;
-    for (const element of elements) {
+    // Inline styles AND stylesheet/computed backgrounds.  Cap the scan so a
+    // huge page does not freeze; visible elements with a real background image
+    // are the ones users can actually see.
+    const nodes = root.querySelectorAll ? Array.from(root.querySelectorAll("*")).slice(0, 1000) : [];
+    const candidates = [];
+    for (const element of nodes) {
+      if (candidates.length >= 300) break;
       if (element.dataset.pgBackground === "1" || isIgnored(element)) continue;
-      const style = element.getAttribute("style") || "";
-      const match = style.match(/background(?:-image)?\s*:[^;]*url\(["']?([^"')]+)["']?\)/i);
+      if (!S.isVisible(element)) continue;
+      const rect = element.getBoundingClientRect();
+      if (rect.width < 48 || rect.height < 32) continue;
+      const background = getComputedStyle(element).backgroundImage || "";
+      if (!background || background === "none" || !background.includes("url(")) continue;
+      candidates.push(element);
+    }
+    let done = 0;
+    for (const element of candidates) {
+      const background = getComputedStyle(element).backgroundImage || "";
+      const match = background.match(/url\(["']?([^"')]+)["']?\)/i);
       if (!match) continue;
       let url = match[1];
       try {
@@ -244,6 +257,7 @@
       } catch (_) {
         continue;
       }
+      if (url.startsWith("data:")) continue;
       try {
         const response = await send({ type: "PG_FETCH_IMAGE", url });
         if (!response.ok) continue;
@@ -254,7 +268,7 @@
           targetLang: state.settings.targetLang,
         });
         if (!translated.ok || !translated.result.image) continue;
-        state.images.set(element, { background: style });
+        state.images.set(element, { background: element.getAttribute("style") });
         element.style.backgroundImage = `url("data:${translated.result.mediaType || "image/jpeg"};base64,${translated.result.image}")`;
         element.dataset.pgBackground = "1";
         element.dataset.pgIgnore = "1";
@@ -262,6 +276,7 @@
       } catch (error) {
         console.debug("PageGlyph background skipped", error);
       }
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
     return done;
   }
@@ -391,8 +406,9 @@
     state.svg.clear();
     for (const [img, original] of state.images) {
       if (!img.isConnected) continue;
-      if (original.background) {
-        img.setAttribute("style", original.background);
+      if (Object.prototype.hasOwnProperty.call(original, "background")) {
+        if (original.background === null) img.removeAttribute("style");
+        else img.setAttribute("style", original.background);
       } else {
         if (original.src !== null) img.setAttribute("src", original.src);
         if (original.srcset !== null) img.setAttribute("srcset", original.srcset);

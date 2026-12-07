@@ -70,6 +70,13 @@ class Pipeline:
             with self._lock:
                 if self._ocr is None:
                     self._ocr = build_ocr(self.settings.ocr)
+                    # Line re-OCR is valuable for the fast Latin Vision path but
+                    # makes RapidOCR on a 59-line strip ~2.5x slower.  Keep it
+                    # for Vision/hybrid; RapidOCR relies on native-resolution tiles.
+                    self._ocr.line_reocr = (
+                        self.settings.ocr.line_reocr
+                        and getattr(self._ocr, "name", "") != "rapidocr"
+                    )
         return self._ocr
 
     @property

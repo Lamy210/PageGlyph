@@ -536,6 +536,10 @@ async def status(request: Request, pipeline: PipelineDep, auth: AuthDep) -> JSON
     del auth
     monitor = request.app.state.monitor
     data = monitor.snapshot()
+    try:
+        persisted = pipeline.cache.page_stats()
+    except Exception:
+        persisted = {}
     data.update(
         {
             "status": "ok",
@@ -544,6 +548,8 @@ async def status(request: Request, pipeline: PipelineDep, auth: AuthDep) -> JSON
             "cache": pipeline.cache.stats(),
         }
     )
+    if persisted.get("samples"):
+        data["pageStats"] = persisted
     return JSONResponse(data)
 
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+import statistics
 import threading
 import time
 from collections.abc import Iterable
@@ -38,6 +39,18 @@ CREATE TABLE IF NOT EXISTS ocr (
     created REAL NOT NULL,
     hits INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS page_stats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created REAL NOT NULL,
+    kind TEXT NOT NULL,
+    pages INTEGER NOT NULL,
+    seconds_per_page REAL NOT NULL,
+    engine TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    success INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_page_stats_created ON page_stats(created);
 
 CREATE TABLE IF NOT EXISTS images (
     key TEXT PRIMARY KEY,
@@ -224,6 +237,49 @@ class Cache:
         )
         conn.commit()
 
+    # -- page statistics ---------------------------------------------
+    def record_page(
+        self,
+        *,
+        kind: str,
+        pages: int,
+        seconds: float,
+        engine: str = "",
+        model: str = "",
+        success: bool = True,
+    ) -> None:
+        if not self.enabled or pages <= 0 or seconds < 0:
+            return
+        conn = self.connection()
+        conn.execute(
+            "INSERT INTO page_stats(created,kind,pages,seconds_per_page,engine,model,success) "
+            "VALUES(?,?,?,?,?,?,?)",
+            (time.time(), kind, pages, seconds / pages, engine, model, 1 if success else 0),
+        )
+        conn.commit()
+
+    def page_stats(self, limit: int = 500) -> dict[str, object]:
+        if not self.enabled:
+            return {"pages": 0, "samples": 0, "avgSeconds": 0, "p50Seconds": 0, "maxSeconds": 0}
+        conn = self.connection()
+        rows = conn.execute(
+            "SELECT pages, seconds_per_page FROM page_stats ORDER BY created DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        if not rows:
+            return {"pages": 0, "samples": 0, "avgSeconds": 0, "p50Seconds": 0, "maxSeconds": 0}
+        pages = sum(int(row[0]) for row in rows)
+        per_page = sorted(float(row[1]) for row in rows)
+        weighted = sum(int(row[0]) * float(row[1]) for row in rows) / max(1, pages)
+        return {
+            "pages": pages,
+            "samples": len(rows),
+            "avgSeconds": round(weighted, 2),
+            "p50Seconds": round(float(statistics.median(per_page)), 2),
+            "maxSeconds": round(per_page[-1], 2),
+            "source": "sqlite",
+        }
+
     # -- maintenance --------------------------------------------------
     def stats(self) -> dict[str, object]:
         if not self.enabled:
@@ -233,6 +289,8 @@ class Cache:
         for table in ("translations", "ocr", "images"):
             row = conn.execute(f"SELECT COUNT(*), COALESCE(SUM(hits),0) FROM {table}").fetchone()
             result[table] = {"entries": int(row[0]), "hits": int(row[1])}
+        row = conn.execute("SELECT COUNT(*) FROM page_stats").fetchone()
+        result["page_stats"] = {"entries": int(row[0])}
         return result
 
     def prune(self, days: int | None = None) -> int:
@@ -244,7 +302,7 @@ class Cache:
         cutoff = time.time() - ttl * 86400
         conn = self.connection()
         removed = 0
-        for table in ("translations", "ocr", "images"):
+        for table in ("translations", "ocr", "images", "page_stats"):
             cursor = conn.execute(f"DELETE FROM {table} WHERE created < ?", (cutoff,))
             removed += cursor.rowcount
         conn.commit()
@@ -254,7 +312,7 @@ class Cache:
         if not self.enabled:
             return
         conn = self.connection()
-        for table in ("translations", "ocr", "images"):
+        for table in ("translations", "ocr", "images", "page_stats"):
             conn.execute(f"DELETE FROM {table}")
         conn.commit()
         conn.execute("VACUUM")

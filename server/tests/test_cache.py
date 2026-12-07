@@ -56,3 +56,19 @@ def test_prune(tmp_path):
     cache.put_translations("e", "m", "ja", "en", {"a": "b"})
     assert cache.prune(days=0) == 0
     assert cache.prune(days=1) == 0
+
+
+def test_page_stats_are_persisted_and_averaged(tmp_path):
+    cache = Cache(tmp_path / "c.sqlite3", enabled=True)
+    cache.record_page(kind="/translate", pages=2, seconds=10, engine="fake", model="m")
+    cache.record_page(kind="/translate", pages=1, seconds=6, engine="fake", model="m")
+    stats = cache.page_stats()
+    assert stats["pages"] == 3
+    assert stats["samples"] == 2
+    assert stats["avgSeconds"] > 0
+    assert stats["p50Seconds"] >= 0
+    cache.close()
+    reopened = Cache(tmp_path / "c.sqlite3", enabled=True)
+    assert reopened.page_stats()["samples"] == 2
+    reopened.clear()
+    assert reopened.page_stats()["samples"] == 0

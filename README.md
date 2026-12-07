@@ -178,8 +178,9 @@ batch_size = 16
 page_context = true       # inject a page-level consistency instruction
 
 [ocr]
-provider = "auto"          # auto | rapidocr | vision | tesseract
+provider = "auto"          # auto | rapidocr | vision | hybrid | tesseract
 languages = ["ja", "en"]
+line_reocr = true          # extra pass for Latin lines in long strips
 
 [image]
 output_format = "jpeg"
