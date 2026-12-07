@@ -9,6 +9,12 @@ def test_catalog_has_apache_default():
     assert spec.backend == "ollama"
 
 
+def test_gemma4_is_in_the_catalogue():
+    spec = models.find("gemma4-12b")
+    assert spec.licence == "Apache-2.0"
+    assert spec.ollama_tag == "gemma4:12b"
+
+
 def test_unknown_model_raises():
     try:
         models.find("nope")

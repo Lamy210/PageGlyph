@@ -25,6 +25,10 @@ Recommended models:
 - **Hy-MT3-1.8B / 7B** (Apache-2.0, translation-specialised, OCR-noise
   tolerant) as the first choice where available.
 - **Qwen3-4B-Instruct-2507** (Apache-2.0) as the zero-friction MLX fallback.
+- **Gemma 4 12B / E4B** (Apache-2.0) via Ollama for quality-first local use.
+  Thinking must be disabled (`reasoning_effort: none` on Ollama). 12B is ~5×
+  slower than Hy-MT3-1.8B on a manga page; E4B is the balanced choice.
+- **Gemma 4 26B-A4B** only with a raised macOS GPU limit; not a default.
 - TranslateGemma / Gemma Terms models only as opt-in user downloads.
 - Never default to NLLB (CC-BY-NC), Tower (CC-BY-NC-SA), SakuraLLM
   (CC-BY-NC-SA) or Hunyuan-MT (region-restricted).
