@@ -96,8 +96,10 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
         request.state.monitor_id = request_id
         try:
             response = await call_next(request)
-        except Exception:
-            monitor.finish(request_id, success=False, stage="error")
+        except BaseException:
+            # Client disconnect/cancellation must not leave a permanent
+            # ``active`` entry in the status dashboard.
+            monitor.finish(request_id, success=False, stage="cancelled")
             raise
         elapsed = time.perf_counter() - started
         metrics: Metrics = request.app.state.metrics

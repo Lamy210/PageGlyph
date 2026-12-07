@@ -27,6 +27,7 @@ from pageglyph.api.deps import (
 )
 from pageglyph.core.grouping import group_lines
 from pageglyph.core.lang import normalize
+from pageglyph.core.pipeline import Pipeline
 from pageglyph.image.debug import annotate
 from pageglyph.image.io import ImageDecodeError, decode_image
 from pageglyph.pdf.translate import PdfError, translate_pdf
@@ -35,6 +36,13 @@ from pageglyph.translate.base import TranslationError
 log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["pageglyph"])
+
+
+def _engines(pipeline: Pipeline) -> dict[str, str]:
+    try:
+        return pipeline.engine_info()
+    except Exception:
+        return {"ocr": "unavailable", "translation": "unavailable", "model": ""}
 
 
 def _loopback(request: Request) -> bool:
@@ -62,13 +70,12 @@ def _error(
 
 @router.get("/health")
 async def health(pipeline: PipelineDep) -> dict[str, Any]:
+    engines = _engines(pipeline)
     return {
         "status": "ok",
         "name": "PageGlyph",
         "version": __version__,
-        "ocr": pipeline.ocr.name,
-        "translation": pipeline.translator.name,
-        "model": pipeline.translator.model,
+        **engines,
     }
 
 
@@ -377,7 +384,8 @@ async def diagnostics_image(
         model=model,
         cached=cached,
         timings=timings,
-        pages=1,
+        pages=0,
+        diagnostic=True,
     )
     record_timings(request, timings)
     return JSONResponse(payload)
@@ -511,7 +519,11 @@ async def translate_batch(
                 }
             )
         zf.writestr("results.json", json.dumps(summary, ensure_ascii=False, indent=2))
-    set_monitor_summary(request, pages=len(summary), files=len(files))
+    set_monitor_summary(
+        request,
+        pages=sum(1 for item in summary if item.get("success")),
+        files=len(files),
+    )
     return Response(
         content=archive.getvalue(),
         media_type="application/zip",
@@ -528,9 +540,7 @@ async def status(request: Request, pipeline: PipelineDep, auth: AuthDep) -> JSON
         {
             "status": "ok",
             "version": __version__,
-            "ocr": pipeline.ocr.name,
-            "translation": pipeline.translator.name,
-            "model": pipeline.translator.model,
+            **_engines(pipeline),
             "cache": pipeline.cache.stats(),
         }
     )

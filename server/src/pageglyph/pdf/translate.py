@@ -90,20 +90,18 @@ def translate_pdf(
             width=image.width,
             height=image.height,
         )
+        page_details = None
         if on_details:
-            on_details(
-                {
-                    "page": index + 1,
-                    "pages": page_count,
-                    "width": image.width,
-                    "height": image.height,
-                }
-            )
+
+            def page_details(payload: dict[str, Any], page_index: int = index) -> None:
+                on_details({**payload, "page": page_index + 1, "pages": page_count})
+
         result = pipeline.translate_image(
             decoded,
             source_lang=source_lang,
             target_lang=target_lang,
             without_image=False,
+            on_details=page_details,
         )
         translated = Image.open(io.BytesIO(result.image)).convert("RGB")
         encoded, media_type = encode_image(translated, fmt="jpeg", quality=settings.image.quality)

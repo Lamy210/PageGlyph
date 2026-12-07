@@ -53,3 +53,19 @@ def test_monitor_active_metadata_and_page_stats():
     assert snap["pageStats"]["pages"] == 2
     assert snap["pageStats"]["samples"] == 1
     assert snap["pageStats"]["avgSeconds"] >= 0
+
+
+def test_cached_pages_are_not_counted_in_page_stats():
+    monitor = Monitor()
+    request_id = monitor.begin("/api/v1/translate/image")
+    monitor.finish(request_id, success=True, summary={"pages": 1, "cached": True})
+    assert monitor.snapshot()["pageStats"]["samples"] == 0
+
+
+def test_snapshot_does_not_expose_mutable_meta():
+    monitor = Monitor()
+    request_id = monitor.begin("/api/v1/translate/image")
+    monitor.update(request_id, preview=["old"])
+    snapshot = monitor.snapshot()
+    monitor.update(request_id, preview=["new"])
+    assert snapshot["active"][0]["meta"]["preview"] == ["old"]

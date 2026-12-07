@@ -38,7 +38,7 @@ class ActiveRequest:
             "elapsedMs": round(elapsed, 1),
             "elapsedSeconds": round(elapsed / 1000, 1),
             "detail": self.detail,
-            "meta": self.meta,
+            "meta": dict(self.meta),
         }
 
 
@@ -62,7 +62,7 @@ class FinishedRequest:
             "elapsedMs": round((self.finished - self.started) * 1000, 1),
             "finishedAt": self.finished,
             "detail": self.detail,
-            "summary": self.summary,
+            "summary": dict(self.summary),
         }
 
 
@@ -139,6 +139,8 @@ class Monitor:
             if pages > 0 and not (summary or {}).get("cached"):
                 self._page_count += pages
                 self._page_seconds.append(max(0.0, time.time() - active.started) / pages)
+                if len(self._page_seconds) > 1000:
+                    del self._page_seconds[: len(self._page_seconds) - 1000]
             self._history.appendleft(
                 FinishedRequest(
                     id=request_id,
