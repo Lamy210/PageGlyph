@@ -31,7 +31,11 @@ and, after image requests, `pageglyph_ocr_duration_seconds`,
 
 ## 2. Per-image diagnostics
 
-Use the native endpoint to see exactly what OCR read, how it was grouped, what
+The workbench has a **Diagnostics** tab: choose an image, set languages, tick
+"Annotated image", and press "Run diagnostics". It shows OCR lines/confidence,
+group source/target, stage timings and the annotated image.
+
+For scripts, use the native endpoint to see exactly what OCR read, how it was grouped, what
 was translated, and where the time went.
 
 ```bash

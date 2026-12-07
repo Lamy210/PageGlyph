@@ -216,3 +216,66 @@ $('pdf-go').addEventListener('click', async () => {
 });
 
 loadStatus();
+
+// -- diagnostics ----------------------------------------------------------
+$('diag-go').addEventListener('click', async () => {
+  const file = $('diag-file').files[0];
+  if (!file) { setStatus('diag-status', 'Choose an image first', 'error'); return; }
+  const button = $('diag-go');
+  setBusy(button, true, 'Inspecting…');
+  setStatus('diag-status', 'Running OCR and translation…');
+  const body = new FormData();
+  body.append('image', file);
+  body.append('sourceLang', $('diag-source').value);
+  body.append('targetLang', $('diag-target').value);
+  body.append('translate', $('diag-translate').checked ? 'true' : 'false');
+  body.append('annotate', $('diag-annotate').checked ? 'true' : 'false');
+  try {
+    const response = await api('/api/v1/diagnostics/image', { method: 'POST', body });
+    const result = await response.json();
+    setStatus(
+      'diag-status',
+      `${result.engine || 'OCR-only'} · ${result.model || ''} · ${result.cached ? 'cache' : 'fresh'} · ${Math.round(result.timings?.ocr_ms || 0)} ms OCR · ${Math.round(result.timings?.translate_ms || 0)} ms MT · ${Math.round(result.timings?.render_ms || 0)} ms render`,
+      'ok'
+    );
+    $('diag-timings').hidden = false;
+    $('diag-timings').textContent = JSON.stringify(result.timings || {}, null, 2);
+    if (result.annotated) {
+      $('diag-image').src = `data:${result.annotatedMediaType || 'image/jpeg'};base64,${result.annotated}`;
+      $('diag-image-wrap').hidden = false;
+    } else {
+      $('diag-image-wrap').hidden = true;
+    }
+    const ocrBody = $('diag-ocr');
+    ocrBody.innerHTML = '';
+    for (const line of result.ocr || []) {
+      const tr = document.createElement('tr');
+      const values = [line.text, String(line.confidence), line.direction, `${line.geometry?.X ?? ''},${line.geometry?.Y ?? ''} ${line.geometry?.width ?? ''}×${line.geometry?.height ?? ''}`];
+      for (const value of values) {
+        const td = document.createElement('td');
+        td.textContent = value;
+        tr.appendChild(td);
+      }
+      ocrBody.appendChild(tr);
+    }
+    $('diag-ocr-card').hidden = !(result.ocr || []).length;
+    const groupBody = $('diag-groups');
+    groupBody.innerHTML = '';
+    for (const group of result.groups || []) {
+      const tr = document.createElement('tr');
+      const geometry = group.geometry || {};
+      const values = [group.text, group.target || '', `${geometry.X ?? ''},${geometry.Y ?? ''} ${geometry.width ?? ''}×${geometry.height ?? ''}`];
+      for (const value of values) {
+        const td = document.createElement('td');
+        td.textContent = value;
+        tr.appendChild(td);
+      }
+      groupBody.appendChild(tr);
+    }
+    $('diag-group-card').hidden = !(result.groups || []).length;
+  } catch (error) {
+    setStatus('diag-status', String(error.message || error), 'error');
+  } finally {
+    setBusy(button, false);
+  }
+});
