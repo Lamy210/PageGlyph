@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-08T06:54:44+0900",
+  "provider": "ollama",
+  "model": "gemma4:e4b",
+  "segments": 10,
+  "token_f1_mean": 0.1,
+  "char_f1_mean": 0.7212,
+  "chrf_pp": 0.0,
+  "elapsed_s": 10.59,
+  "segments_per_second": 0.94,
+  "rows": [
+    {
+      "source": "Please confirm your shipping address before placing the order.",
+      "reference": "ご注文の前に配送先住所をご確認ください。",
+      "source_lang": "en",
+      "target_lang": "ja",
+      "prediction": "ご注文前に配送先住所をご確認ください。",
+      "token_f1": 0.0,
+      "char_f1": 0.973
+    },
+    {
+      "source": "This software is provided as-is, without warranty of any kind.",
+      "reference": "このソフトウェアは現状のまま提供され、いかなる種類の保証もありません。",
+      "source_lang": "en",
+      "target_lang": "ja",
+      "prediction": "本ソフトウェアは、いかなる種類の保証もなく、現状有姿で提供されています。",
+      "token_f1": 0.0,
+      "char_f1": 0.7273
+    },
+    {
+      "source": "She said she would call you back after the meeting.",
+      "reference": "彼女は会議の後に折り返し電話をすると言っていました。",
+      "source_lang": "en",
+      "target_lang": "ja",
+      "prediction": "彼女は会議の後であなたに電話すると言いました。",
+      "token_f1": 0.0,
+      "char_f1": 0.766
+    },
+    {
+      "source": "Did the sun rise from the west?",
+      "reference": "太陽が西から昇ったのか？",
+      "source_lang": "en",
+      "target_lang": "ja",
+      "prediction": "太陽は西から昇ったのか？",
+      "token_f1": 0.0,
+      "char_f1": 0.9091
+    },
+    {
+      "source": "Why isn't she getting angry for once?",
+      "reference": "どうして彼女は一度も怒らないんだ？",
+      "source_lang": "en",
+      "target_lang": "ja",
+      "prediction": "どうして彼女は一度も怒らないんだろう？",
+      "token_f1": 0.0,
+      "char_f1": 0.9412
+    },
+    {
+      "source": "What's wrong?",
+      "reference": "どうしたの？",
+      "source_lang": "en",
+      "target_lang": "ja",
+      "prediction": "どうしたの？",
+      "token_f1": 1.0,
+      "char_f1": 1.0
+    },
+    {
+      "source": "I have arrived, my student.",
+      "reference": "到着しましたよ、私の生徒よ。",
+      "source_lang": "en",
+      "target_lang": "ja",
+      "prediction": "「着いたよ、生徒さん。」",
+      "token_f1": 0.0,
+      "char_f1": 0.5
+    },
+    {
+      "source": "I can't sense the time gate anymore.",
+      "reference": "もう時間の門を感じられない。",
+      "source_lang": "en",
+      "target_lang": "ja",
+      "prediction": "タイムゲートがもう感じられない。",
+      "token_f1": 0.0,
+      "char_f1": 0.5714
+    },
+    {
+      "source": "You're here, Tower Master.",
+      "reference": "来ましたね、塔の主よ。",
+      "source_lang": "en",
+      "target_lang": "ja",
+      "prediction": "「ここにいるのか、タワーマスター」",
+      "token_f1": 0.0,
+      "char_f1": 0.087
+    },
+    {
+      "source": "Everything you entrusted to me is done.",
+      "reference": "あなたが私に託したことはすべて終わりました。",
+      "source_lang": "en",
+      "target_lang": "ja",
+      "prediction": "私に託されたことは全て終わりました。",
+      "token_f1": 0.0,
+      "char_f1": 0.7368
+    }
+  ]
+}

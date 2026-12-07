@@ -20,7 +20,7 @@ is involved.
 |---|---|---:|---:|---:|---:|
 | **Hy-MT3-1.8B Q4_K_M** | Apache-2.0 | 1.3 GB | **4.46 s** | 0.877 | 2.38 seg/s |
 | **Gemma 4 12B Q4** | Apache-2.0 | 7.7 GB | **21.3 s** | **0.899** | 0.30 seg/s |
-| Gemma 4 E4B Q4 | Apache-2.0 | ~7 GB | not measured; ~2× faster than 12B expected | — | — |
+| **Gemma 4 E4B Q4** | Apache-2.0 | 9.5 GB | **9.1 s** | — | ~0.94 seg/s (EN→JA fixture) |
 | Gemma 4 26B-A4B Q4 | Apache-2.0 | ~16 GB | not run (needs 18–20 GB GPU limit) | — | — |
 | Gemma 4 31B | Apache-2.0 | ~19 GB | not viable on 24 GB | — | — |
 
@@ -87,8 +87,9 @@ model produced the outputs above and the page benchmark completed in 21.3 s.
 | Translation-specific but licence-sensitive | TranslateGemma 12B (opt-in) |
 
 Gemma 4 12B fits comfortably in 24 GB (~8–12 GB peak) but is ~5× slower than
-Hy-MT3-1.8B on a manga page. E4B is the better daily Gemma option; 12B is for
-difficult pages or quality checks. 26B-A4B requires raising the macOS GPU wired
+Hy-MT3-1.8B on a manga page. E4B measured 9.1 s on the same fixture and is
+the better daily Gemma option; 12B is for difficult pages or quality checks.
+A 690×8785 English webtoon with Vision-tiled OCR + E4B took ~25 s end to end. 26B-A4B requires raising the macOS GPU wired
 limit (`sudo sysctl iogpu.wired_limit_mb=18432`) and leaves little headroom; it
 is not the default.
 

@@ -106,7 +106,15 @@ async function refresh() {
     const recent = data.recent || [];
     $("recent").innerHTML = recent.length ? recent.map((item) => {
       const time = new Date(item.finishedAt * 1000).toLocaleTimeString();
-      const details = Object.entries(item.summary || {}).filter(([k, v]) => v !== "" && v != null).map(([k, v]) => `${k}: ${v}`).join(", ");
+      const details = Object.entries(item.summary || {})
+        .filter(([k, v]) => v !== "" && v != null)
+        .map(([k, v]) => {
+          if (k === "timings" && v && typeof v === "object") {
+            return Object.entries(v).map(([sk, sv]) => `${sk.replace("_ms", "")} ${Math.round(sv)}ms`).join(" · ");
+          }
+          return `${k}: ${v}`;
+        })
+        .join(", ");
       return `<tr><td class="mono">${time}</td><td>${esc(item.kind)}</td>
         <td class="${item.success ? "ok" : "err"}">${item.success ? "ok" : "failed"}</td>
         <td class="mono">${fmt(item.elapsedMs)}</td><td class="hint">${esc(details || item.detail)}</td></tr>`;

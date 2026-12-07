@@ -68,3 +68,16 @@ def progress_callback(request: Request):
 
 def set_monitor_summary(request: Request, **summary) -> None:
     request.state.monitor_summary = summary
+
+
+def record_timings(request: Request, timings: dict[str, float]) -> None:
+    """Record pipeline stage timings in the local Prometheus metrics."""
+    metrics = request.app.state.metrics
+    for key, metric in (
+        ("ocr_ms", "ocr_duration"),
+        ("translate_ms", "translate_duration"),
+        ("render_ms", "render_duration"),
+    ):
+        value = timings.get(key)
+        if value:
+            metrics.observe(metric, float(value) / 1000.0)
