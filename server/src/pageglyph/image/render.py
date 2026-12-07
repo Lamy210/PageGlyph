@@ -101,6 +101,8 @@ def draw_groups(
             group.target_rect = group.rect
             continue
         target_rect = _target_rect(group.rect, image.size, settings)
+        if group.direction == "vertical" and not is_cjk_language(target_lang):
+            target_rect = _expand_to_bubble(rgb, target_rect)
         group.target_rect = target_rect
         cjk = is_cjk_language(target_lang) or _contains_cjk(text)
         vertical = _use_vertical(group, text, target_lang)
@@ -125,6 +127,45 @@ def _target_rect(rect: Rect, size: tuple[int, int], settings: ImageSettings) -> 
     x2 = min(size[0], rect.right - pad_x)
     y2 = min(size[1], rect.bottom - pad_y)
     return Rect(x1, y1, max(1, x2 - x1), max(1, y2 - y1))
+
+
+def _expand_to_bubble(image: Image.Image, rect: Rect) -> Rect:
+    """Give a horizontal translation of a vertical column room to breathe.
+
+    A tategaki column is narrow; rendering an English sentence in that exact
+    strip produces one letter per line.  Scan the row at the column's centre
+    until the bubble outline/background changes and use that interior width.
+    """
+    import numpy as np
+
+    array = np.asarray(image)
+    height, width = array.shape[:2]
+    y = min(height - 1, max(0, rect.y + rect.height // 2))
+    row = array[y].astype(np.int16)
+    # Background sample just outside the column, then scan outwards.
+    left_sample = row[max(0, rect.x - 6) : max(1, rect.x - 1)]
+    right_sample = row[min(width - 1, rect.right + 1) : min(width, rect.right + 6)]
+    sample = (
+        np.concatenate([left_sample, right_sample]) if len(left_sample) + len(right_sample) else row
+    )
+    background = np.median(sample, axis=0).astype(np.int16)
+
+    def distance(x: int) -> float:
+        return float(np.max(np.abs(row[x] - background)))
+
+    x1 = rect.x
+    while x1 > 0 and distance(x1 - 1) < 45:
+        x1 -= 1
+        if rect.x - x1 > width * 0.4:
+            break
+    x2 = rect.right
+    while x2 < width - 1 and distance(x2 + 1) < 45:
+        x2 += 1
+        if x2 - rect.right > width * 0.4:
+            break
+    if x2 - x1 < rect.width * 1.4:
+        return rect
+    return Rect(x1 + 2, rect.y, max(rect.width, x2 - x1 - 4), rect.height)
 
 
 def _use_vertical(group: TextGroup, text: str, target_lang: str) -> bool:
@@ -199,9 +240,10 @@ def _wrap_horizontal(text: str, font: ImageFont.ImageFont, max_width: int) -> li
             if _text_width(font, word) <= max_width:
                 current = word
             else:
-                pieces = _split_long_word(word, font, max_width)
-                lines.extend(pieces[:-1])
-                current = pieces[-1]
+                # Keep the word whole here; the font fitter will try a smaller
+                # size.  Only the final fallback splits words.
+                lines.append(word)
+                current = ""
         if current:
             lines.append(current)
         return _fix_kinsoku(lines, font, max_width, measured)

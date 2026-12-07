@@ -104,9 +104,9 @@ def _belongs_together(left: TextLine, right: TextLine, median_h: float, median_w
 
     if both_vertical:
         # Adjacent columns of the same bubble, or characters of one column.
-        same_column = horizontal_gap <= median_w * 0.75 and vertical_overlap >= min_height * 0.2
+        same_column = horizontal_gap <= median_w * 0.25 and vertical_overlap >= min_height * 0.2
         side_by_side = (
-            horizontal_gap <= median_h * 1.6
+            horizontal_gap <= median_w * 0.55
             and vertical_overlap >= min_height * 0.45
             and min(a.width, b.width) >= median_w * 0.4
         )
