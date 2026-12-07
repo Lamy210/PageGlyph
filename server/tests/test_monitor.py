@@ -39,3 +39,17 @@ def test_status_endpoint_reports_runtime(client):
     assert body["translation"] == "fake"
     assert body["counters"]["requests"] >= 1
     assert body["recent"]
+
+
+def test_monitor_active_metadata_and_page_stats():
+    monitor = Monitor()
+    request_id = monitor.begin("/api/v1/translate/image")
+    monitor.update(request_id, width=690, height=8785, preview=["hello"], pages=1)
+    snap = monitor.snapshot()
+    assert snap["active"][0]["meta"]["width"] == 690
+    assert snap["active"][0]["meta"]["preview"] == ["hello"]
+    monitor.finish(request_id, success=True, summary={"pages": 2, "cached": False})
+    snap = monitor.snapshot()
+    assert snap["pageStats"]["pages"] == 2
+    assert snap["pageStats"]["samples"] == 1
+    assert snap["pageStats"]["avgSeconds"] >= 0

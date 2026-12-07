@@ -19,6 +19,10 @@ All notable changes to PageGlyph are documented here. Format follows
 
 ### Added
 
+- Live Active details: image size, languages, OCR/group counts, source and
+  translated previews, PDF page progress.
+- Per-page stats: active elapsed seconds, recent pages/per-page time, and
+  average/p50/max seconds per page.
 - Page-context translation mode (no glossary required) and
   `scripts/compare_models.py` for local A/B model comparisons.
 - Per-image diagnostics endpoint (`/api/v1/diagnostics/image`) with OCR lines,

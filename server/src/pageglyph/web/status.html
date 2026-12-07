@@ -37,8 +37,8 @@
       <div class="card">
         <h3 style="margin-top:0">Recent requests</h3>
         <table>
-          <thead><tr><th>Time</th><th>Kind</th><th>Result</th><th>Elapsed</th><th>Details</th></tr></thead>
-          <tbody id="recent"><tr><td colspan="5" class="hint">No requests yet.</td></tr></tbody>
+          <thead><tr><th>Time</th><th>Kind</th><th>Result</th><th>Elapsed</th><th>Pages</th><th>Per page</th><th>Details</th></tr></thead>
+          <tbody id="recent"><tr><td colspan="7" class="hint">No requests yet.</td></tr></tbody>
         </table>
       </div>
     </section>
@@ -52,6 +52,7 @@
             <tr><th>Model</th><td id="model" style="word-break:break-all">—</td></tr>
             <tr><th>Uptime</th><td id="uptime" class="mono">—</td></tr>
             <tr><th>Requests</th><td id="counters" class="mono">—</td></tr>
+            <tr><th>Pages</th><td id="pagestats" class="mono">—</td></tr>
             <tr><th>Cache</th><td id="cache" class="mono">—</td></tr>
           </tbody>
         </table>
@@ -81,6 +82,10 @@ async function refresh() {
     $("model").textContent = data.model || "—";
     $("uptime").textContent = fmt((data.uptimeSeconds || 0) * 1000);
     $("counters").textContent = `${data.counters.requests} total · ${data.counters.failed} failed · ${data.counters.cacheHits} cached`;
+    const pages = data.pageStats || {};
+    $("pagestats").textContent = pages.samples
+      ? `${pages.pages} pages · avg ${pages.avgSeconds}s · p50 ${pages.p50Seconds}s · max ${pages.maxSeconds}s`
+      : "no completed pages yet";
     const cache = data.cache || {};
     const t = cache.translations || {};
     const o = cache.ocr || {};
@@ -95,10 +100,17 @@ async function refresh() {
         const label = STAGES[item.stage] || item.stage;
         const total = item.total || 0;
         const pct = total > 0 ? Math.min(100, Math.round((item.progress / total) * 100)) : (item.stage === "done" ? 100 : 25);
+        const meta = item.meta || {};
+        const pageInfo = meta.pages ? `page ${meta.page || 1}/${meta.pages}` : "";
+        const dimensions = meta.width && meta.height ? `${meta.width}×${meta.height}` : "";
+        const langs = meta.sourceLang || meta.targetLang ? `${meta.sourceLang || "auto"} → ${meta.targetLang || ""}` : "";
+        const preview = (meta.preview || []).slice(0, 4).map((text) => `<div class="hint">· ${esc(text)}</div>`).join("");
+        const targets = (meta.targets || []).slice(0, 4).map((text) => `<div class="hint" style="color:var(--accent)">→ ${esc(text)}</div>`).join("");
         return `<div class="active-card" style="padding:.7rem .9rem;border:1px solid var(--line);border-radius:10px;margin-bottom:.6rem">
           <div class="stage">${esc(label)} <span class="hint">· ${esc(item.kind)}</span></div>
-          <div class="hint mono">${fmt(item.elapsedMs)}${total ? ` · ${item.progress}/${total}` : ""}</div>
+          <div class="hint mono">${fmt(item.elapsedMs)}${total ? ` · ${item.progress}/${total}` : ""}${pageInfo ? ` · ${esc(pageInfo)}` : ""}${dimensions ? ` · ${esc(dimensions)}` : ""}${langs ? ` · ${esc(langs)}` : ""}</div>
           <div class="progress"><span style="width:${pct}%"></span></div>
+          ${preview}<div style="margin-top:.3rem">${targets}</div>
         </div>`;
       }).join("");
     }
@@ -106,19 +118,22 @@ async function refresh() {
     const recent = data.recent || [];
     $("recent").innerHTML = recent.length ? recent.map((item) => {
       const time = new Date(item.finishedAt * 1000).toLocaleTimeString();
-      const details = Object.entries(item.summary || {})
-        .filter(([k, v]) => v !== "" && v != null)
+      const summary = item.summary || {};
+      const details = Object.entries(summary)
+        .filter(([k, v]) => v !== "" && v != null && !["preview", "targets", "pages"].includes(k))
         .map(([k, v]) => {
           if (k === "timings" && v && typeof v === "object") {
             return Object.entries(v).map(([sk, sv]) => `${sk.replace("_ms", "")} ${Math.round(sv)}ms`).join(" · ");
           }
-          return `${k}: ${v}`;
+          return `${k}: ${Array.isArray(v) ? v.slice(0, 2).join(" / ") : v}`;
         })
         .join(", ");
+      const pageCount = Number(summary.pages || 0);
+      const perPage = pageCount > 0 ? fmt(item.elapsedMs / pageCount) : "—";
       return `<tr><td class="mono">${time}</td><td>${esc(item.kind)}</td>
         <td class="${item.success ? "ok" : "err"}">${item.success ? "ok" : "failed"}</td>
-        <td class="mono">${fmt(item.elapsedMs)}</td><td class="hint">${esc(details || item.detail)}</td></tr>`;
-    }).join("") : '<tr><td colspan="5" class="hint">No requests yet.</td></tr>';
+        <td class="mono">${fmt(item.elapsedMs)}</td><td class="mono">${pageCount || "—"}</td><td class="mono">${perPage}</td><td class="hint">${esc(details || item.detail)}</td></tr>`;
+    }).join("") : '<tr><td colspan="7" class="hint">No requests yet.</td></tr>';
   } catch (error) {
     $("engine").textContent = "server unavailable";
     $("active").innerHTML = `<p class="status error">${esc(error.message || error)}</p>`;

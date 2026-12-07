@@ -32,6 +32,7 @@ from pageglyph.translate.base import Translator
 log = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[str, int, int], None]
+DetailsCallback = Callable[[dict[str, Any]], None]
 
 
 class Pipeline:
@@ -181,6 +182,7 @@ class Pipeline:
         context: str = "",
         output_format: str | None = None,
         progress: ProgressCallback | None = None,
+        on_details: DetailsCallback | None = None,
         no_cache: bool = False,
     ) -> PageResult:
         def report(stage: str, done: int = 0, total: int = 1) -> None:
@@ -191,6 +193,17 @@ class Pipeline:
         decoded = data if isinstance(data, DecodedImage) else decode_image(data)
         target = normalize(target_lang or self.settings.translate.target_lang)
         source = normalize(source_lang)
+        if on_details:
+            on_details(
+                {
+                    "width": decoded.width,
+                    "height": decoded.height,
+                    "sourceLang": source,
+                    "targetLang": target,
+                    "page": 1,
+                    "pages": 1,
+                }
+            )
         context_note = self._context_note(template, context)
         active_translator = translator
         try:
@@ -258,6 +271,14 @@ class Pipeline:
                     TextGroup.from_lines([line], group_id=i)
                     for i, line in enumerate(ocr_result.lines)
                 ]
+        if on_details:
+            on_details(
+                {
+                    "ocrLines": len(ocr_result.lines),
+                    "groups": len(groups),
+                    "preview": [group.text[:180] for group in groups[:12]],
+                }
+            )
 
         engine_name = translator.name if translator else ""
         model_name = translator.model if translator else ""
@@ -267,7 +288,7 @@ class Pipeline:
                 translator = self.translator
             engine_name, model_name = translator.name, translator.model
             texts = [group.text for group in groups]
-            report("translate")
+            report("translate", 0, len(groups))
             translate_started = time.perf_counter()
             translated, translator, _ = self.translate_texts(
                 texts,
@@ -278,8 +299,16 @@ class Pipeline:
                 use_cache=not no_cache,
             )
             translate_ms = (time.perf_counter() - translate_started) * 1000
+            report("translate", len(groups), len(groups))
             for group, text in zip(groups, translated, strict=False):
                 group.target = text
+            if on_details:
+                on_details(
+                    {
+                        "targets": [group.target[:180] for group in groups[:12] if group.target],
+                        "translated": len(groups),
+                    }
+                )
             engine_name, model_name = translator.name, translator.model or ""
 
         image_bytes = b""
