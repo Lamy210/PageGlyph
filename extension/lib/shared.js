@@ -112,6 +112,10 @@
     return (hash >>> 0).toString(16);
   }
 
+  function hasTranslatableChars(text) {
+    return /[\p{L}\p{N}]/u.test(String(text || ""));
+  }
+
   function isVisible(element) {
     if (!element || !element.isConnected) return false;
     const style = global.getComputedStyle ? global.getComputedStyle(element) : null;
@@ -132,6 +136,7 @@
     fetchImageDataUrl,
     chunk,
     hashString,
+    hasTranslatableChars,
     isVisible,
   };
 

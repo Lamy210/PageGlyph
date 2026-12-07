@@ -112,7 +112,9 @@
           const raw = node.nodeValue || "";
           if (!raw.trim() || raw.trim().length < 2) return NodeFilter.FILTER_REJECT;
           if (raw.trim().length > 4000) return NodeFilter.FILTER_REJECT;
-          if (/^[\d\s\W]+$/.test(raw.trim())) return NodeFilter.FILTER_REJECT;
+          // \w is ASCII-only; use Unicode properties so Japanese/Chinese/
+          // Korean text is not rejected as "punctuation/numbers".
+          if (!S.hasTranslatableChars(raw.trim())) return NodeFilter.FILTER_REJECT;
           const parent = node.parentElement;
           if (!parent || SKIP_TAGS.has(parent.tagName.toUpperCase())) return NodeFilter.FILTER_REJECT;
           if (isIgnored(parent)) return NodeFilter.FILTER_REJECT;
@@ -236,8 +238,14 @@
       const style = element.getAttribute("style") || "";
       const match = style.match(/background(?:-image)?\s*:[^;]*url\(["']?([^"')]+)["']?\)/i);
       if (!match) continue;
+      let url = match[1];
       try {
-        const response = await send({ type: "PG_FETCH_IMAGE", url: match[1] });
+        url = new URL(url, location.href).href;
+      } catch (_) {
+        continue;
+      }
+      try {
+        const response = await send({ type: "PG_FETCH_IMAGE", url });
         if (!response.ok) continue;
         const translated = await send({
           type: "PG_TRANSLATE_IMAGE",
@@ -399,9 +407,9 @@
       entry.overlay.remove();
       entry.observer.disconnect();
       window.removeEventListener("resize", entry.resize);
-      if (entry.parent.style.position === "relative" && entry.parentPosition === "") {
-        entry.parent.style.position = "";
-      }
+      // Restore the exact inline value, including an originally empty value
+      // or an original inline "static".
+      entry.parent.style.position = entry.parentPosition;
     }
     state.overlays = [];
     for (const span of state.injected) span.remove();
@@ -513,6 +521,25 @@
       toast(`PageGlyph: ${error.message || error}`, true);
     }
   }
+
+  // Opt-in per-site auto translation.  The options page stores bare domains;
+  // subdomains match as well.  Only the top frame starts automatic work.
+  (async function autoTranslateIfEnabled() {
+    try {
+      if (window.top !== window || !location.hostname) return;
+      const settings = await S.getSettings();
+      const host = location.hostname.replace(/^www\./i, "").toLowerCase();
+      const sites = (settings.autoTranslateSites || [])
+        .map((site) => String(site).replace(/^https?:\/\//i, "").replace(/\/.*$/, "").replace(/^www\./i, "").toLowerCase())
+        .filter(Boolean);
+      const matches = sites.some((site) => host === site || host.endsWith("." + site));
+      if (matches && (settings.translateText || settings.translateImages || settings.translateCanvas || settings.translateSvg)) {
+        await translatePage();
+      }
+    } catch (error) {
+      console.debug("PageGlyph auto-translate skipped", error);
+    }
+  })();
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (!message || !message.type) return false;

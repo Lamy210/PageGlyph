@@ -13,6 +13,13 @@ test("hashString is stable and differs", () => {
   assert.notEqual(shared.hashString("abc"), shared.hashString("abd"));
 });
 
+test("hasTranslatableChars keeps Japanese and rejects punctuation", () => {
+  assert.equal(shared.hasTranslatableChars("こんにちは世界"), true);
+  assert.equal(shared.hasTranslatableChars("12345"), true);
+  assert.equal(shared.hasTranslatableChars("!!!"), false);
+  assert.equal(shared.hasTranslatableChars("…"), false);
+});
+
 test("apiUrl normalises trailing slashes", () => {
   assert.equal(
     shared.apiUrl({ serverUrl: "http://127.0.0.1:51042/" }, "/api/v1/health"),

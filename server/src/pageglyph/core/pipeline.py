@@ -245,23 +245,25 @@ class Pipeline:
                     meta = json.loads(meta_raw)
                 except json.JSONDecodeError:
                     meta = {}
-                report("cached")
-                return PageResult(
-                    image=b"" if without_image else image_bytes,
-                    media_type="" if without_image else media_type,
-                    lines=[],
-                    groups=[],
-                    source_lang=meta.get("sourceLang", source),
-                    target_lang=target,
-                    engine=meta.get("engine", ""),
-                    model=meta.get("model", ""),
-                    elapsed_ms=0.0,
-                    cached=True,
-                    width=decoded.width,
-                    height=decoded.height,
-                    timings=meta.get("timings", {}),
-                    cached_map=meta.get("imgMap"),
-                )
+                if isinstance(meta, dict) and meta.get("imgMap"):
+                    report("cached")
+                    return PageResult(
+                        image=b"" if without_image else image_bytes,
+                        media_type="" if without_image else media_type,
+                        lines=[],
+                        groups=[],
+                        source_lang=meta.get("sourceLang", source),
+                        target_lang=target,
+                        engine=meta.get("engine", ""),
+                        model=meta.get("model", ""),
+                        elapsed_ms=0.0,
+                        cached=True,
+                        width=decoded.width,
+                        height=decoded.height,
+                        timings=meta.get("timings", {}),
+                        cached_map=meta.get("imgMap"),
+                    )
+                # Corrupt/partial metadata: fall through and recompute.
 
         report("ocr")
         ocr_started = time.perf_counter()

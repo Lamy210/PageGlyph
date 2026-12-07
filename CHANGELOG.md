@@ -4,6 +4,22 @@ All notable changes to PageGlyph are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.4] — 2026-12-08
+
+### Fixed
+
+- **Japanese-only pages were skipped by the extension** because the text filter
+  used ASCII `\W`; Unicode letters/numbers are now accepted.
+- Per-site auto-translation now actually runs after load (the saved domain list
+  was previously unused).
+- Canvas overlays restore the exact original inline `position`.
+- Relative CSS background URLs are resolved against the page URL.
+- PDF pages are rendered sequentially because PDFium objects are not safe to
+  share across threads.
+- Corrupt/partial rendered-image cache metadata falls back to recomputation.
+- `/v1/models` no longer initialises a translation model just to list the model.
+- Remove a duplicate target-language option in the extension popup.
+
 ## [0.1.3] — 2026-12-08
 
 ### Added
