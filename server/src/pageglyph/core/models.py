@@ -1,0 +1,147 @@
+"""Recommended local model catalogue and install helpers."""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass
+
+from pageglyph.config import Settings
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    alias: str
+    name: str
+    licence: str
+    size: str
+    backend: str
+    ollama_tag: str = ""
+    hf_repo: str = ""
+    note: str = ""
+
+
+CATALOG: tuple[ModelSpec, ...] = (
+    ModelSpec(
+        alias="hymt3-1.8b",
+        name="Hy-MT3-1.8B (translation-specialised)",
+        licence="Apache-2.0",
+        size="1.3 GB Q4_K_M",
+        backend="ollama",
+        ollama_tag="hf.co/tencent/Hy-MT3-1.8B-GGUF:Q4_K_M",
+        hf_repo="tencent/Hy-MT3-1.8B",
+        note="Best quality/size for image translation; recommended default.",
+    ),
+    ModelSpec(
+        alias="hymt3-7b",
+        name="Hy-MT3-7B (translation-specialised)",
+        licence="Apache-2.0",
+        size="~4.5 GB Q4",
+        backend="ollama",
+        ollama_tag="hf.co/tencent/Hy-MT3-7B-GGUF:Q4_K_M",
+        hf_repo="tencent/Hy-MT3-7B",
+        note="Higher quality, ~2x slower; needs ~8 GB free.",
+    ),
+    ModelSpec(
+        alias="qwen3-4b",
+        name="Qwen3-4B-Instruct-2507 (MLX)",
+        licence="Apache-2.0",
+        size="~2.2 GB 4-bit",
+        backend="mlx",
+        hf_repo="mlx-community/Qwen3-4B-Instruct-2507-4bit",
+        note="Zero-config MLX fallback when Ollama is not installed.",
+    ),
+    ModelSpec(
+        alias="qwen3-1.7b",
+        name="Qwen3-1.7B (MLX)",
+        licence="Apache-2.0",
+        size="~1 GB 4-bit",
+        backend="mlx",
+        hf_repo="mlx-community/Qwen3-1.7B-4bit",
+        note="Smallest useful general model for low-memory machines.",
+    ),
+    ModelSpec(
+        alias="translategemma-4b",
+        name="TranslateGemma-4B (opt-in)",
+        licence="Gemma Terms (gated)",
+        size="~2.5 GB 4-bit",
+        backend="mlx",
+        hf_repo="mlx-community/translategemma-4b-it-4bit",
+        note="High quality, but not Apache-2.0; requires accepting Google's terms.",
+    ),
+)
+
+
+def find(alias: str) -> ModelSpec:
+    for spec in CATALOG:
+        if spec.alias == alias:
+            return spec
+    aliases = ", ".join(spec.alias for spec in CATALOG)
+    raise KeyError(f"unknown model {alias!r}; choose one of: {aliases}")
+
+
+def installed_ollama_models(host: str = "http://127.0.0.1:11434") -> list[str]:
+    try:
+        import httpx
+
+        with httpx.Client(timeout=2.0) as client:
+            response = client.get(host.rstrip("/") + "/api/tags")
+        response.raise_for_status()
+        return [str(item.get("name", "")) for item in response.json().get("models", [])]
+    except Exception:
+        return []
+
+
+def installed_mlx_models(settings: Settings) -> list[str]:
+    root = settings.home / "models"
+    if not root.is_dir():
+        return []
+    return sorted(path.name for path in root.iterdir() if path.is_dir())
+
+
+def install(spec: ModelSpec, settings: Settings, *, backend: str | None = None) -> str:
+    backend = backend or spec.backend
+    if backend == "ollama":
+        if not spec.ollama_tag:
+            raise ValueError(f"{spec.alias} has no Ollama tag")
+        if not shutil.which("ollama"):
+            raise RuntimeError("ollama is not installed; install it from https://ollama.com")
+        subprocess.run(["ollama", "pull", spec.ollama_tag], check=True)
+        return spec.ollama_tag
+    if backend == "mlx":
+        if not spec.hf_repo:
+            raise ValueError(f"{spec.alias} has no Hugging Face repo")
+        target = settings.home / "models" / spec.alias.replace("-", "_") + "-4bit"
+        if target.is_dir() and any(target.iterdir()):
+            return str(target)
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "mlx_lm",
+                "convert",
+                "--hf-path",
+                spec.hf_repo,
+                "--mlx-path",
+                str(target),
+                "-q",
+                "--q-bits",
+                "4",
+            ],
+            check=True,
+        )
+        return str(target)
+    raise ValueError(f"unknown backend {backend!r}")
+
+
+def recommendation(settings: Settings) -> str:
+    """Return a suggested `translate.model` value for first run."""
+    ollama = installed_ollama_models()
+    for spec in CATALOG:
+        if spec.ollama_tag and spec.ollama_tag in ollama:
+            return spec.ollama_tag
+    mlx = installed_mlx_models(settings)
+    if mlx:
+        return str(settings.home / "models" / mlx[0])
+    return ""
