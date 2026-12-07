@@ -1,0 +1,59 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f7f6f2;
+  --panel: #ffffff;
+  --ink: #1b1c1a;
+  --muted: #6d6d66;
+  --line: #e2dfd7;
+  --accent: #2f6f5e;
+  --accent-ink: #fff;
+  --danger: #a23d37;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #151614;
+    --panel: #1f211e;
+    --ink: #ecebe6;
+    --muted: #a4a49c;
+    --line: #35372f;
+    --accent: #7cc6a9;
+    --accent-ink: #10231c;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Hiragino Sans", sans-serif;
+}
+main { padding: 14px; }
+h1 { font-size: 17px; margin: 0 0 2px; letter-spacing: -.02em; }
+h1 span { color: var(--accent); }
+.sub { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+.row { display: flex; gap: 8px; align-items: center; }
+.row + .row { margin-top: 8px; }
+button {
+  font: inherit; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--ink); padding: 7px 11px; cursor: pointer;
+}
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+button:disabled { opacity: .55; cursor: default; }
+button.link { border: 0; background: none; color: var(--accent); padding: 2px; }
+label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+input, select {
+  font: inherit; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px;
+}
+input[type="checkbox"] { width: auto; }
+.wide { width: 100%; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 10px; }
+.status { font-size: 12px; color: var(--muted); min-height: 1.4em; }
+.status.ok { color: var(--accent); }
+.status.error { color: var(--danger); }
+.check { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 13px; margin: 6px 0; }
+.hint { color: var(--muted); font-size: 12px; }
+fieldset { border: 0; padding: 0; margin: 0 0 12px; }
+legend { font-weight: 600; margin-bottom: 6px; }
+footer { margin-top: 12px; color: var(--muted); font-size: 11px; display: flex; justify-content: space-between; }
+a { color: var(--accent); }

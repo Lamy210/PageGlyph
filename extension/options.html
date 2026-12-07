@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PageGlyph settings</title>
+  <link rel="stylesheet" href="ui.css">
+  <style>body { max-width: 640px; margin: 0 auto; } main { padding: 22px; }</style>
+</head>
+<body>
+<main>
+  <h1>Page<span>Glyph</span> settings</h1>
+  <p class="sub">Everything runs on your computer through the local PageGlyph server.</p>
+
+  <form id="form">
+    <fieldset class="card">
+      <legend>Local server</legend>
+      <label>Server URL
+        <input class="wide" id="serverUrl" type="url" placeholder="http://127.0.0.1:51042" required>
+      </label>
+      <label style="margin-top:8px">Pairing token (only for non-loopback servers)
+        <input class="wide" id="token" type="password" autocomplete="off" placeholder="optional">
+      </label>
+      <div class="row" style="margin-top:10px">
+        <button type="button" id="test">Test connection</button>
+        <span class="status" id="testStatus"></span>
+      </div>
+    </fieldset>
+
+    <fieldset class="card">
+      <legend>Translation</legend>
+      <div class="row">
+        <label style="flex:1">Source language
+          <select id="sourceLang" class="wide">
+            <option value="auto">Auto detect</option>
+            <option value="ja">Japanese</option>
+            <option value="en">English</option>
+            <option value="zh">Chinese</option>
+            <option value="ko">Korean</option>
+            <option value="fr">French</option>
+            <option value="de">German</option>
+            <option value="es">Spanish</option>
+            <option value="ru">Russian</option>
+          </select>
+        </label>
+        <label style="flex:1">Target language
+          <select id="targetLang" class="wide">
+            <option value="en">English</option>
+            <option value="ja">Japanese</option>
+            <option value="zh">Chinese</option>
+            <option value="ko">Korean</option>
+            <option value="fr">French</option>
+            <option value="de">German</option>
+            <option value="es">Spanish</option>
+            <option value="ru">Russian</option>
+          </select>
+        </label>
+      </div>
+      <label style="margin-top:8px">Display
+        <select id="displayMode" class="wide">
+          <option value="replace">Replace the original text</option>
+          <option value="bilingual">Keep original and show translation</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="translateText"> Translate page text</label>
+      <label class="check"><input type="checkbox" id="translateImages"> Translate images and CSS backgrounds</label>
+      <label class="check"><input type="checkbox" id="translateCanvas"> Translate canvas</label>
+      <label class="check"><input type="checkbox" id="translateSvg"> Translate SVG text</label>
+      <label style="margin-top:8px">Minimum image size (px)
+        <input id="minImageSize" type="number" min="16" max="2000" step="16">
+      </label>
+    </fieldset>
+
+    <fieldset class="card">
+      <legend>Automation</legend>
+      <label>Auto-translate these domains (one per line)
+        <textarea class="wide" id="autoTranslateSites" rows="3" placeholder="example.com&#10;manga.example.org"></textarea>
+      </label>
+      <p class="hint">Auto-translate is opt-in per site. The extension never uploads anything by itself.</p>
+    </fieldset>
+
+    <fieldset class="card">
+      <legend>Images from other sites</legend>
+      <p class="hint">Images drawn cross-origin may need permission to be fetched for translation. PageGlyph only sends them to your local server.</p>
+      <button type="button" id="grant">Allow image fetching</button>
+      <span class="status" id="grantStatus"></span>
+    </fieldset>
+
+    <div class="row">
+      <button class="primary" type="submit">Save settings</button>
+      <button type="button" id="pdf">Translate a PDF…</button>
+      <span class="status" id="saveStatus"></span>
+    </div>
+  </form>
+
+  <footer>
+    <span>PageGlyph <span id="version"></span> · Apache-2.0</span>
+    <a href="https://github.com/Lamy210/PageGlyph" target="_blank" rel="noreferrer">Source</a>
+  </footer>
+</main>
+<script src="lib/shared.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

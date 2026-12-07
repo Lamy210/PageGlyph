@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PageGlyph — PDF translation</title>
+  <link rel="stylesheet" href="ui.css">
+  <style>
+    body { margin: 0; }
+    header { padding: 18px 22px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    main { padding: 18px 22px; }
+    iframe { width: 100%; height: 72vh; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+    .grow { flex: 1; }
+  </style>
+</head>
+<body>
+<header>
+  <strong>PageGlyph <span style="color:var(--accent)">PDF</span></strong>
+  <span class="grow"></span>
+  <label>Source
+    <select id="source">
+      <option value="auto">Auto</option><option value="ja">Japanese</option>
+      <option value="en">English</option><option value="zh">Chinese</option><option value="ko">Korean</option>
+    </select>
+  </label>
+  <label>Target
+    <select id="target">
+      <option value="en">English</option><option value="ja">Japanese</option>
+      <option value="zh">Chinese</option><option value="ko">Korean</option>
+    </select>
+  </label>
+</header>
+<main>
+  <div class="card">
+    <p class="hint" style="margin-top:0">The PDF is rendered locally by PDFium on the PageGlyph server, translated page by page and rebuilt. Scanned documents work best.</p>
+    <input type="file" id="file" accept="application/pdf">
+    <button class="primary" id="go">Translate PDF</button>
+    <a id="download" hidden download="pageglyph-translated.pdf">Download PDF</a>
+    <p class="status" id="status"></p>
+  </div>
+  <iframe id="view" hidden title="Translated PDF"></iframe>
+</main>
+<script src="lib/shared.js"></script>
+<script src="pdf.js"></script>
+</body>
+</html>

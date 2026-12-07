@@ -1,0 +1,140 @@
+/* Shared helpers for background, popup, options and content scripts. */
+(function (global) {
+  "use strict";
+
+  const DEFAULT_SETTINGS = {
+    serverUrl: "http://127.0.0.1:51042",
+    token: "",
+    sourceLang: "auto",
+    targetLang: "en",
+    translateText: true,
+    translateImages: true,
+    translateCanvas: true,
+    translateSvg: true,
+    displayMode: "replace", // replace | bilingual
+    autoTranslateSites: [],
+    minImageSize: 100,
+  };
+
+  async function getSettings() {
+    const stored = await chrome.storage.sync.get(DEFAULT_SETTINGS);
+    return { ...DEFAULT_SETTINGS, ...stored };
+  }
+
+  async function saveSettings(values) {
+    await chrome.storage.sync.set(values);
+    return getSettings();
+  }
+
+  function apiUrl(settings, path) {
+    return String(settings.serverUrl || DEFAULT_SETTINGS.serverUrl).replace(/\/+$/, "") + path;
+  }
+
+  function headers(settings, extra) {
+    const out = { ...(extra || {}) };
+    if (settings.token) out["Authorization"] = `Bearer ${settings.token}`;
+    return out;
+  }
+
+  async function apiFetch(settings, path, options) {
+    const response = await fetch(apiUrl(settings, path), {
+      ...options,
+      headers: headers(settings, options && options.headers),
+    });
+    if (!response.ok) {
+      let message = `HTTP ${response.status}`;
+      try {
+        const body = await response.json();
+        message = (body.error && body.error.message) || body.detail || message;
+      } catch (_) {
+        /* not JSON */
+      }
+      throw new Error(message);
+    }
+    return response;
+  }
+
+  async function health(settings) {
+    const response = await apiFetch(settings, "/api/v1/health");
+    return response.json();
+  }
+
+  async function translateTexts(settings, texts, sourceLang, targetLang) {
+    if (!texts.length) return [];
+    const response = await apiFetch(settings, "/api/v1/translate/text", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        texts,
+        sourceLang: sourceLang || settings.sourceLang,
+        targetLang: targetLang || settings.targetLang,
+      }),
+    });
+    const data = await response.json();
+    return data.translations || [];
+  }
+
+  async function translateImage(settings, dataUrl, sourceLang, targetLang) {
+    const response = await apiFetch(settings, "/api/v1/translate/image", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        image: dataUrl,
+        sourceLang: sourceLang || settings.sourceLang,
+        targetLang: targetLang || settings.targetLang,
+      }),
+    });
+    return response.json();
+  }
+
+  async function fetchImageDataUrl(settings, url) {
+    const response = await apiFetch(settings, "/api/v1/fetch-image", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    const data = await response.json();
+    return data.dataUrl;
+  }
+
+  function chunk(items, size) {
+    const out = [];
+    for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+    return out;
+  }
+
+  function hashString(value) {
+    let hash = 2166136261;
+    for (let i = 0; i < value.length; i++) {
+      hash ^= value.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(16);
+  }
+
+  function isVisible(element) {
+    if (!element || !element.isConnected) return false;
+    const style = global.getComputedStyle ? global.getComputedStyle(element) : null;
+    if (style && (style.display === "none" || style.visibility === "hidden")) return false;
+    const rect = element.getBoundingClientRect ? element.getBoundingClientRect() : null;
+    return !rect || rect.width > 1 || rect.height > 1;
+  }
+
+  const SHARED = {
+    DEFAULT_SETTINGS,
+    getSettings,
+    saveSettings,
+    apiUrl,
+    apiFetch,
+    health,
+    translateTexts,
+    translateImage,
+    fetchImageDataUrl,
+    chunk,
+    hashString,
+    isVisible,
+  };
+
+  global.PageGlyphShared = SHARED;
+  if (typeof module !== "undefined" && module.exports) module.exports = SHARED;
+})(typeof globalThis !== "undefined" ? globalThis : this);
