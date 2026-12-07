@@ -12,6 +12,7 @@ import logging
 
 from PIL import Image
 
+from pageglyph.core.lang import is_cjk_language
 from pageglyph.core.types import OcrResult
 
 from .base import OcrEngine
@@ -28,7 +29,8 @@ class HybridOcrEngine(OcrEngine):
 
     def _recognize(self, image: Image.Image, languages: list[str]) -> OcrResult:
         landscape = image.width > image.height * 1.05
-        if landscape and getattr(self.fast, "available", True):
+        latin_only = all(not is_cjk_language(lang) for lang in languages)
+        if (landscape or latin_only) and getattr(self.fast, "available", True):
             try:
                 result = self.fast.recognize(image, languages)
                 if result.lines:
