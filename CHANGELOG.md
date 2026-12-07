@@ -21,6 +21,8 @@ All notable changes to PageGlyph are documented here. Format follows
 
 - Per-image diagnostics endpoint (`/api/v1/diagnostics/image`) with OCR lines,
   confidence, groups, stage timings and optional annotated JPEG.
+- Workbench **Diagnostics** tab for uploading an image and inspecting OCR,
+  translations, timings and the annotated overlay in the browser.
 - OCR evaluation (`scripts/eval_ocr.py`) and character-level translation F1.
 - `docs/diagnostics.md` describing status, accuracy and performance checks.
 - Live `/status` dashboard and `/api/v1/status` with active OCR → translate →

@@ -21,6 +21,7 @@
     <button role="tab" aria-selected="true" data-tab="image">Image</button>
     <button role="tab" aria-selected="false" data-tab="text">Text</button>
     <button role="tab" aria-selected="false" data-tab="pdf">Scanned PDF</button>
+    <button role="tab" aria-selected="false" data-tab="diagnostics">Diagnostics</button>
     <button role="tab" aria-selected="false" data-tab="settings">Settings</button>
   </div>
 
@@ -109,6 +110,45 @@
         <button class="primary" id="pdf-go">Translate PDF</button>
         <span class="status" id="pdf-status"></span>
       </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-diagnostics" role="tabpanel">
+    <div class="card">
+      <p class="hint" style="margin-top:0">Inspect OCR lines, confidence, grouping, translation and stage timings. Nothing leaves this machine.</p>
+      <input type="file" id="diag-file" accept="image/*">
+      <div class="row" style="margin-top:1rem">
+        <label>Source
+          <select id="diag-source">
+            <option value="auto">Auto</option><option value="ja">Japanese</option>
+            <option value="en">English</option><option value="zh">Chinese</option><option value="ko">Korean</option>
+          </select>
+        </label>
+        <label>Target
+          <select id="diag-target">
+            <option value="ja">Japanese</option><option value="en">English</option>
+            <option value="zh">Chinese</option><option value="ko">Korean</option>
+          </select>
+        </label>
+        <label class="check" style="align-self:center"><input type="checkbox" id="diag-translate" checked> Translate</label>
+        <label class="check" style="align-self:center"><input type="checkbox" id="diag-annotate" checked> Annotated image</label>
+        <button class="primary" id="diag-go">Run diagnostics</button>
+      </div>
+      <p class="status" id="diag-status"></p>
+      <pre id="diag-timings" hidden></pre>
+    </div>
+    <div class="compare" id="diag-image-wrap" hidden>
+      <figure><figcaption>Annotated (blue: OCR, green: groups)</figcaption><img id="diag-image" alt="diagnostics"></figure>
+    </div>
+    <div class="card" id="diag-ocr-card" hidden>
+      <h3 style="margin-top:0">OCR lines</h3>
+      <table><thead><tr><th>Text</th><th>Confidence</th><th>Direction</th><th>Box</th></tr></thead>
+      <tbody id="diag-ocr"></tbody></table>
+    </div>
+    <div class="card" id="diag-group-card" hidden>
+      <h3 style="margin-top:0">Groups and translations</h3>
+      <table><thead><tr><th>Source</th><th>Target</th><th>Box</th></tr></thead>
+      <tbody id="diag-groups"></tbody></table>
     </div>
   </section>
 
