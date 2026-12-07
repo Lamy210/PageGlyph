@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+from pageglyph.core.cache import Cache, digest
+from pageglyph.core.types import OcrResult, Rect, TextLine
+
+
+def test_translation_roundtrip(tmp_path):
+    cache = Cache(tmp_path / "c.sqlite3", enabled=True)
+    assert cache.get_translations("mlx", "m", "ja", "en", ["こんにちは"]) == {}
+    cache.put_translations("mlx", "m", "ja", "en", {"こんにちは": "hello"})
+    assert cache.get_translations("mlx", "m", "ja", "en", ["こんにちは"]) == {"こんにちは": "hello"}
+    assert cache.stats()["translations"]["entries"] == 1
+
+
+def test_cache_key_includes_model_and_languages(tmp_path):
+    cache = Cache(tmp_path / "c.sqlite3", enabled=True)
+    cache.put_translations("mlx", "model-a", "ja", "en", {"x": "y"})
+    assert cache.get_translations("mlx", "model-b", "ja", "en", ["x"]) == {}
+    assert cache.get_translations("mlx", "model-a", "ja", "fr", ["x"]) == {}
+
+
+def test_ocr_roundtrip(tmp_path):
+    cache = Cache(tmp_path / "c.sqlite3", enabled=True)
+    key = digest("ocr", b"image")
+    lines = [TextLine(text="hello", rect=Rect(1, 2, 3, 4), score=0.9, direction="vertical")]
+    cache.put_ocr(key, OcrResult(lines=lines, engine="fake"))
+    loaded = cache.get_ocr(key)
+    assert loaded is not None
+    assert loaded.lines[0].text == "hello"
+    assert loaded.lines[0].rect.y == 2
+    assert loaded.lines[0].direction == "vertical"
+
+
+def test_image_roundtrip(tmp_path):
+    cache = Cache(tmp_path / "c.sqlite3", enabled=True)
+    cache.put_image("key", b"\x00\x01", "image/jpeg")
+    assert cache.get_image("key") == (b"\x00\x01", "image/jpeg", "")
+
+
+def test_disabled_cache_is_noop(tmp_path):
+    cache = Cache(tmp_path / "c.sqlite3", enabled=False)
+    cache.put_translations("e", "m", "ja", "en", {"a": "b"})
+    assert cache.get_translations("e", "m", "ja", "en", ["a"]) == {}
+    assert cache.stats() == {"enabled": False}
+
+
+def test_clear(tmp_path):
+    cache = Cache(tmp_path / "c.sqlite3", enabled=True)
+    cache.put_translations("e", "m", "ja", "en", {"a": "b"})
+    cache.clear()
+    assert cache.get_translations("e", "m", "ja", "en", ["a"]) == {}
+
+
+def test_prune(tmp_path):
+    cache = Cache(tmp_path / "c.sqlite3", enabled=True)
+    cache.put_translations("e", "m", "ja", "en", {"a": "b"})
+    assert cache.prune(days=0) == 0
+    assert cache.prune(days=1) == 0

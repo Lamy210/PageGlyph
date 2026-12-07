@@ -1,0 +1,100 @@
+"""Image decoding, validation and encoding."""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import io
+from dataclasses import dataclass
+from pathlib import Path
+
+from PIL import Image, ImageOps
+
+MAX_PIXELS = 60_000_000  # ~60 MP; guards decompression bombs
+Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+
+
+class ImageDecodeError(ValueError):
+    pass
+
+
+@dataclass
+class DecodedImage:
+    image: Image.Image
+    raw: bytes
+    media_type: str
+    width: int
+    height: int
+
+
+def decode_image(data: str | bytes, *, max_bytes: int = 40 * 1024 * 1024) -> DecodedImage:
+    """Decode bytes, a data URI, base64 text, or a local file path."""
+    raw: bytes
+    if isinstance(data, str):
+        value = data.strip()
+        if value.startswith("data:"):
+            try:
+                header, payload = value.split(",", 1)
+                raw = base64.b64decode(payload, validate=False)
+                media = header[5:].split(";", 1)[0] or "application/octet-stream"
+            except (ValueError, binascii.Error) as exc:
+                raise ImageDecodeError("invalid data URI") from exc
+        elif value.startswith(("http://", "https://")):
+            raise ImageDecodeError("remote image URLs are not fetched by the server")
+        elif Path(value).is_file():
+            path = Path(value)
+            if path.stat().st_size > max_bytes:
+                raise ImageDecodeError("image file is too large")
+            raw = path.read_bytes()
+            media = ""
+        else:
+            try:
+                raw = base64.b64decode(value, validate=False)
+                media = ""
+            except (ValueError, binascii.Error) as exc:
+                raise ImageDecodeError("expected a data URI, base64 image or file path") from exc
+    else:
+        raw = data
+        media = ""
+
+    if len(raw) > max_bytes:
+        raise ImageDecodeError(f"image exceeds {max_bytes // (1024 * 1024)} MB limit")
+    if not raw:
+        raise ImageDecodeError("empty image")
+    try:
+        image = Image.open(io.BytesIO(raw))
+        image.load()
+    except Exception as exc:
+        raise ImageDecodeError(f"unsupported or corrupt image: {exc}") from exc
+    image = ImageOps.exif_transpose(image)
+    if image.width * image.height > MAX_PIXELS:
+        raise ImageDecodeError("image has too many pixels")
+    if not media:
+        media = Image.MIME.get(image.format or "", "image/png")
+    return DecodedImage(
+        image=image, raw=raw, media_type=media, width=image.width, height=image.height
+    )
+
+
+def encode_image(image: Image.Image, *, fmt: str = "jpeg", quality: int = 90) -> tuple[bytes, str]:
+    fmt = fmt.lower()
+    buffer = io.BytesIO()
+    if fmt in {"jpg", "jpeg"}:
+        if image.mode in {"RGBA", "LA", "P"}:
+            background = Image.new("RGB", image.size, (255, 255, 255))
+            rgba = image.convert("RGBA")
+            background.paste(rgba, mask=rgba.getchannel("A"))
+            image = background
+        elif image.mode != "RGB":
+            image = image.convert("RGB")
+        image.save(buffer, format="JPEG", quality=quality, optimize=True, progressive=True)
+        return buffer.getvalue(), "image/jpeg"
+    if fmt == "webp":
+        image.save(buffer, format="WEBP", quality=quality, method=4)
+        return buffer.getvalue(), "image/webp"
+    image.save(buffer, format="PNG", optimize=True)
+    return buffer.getvalue(), "image/png"
+
+
+def orientation_of(image: Image.Image) -> str:
+    return "portrait" if image.height >= image.width else "landscape"

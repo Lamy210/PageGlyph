@@ -1,0 +1,395 @@
+"""End-to-end OCR -> translate -> erase -> typeset pipeline."""
+
+from __future__ import annotations
+
+import csv
+import json
+import logging
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from PIL import Image
+
+from pageglyph.config import Settings
+from pageglyph.core.cache import Cache, digest
+from pageglyph.core.grouping import group_lines
+from pageglyph.core.lang import detect, normalize, ocr_languages_for
+from pageglyph.core.types import OcrResult, PageResult, TextGroup, TranslationRequest
+from pageglyph.image.inpaint import remove_text
+from pageglyph.image.io import DecodedImage, decode_image, encode_image
+from pageglyph.image.render import draw_groups
+from pageglyph.ocr import build_ocr
+from pageglyph.ocr.base import OcrEngine
+from pageglyph.translate import build_translator, translator_from_imagetrans_apis
+from pageglyph.translate.base import Translator
+
+log = logging.getLogger(__name__)
+
+
+class Pipeline:
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        ocr: OcrEngine | None = None,
+        translator: Translator | None = None,
+        cache: Cache | None = None,
+    ) -> None:
+        self.settings = settings
+        self.cache = (
+            cache
+            if cache is not None
+            else Cache(
+                settings.cache_path(),
+                enabled=settings.cache.enabled,
+                ttl_days=settings.cache.ttl_days,
+            )
+        )
+        self._ocr = ocr
+        self._translator = translator
+        self._lock = threading.Lock()
+        self._glossary = _load_glossary(settings.translate.glossary_path)
+        self._glossary_variant = digest(
+            "glossary", json.dumps(self._glossary, sort_keys=True, ensure_ascii=False)
+        )
+        self._last_error: str = ""
+
+    # -- resources -----------------------------------------------------
+    @property
+    def ocr(self) -> OcrEngine:
+        if self._ocr is None:
+            with self._lock:
+                if self._ocr is None:
+                    self._ocr = build_ocr(self.settings.ocr)
+        return self._ocr
+
+    @property
+    def translator(self) -> Translator:
+        if self._translator is None:
+            with self._lock:
+                if self._translator is None:
+                    self._translator = build_translator(self.settings.translate)
+        return self._translator
+
+    def set_translator(self, translator: Translator | None) -> None:
+        self._translator = translator
+
+    @property
+    def last_error(self) -> str:
+        return self._last_error
+
+    # -- OCR -----------------------------------------------------------
+    def ocr_image(
+        self,
+        decoded: DecodedImage,
+        *,
+        source_lang: str = "auto",
+        cache: bool | None = None,
+    ) -> OcrResult:
+        languages = ocr_languages_for(source_lang, self.settings.ocr.languages)
+        use_cache = self.settings.ocr.cache if cache is None else cache
+        key = digest(
+            "ocr",
+            decoded.raw,
+            self.ocr.name,
+            ",".join(languages),
+            self.settings.ocr.max_side,
+            self.settings.ocr.min_score,
+            self.settings.ocr.rapidocr_lang,
+        )
+        if use_cache and self.cache.enabled:
+            cached = self.cache.get_ocr(key)
+            if cached is not None:
+                return cached
+        result = self.ocr.recognize(decoded.image, languages, max_side=self.settings.ocr.max_side)
+        if use_cache and self.cache.enabled:
+            self.cache.put_ocr(key, result)
+        return result
+
+    # -- translation ---------------------------------------------------
+    def translate_texts(
+        self,
+        texts: list[str],
+        *,
+        source_lang: str = "auto",
+        target_lang: str = "",
+        translator: Translator | None = None,
+        context: str = "",
+        use_cache: bool = True,
+    ) -> tuple[list[str], Translator, bool]:
+        translator = translator or self.translator
+        source = normalize(source_lang) if source_lang else "auto"
+        target = normalize(target_lang or self.settings.translate.target_lang)
+        if not texts:
+            return [], translator, False
+        cached: dict[str, str] = {}
+        if use_cache and self.cache.enabled:
+            cached = self.cache.get_translations(
+                translator.name,
+                translator.model or "",
+                source,
+                target,
+                texts,
+                variant=self._glossary_variant,
+            )
+        missing: list[str] = []
+        seen: set[str] = set()
+        for text in texts:
+            if text not in cached and text not in seen:
+                seen.add(text)
+                missing.append(text)
+        if missing:
+            result = translator.translate(
+                TranslationRequest(
+                    texts=missing,
+                    source_lang=source,
+                    target_lang=target,
+                    context=context,
+                    glossary=self._glossary,
+                )
+            )
+            produced = dict(zip(missing, result.texts, strict=False))
+            if use_cache and self.cache.enabled:
+                self.cache.put_translations(
+                    translator.name,
+                    translator.model or "",
+                    source,
+                    target,
+                    produced,
+                    variant=self._glossary_variant,
+                )
+            cached.update(produced)
+        return [cached.get(text, text) for text in texts], translator, bool(missing)
+
+    def translate_image(
+        self,
+        data: str | bytes | DecodedImage,
+        *,
+        source_lang: str = "auto",
+        target_lang: str = "",
+        without_image: bool = False,
+        translator: Translator | None = None,
+        template: str = "",
+        context: str = "",
+        output_format: str | None = None,
+    ) -> PageResult:
+        started = time.perf_counter()
+        decoded = data if isinstance(data, DecodedImage) else decode_image(data)
+        target = normalize(target_lang or self.settings.translate.target_lang)
+        source = normalize(source_lang)
+        active_translator = translator
+        try:
+            active_translator = translator or self.translator
+        except Exception:
+            active_translator = None
+        render_key = digest(
+            "render",
+            decoded.raw,
+            source,
+            target,
+            active_translator.name if active_translator else "",
+            active_translator.model if active_translator else "",
+            template,
+            self._glossary_variant,
+            json.dumps(self.settings.image.model_dump(), sort_keys=True),
+            json.dumps(self.settings.ocr.model_dump(), sort_keys=True),
+        )
+        if self.cache.enabled:
+            cached = self.cache.get_image(render_key)
+            if cached is not None and cached[2]:
+                image_bytes, media_type, meta_raw = cached
+                try:
+                    meta = json.loads(meta_raw)
+                except json.JSONDecodeError:
+                    meta = {}
+                return PageResult(
+                    image=b"" if without_image else image_bytes,
+                    media_type="" if without_image else media_type,
+                    lines=[],
+                    groups=[],
+                    source_lang=meta.get("sourceLang", source),
+                    target_lang=target,
+                    engine=meta.get("engine", ""),
+                    model=meta.get("model", ""),
+                    elapsed_ms=0.0,
+                    cached=True,
+                    width=decoded.width,
+                    height=decoded.height,
+                    timings=meta.get("timings", {}),
+                    cached_map=meta.get("imgMap"),
+                )
+
+        ocr_started = time.perf_counter()
+        ocr_result = self.ocr_image(decoded, source_lang=source)
+        ocr_ms = (time.perf_counter() - ocr_started) * 1000
+        if source == "auto":
+            joined = " ".join(line.text for line in ocr_result.lines)
+            guessed = detect(joined)
+            if guessed not in {"auto", "unknown"}:
+                source = guessed
+
+        groups: list[TextGroup] = []
+        if ocr_result.lines:
+            if self.settings.ocr.group_lines:
+                groups, _stats = group_lines(ocr_result.lines)
+            else:
+                groups = [
+                    TextGroup.from_lines([line], group_id=i)
+                    for i, line in enumerate(ocr_result.lines)
+                ]
+
+        engine_name = translator.name if translator else ""
+        model_name = translator.model if translator else ""
+        translate_ms = 0.0
+        if groups:
+            if translator is None:
+                translator = self.translator
+            engine_name, model_name = translator.name, translator.model
+            texts = [group.text for group in groups]
+            translate_started = time.perf_counter()
+            translated, translator, _ = self.translate_texts(
+                texts,
+                source_lang=source,
+                target_lang=target,
+                translator=translator,
+                context=context or template,
+            )
+            translate_ms = (time.perf_counter() - translate_started) * 1000
+            for group, text in zip(groups, translated, strict=False):
+                group.target = text
+            engine_name, model_name = translator.name, translator.model or ""
+
+        image_bytes = b""
+        media_type = ""
+        render_ms = 0.0
+        fmt = output_format or self.settings.image.output_format
+        if not without_image:
+            render_started = time.perf_counter()
+            rendered = self._render(decoded.image, groups, target)
+            image_bytes, media_type = encode_image(
+                rendered, fmt=fmt, quality=self.settings.image.quality
+            )
+            render_ms = (time.perf_counter() - render_started) * 1000
+
+        elapsed = (time.perf_counter() - started) * 1000
+        result = PageResult(
+            image=image_bytes,
+            media_type=media_type,
+            lines=ocr_result.lines,
+            groups=groups,
+            source_lang=source,
+            target_lang=target,
+            engine=engine_name,
+            model=model_name,
+            elapsed_ms=round(elapsed, 1),
+            width=decoded.width,
+            height=decoded.height,
+            timings={
+                "ocr_ms": round(ocr_ms, 1),
+                "translate_ms": round(translate_ms, 1),
+                "render_ms": round(render_ms, 1),
+            },
+        )
+        if image_bytes and self.cache.enabled:
+            self.cache.put_image(
+                render_key,
+                image_bytes,
+                media_type,
+                json.dumps(
+                    {
+                        "imgMap": result.img_map(),
+                        "engine": engine_name,
+                        "model": model_name,
+                        "sourceLang": source,
+                        "targetLang": target,
+                        "timings": result.timings,
+                    },
+                    ensure_ascii=False,
+                ),
+            )
+        return result
+
+    def translate_region(
+        self,
+        data: str | bytes | DecodedImage,
+        *,
+        source_lang: str = "auto",
+        target_lang: str = "",
+        translator: Translator | None = None,
+    ) -> dict[str, Any]:
+        decoded = data if isinstance(data, DecodedImage) else decode_image(data)
+        ocr_result = self.ocr_image(decoded, source_lang=source_lang, cache=False)
+        source_text = " ".join(line.text for line in ocr_result.lines if line.text).strip()
+        target = normalize(target_lang or self.settings.translate.target_lang)
+        targets: list[dict[str, str]] = []
+        if source_text:
+            translations, translator, _ = self.translate_texts(
+                [source_text],
+                source_lang=source_lang,
+                target_lang=target,
+                translator=translator,
+                use_cache=True,
+            )
+            targets.append({"engine": translator.name, "text": translations[0]})
+        return {
+            "source": source_text,
+            "target": targets,
+            "boxes": [line.to_imagetrans(include_target=False) for line in ocr_result.lines],
+            "sourceLang": normalize(source_lang),
+            "targetLang": target,
+        }
+
+    def _render(self, image: Image.Image, groups: list[TextGroup], target_lang: str) -> Image.Image:
+        working = image.convert("RGBA") if image.mode == "RGBA" else image.convert("RGB")
+        array = np.asarray(working.convert("RGB"))
+        cleaned = remove_text(array, groups, self.settings.image)
+        rendered = Image.fromarray(cleaned)
+        if working.mode == "RGBA":
+            rendered = rendered.convert("RGBA")
+        draw_groups(rendered, groups, self.settings.image, target_lang=target_lang)
+        return rendered
+
+    # -- ImageTrans per-request config ---------------------------------
+    def translator_for_request(self, apis: str | None) -> Translator | None:
+        return translator_from_imagetrans_apis(apis, self.settings.translate)
+
+    def close(self) -> None:
+        self.cache.close()
+
+
+def _load_glossary(path: str) -> dict[str, str]:
+    if not path:
+        return {}
+    file = Path(path).expanduser()
+    if not file.is_file():
+        log.warning("glossary file not found: %s", file)
+        return {}
+    glossary: dict[str, str] = {}
+    try:
+        with file.open(encoding="utf-8-sig", newline="") as handle:
+            sample = handle.read(2048)
+            handle.seek(0)
+            dialect = csv.Sniffer().sniff(sample, delimiters=",\t") if sample else csv.excel
+            reader = csv.reader(handle, dialect)
+            for row in reader:
+                if len(row) >= 2 and row[0].strip() and not row[0].startswith("#"):
+                    glossary[row[0].strip()] = row[1].strip()
+    except Exception as exc:
+        log.warning("failed to load glossary: %s", exc)
+    return glossary
+
+
+def result_to_imagetrans(result: PageResult, *, include_image: bool = True) -> dict[str, Any]:
+    payload: dict[str, Any] = {"success": True, "imgMap": result.img_map()}
+    if include_image and result.image:
+        import base64
+
+        payload["img"] = base64.b64encode(result.image).decode("ascii")
+    return payload
+
+
+def result_debug_json(result: PageResult) -> str:
+    return json.dumps(result.img_map(), ensure_ascii=False)
