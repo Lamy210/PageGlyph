@@ -43,6 +43,10 @@ def chat_endpoint(base_url: str) -> str:
         return base
     if base.endswith("/v1"):
         return base + "/chat/completions"
+    # Gemini's OpenAI-compatible surface is /v1beta/openai/chat/completions,
+    # not /v1beta/openai/v1/chat/completions.
+    if base.endswith("/openai"):
+        return base + "/chat/completions"
     return base + "/v1/chat/completions"
 
 
