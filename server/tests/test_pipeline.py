@@ -43,6 +43,76 @@ def test_pipeline_region(pipeline, sample_image):
     assert region["target"][0]["engine"] == "fake"
 
 
+class TilingFakeOcr:
+    name = "fake-ocr"
+    available = True
+
+    def __init__(self):
+        self.calls = []
+
+    def recognize(self, image, languages, *, max_side=3000):
+        from pageglyph.core.types import OcrResult, Rect, TextLine
+
+        self.calls.append(image.size)
+        return OcrResult(
+            lines=[TextLine(text="line", rect=Rect(10, 10, 100, 20), score=0.9)],
+            engine=self.name,
+        )
+
+
+def test_tall_webtoon_is_tiled_at_native_resolution():
+    from pageglyph.ocr.base import OcrEngine
+
+    class TilingEngine(OcrEngine):
+        name = "fake"
+
+        def __init__(self):
+            self.calls = []
+
+        def _recognize(self, image, languages):
+            from pageglyph.core.types import OcrResult, Rect, TextLine
+
+            self.calls.append(image.size)
+            return OcrResult(
+                lines=[TextLine(text="line", rect=Rect(10, 10, 100, 20), score=0.9)],
+                engine=self.name,
+            )
+
+    engine = TilingEngine()
+    from PIL import Image
+
+    result = engine.recognize(Image.new("RGB", (690, 8785)), ["en"], max_side=3000)
+    assert result.engine.startswith("tiled:")
+    assert len(engine.calls) >= 3
+    assert all(height <= 3000 for _width, height in engine.calls)
+    assert max(line.rect.y for line in result.lines) > 3000
+
+
+def test_normal_page_is_not_tiled():
+    from pageglyph.ocr.base import OcrEngine
+
+    class SingleEngine(OcrEngine):
+        name = "fake"
+
+        def __init__(self):
+            self.calls = 0
+
+        def _recognize(self, image, languages):
+            from pageglyph.core.types import OcrResult, Rect, TextLine
+
+            self.calls += 1
+            return OcrResult(
+                lines=[TextLine(text="line", rect=Rect(1, 1, 10, 10))], engine=self.name
+            )
+
+    engine = SingleEngine()
+    from PIL import Image
+
+    result = engine.recognize(Image.new("RGB", (900, 1300)), ["ja"], max_side=3000)
+    assert engine.calls == 1
+    assert result.engine == "fake"
+
+
 def test_image_encode_modes():
     image = Image.new("RGBA", (20, 20), (255, 0, 0, 128))
     for fmt, media in (("jpeg", "image/jpeg"), ("png", "image/png"), ("webp", "image/webp")):
