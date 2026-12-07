@@ -22,7 +22,10 @@ def build_ocr(settings: OcrSettings) -> OcrEngine:
 
         return TesseractEngine(cmd=settings.tesseract_cmd, min_score=settings.min_score)
     if provider == "hybrid":
-        return _hybrid(settings)
+        hybrid = _hybrid(settings)
+        if hybrid is None:
+            raise RuntimeError("hybrid OCR needs both RapidOCR and Apple Vision")
+        return hybrid
     if provider != "auto":
         raise ValueError(f"unknown OCR provider: {settings.provider!r}")
 
