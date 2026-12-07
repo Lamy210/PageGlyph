@@ -37,6 +37,10 @@ def test_chat_endpoint_variants():
         chat_endpoint("http://localhost:11434/v1/chat/completions")
         == "http://localhost:11434/v1/chat/completions"
     )
+    assert (
+        chat_endpoint("https://generativelanguage.googleapis.com/v1beta/openai")
+        == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    )
 
 
 def test_external_host_requires_opt_in():
