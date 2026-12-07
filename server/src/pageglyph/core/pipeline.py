@@ -7,6 +7,7 @@ import json
 import logging
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,8 @@ from pageglyph.translate import build_translator, translator_from_imagetrans_api
 from pageglyph.translate.base import Translator
 
 log = logging.getLogger(__name__)
+
+ProgressCallback = Callable[[str, int, int], None]
 
 
 class Pipeline:
@@ -176,7 +179,12 @@ class Pipeline:
         template: str = "",
         context: str = "",
         output_format: str | None = None,
+        progress: ProgressCallback | None = None,
     ) -> PageResult:
+        def report(stage: str, done: int = 0, total: int = 1) -> None:
+            if progress is not None:
+                progress(stage, done, total)
+
         started = time.perf_counter()
         decoded = data if isinstance(data, DecodedImage) else decode_image(data)
         target = normalize(target_lang or self.settings.translate.target_lang)
@@ -199,6 +207,7 @@ class Pipeline:
             json.dumps(self.settings.image.model_dump(), sort_keys=True),
             json.dumps(self.settings.ocr.model_dump(), sort_keys=True),
         )
+        report("cache")
         if self.cache.enabled:
             cached = self.cache.get_image(render_key)
             if cached is not None and cached[2]:
@@ -207,6 +216,7 @@ class Pipeline:
                     meta = json.loads(meta_raw)
                 except json.JSONDecodeError:
                     meta = {}
+                report("cached")
                 return PageResult(
                     image=b"" if without_image else image_bytes,
                     media_type="" if without_image else media_type,
@@ -224,6 +234,7 @@ class Pipeline:
                     cached_map=meta.get("imgMap"),
                 )
 
+        report("ocr")
         ocr_started = time.perf_counter()
         ocr_result = self.ocr_image(decoded, source_lang=source)
         ocr_ms = (time.perf_counter() - ocr_started) * 1000
@@ -233,6 +244,7 @@ class Pipeline:
             if guessed not in {"auto", "unknown"}:
                 source = guessed
 
+        report("group")
         groups: list[TextGroup] = []
         if ocr_result.lines:
             if self.settings.ocr.group_lines:
@@ -251,6 +263,7 @@ class Pipeline:
                 translator = self.translator
             engine_name, model_name = translator.name, translator.model
             texts = [group.text for group in groups]
+            report("translate")
             translate_started = time.perf_counter()
             translated, translator, _ = self.translate_texts(
                 texts,
@@ -269,6 +282,7 @@ class Pipeline:
         render_ms = 0.0
         fmt = output_format or self.settings.image.output_format
         if not without_image:
+            report("render")
             render_started = time.perf_counter()
             rendered = self._render(decoded.image, groups, target)
             image_bytes, media_type = encode_image(
@@ -276,6 +290,7 @@ class Pipeline:
             )
             render_ms = (time.perf_counter() - render_started) * 1000
 
+        report("done")
         elapsed = (time.perf_counter() - started) * 1000
         result = PageResult(
             image=image_bytes,
@@ -321,13 +336,18 @@ class Pipeline:
         source_lang: str = "auto",
         target_lang: str = "",
         translator: Translator | None = None,
+        progress: ProgressCallback | None = None,
     ) -> dict[str, Any]:
+        if progress:
+            progress("ocr", 0, 1)
         decoded = data if isinstance(data, DecodedImage) else decode_image(data)
         ocr_result = self.ocr_image(decoded, source_lang=source_lang, cache=False)
         source_text = " ".join(line.text for line in ocr_result.lines if line.text).strip()
         target = normalize(target_lang or self.settings.translate.target_lang)
         targets: list[dict[str, str]] = []
         if source_text:
+            if progress:
+                progress("translate", 0, 1)
             translations, translator, _ = self.translate_texts(
                 [source_text],
                 source_lang=source_lang,

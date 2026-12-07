@@ -16,7 +16,13 @@ from fastapi.responses import JSONResponse, Response
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from pageglyph import __version__
-from pageglyph.api.deps import AuthDep, PipelineDep, SettingsDep
+from pageglyph.api.deps import (
+    AuthDep,
+    PipelineDep,
+    SettingsDep,
+    progress_callback,
+    set_monitor_summary,
+)
 from pageglyph.core.lang import normalize
 from pageglyph.image.io import ImageDecodeError, decode_image
 from pageglyph.pdf.translate import PdfError, translate_pdf
@@ -103,6 +109,8 @@ async def translate_text(request: Request, pipeline: PipelineDep, auth: AuthDep)
     target_lang = normalize(
         body.get("targetLang") or body.get("target_lang") or pipeline.settings.translate.target_lang
     )
+    progress = progress_callback(request)
+    progress("translate")
     try:
         translations, translator, called = await asyncio.wait_for(
             asyncio.to_thread(
@@ -119,6 +127,14 @@ async def translate_text(request: Request, pipeline: PipelineDep, auth: AuthDep)
         return _error(str(exc), 502, "translation_error")
     except TimeoutError:
         return _error("translation timed out", 504, "timeout")
+    progress("done")
+    set_monitor_summary(
+        request,
+        cached=not called,
+        engine=translator.name,
+        model=translator.model,
+        segments=len(texts),
+    )
     return JSONResponse(
         {
             "translations": translations,
@@ -176,6 +192,7 @@ async def translate_image(
                 target_lang=target_lang,
                 without_image=without_image,
                 output_format=output_format,
+                progress=progress_callback(request),
             ),
             timeout=pipeline.settings.server.request_timeout_s,
         )
@@ -185,6 +202,14 @@ async def translate_image(
         return _error(str(exc), 502, "translation_error")
     except TimeoutError:
         return _error("image translation timed out", 504, "timeout")
+    set_monitor_summary(
+        request,
+        cached=result.cached,
+        engine=result.engine,
+        model=result.model,
+        boxes=len(result.groups),
+        elapsedMs=result.elapsed_ms,
+    )
     payload: dict[str, Any] = {
         "success": True,
         "width": result.width,
@@ -240,6 +265,7 @@ async def ocr(
 
 @router.post("/translate/pdf")
 async def pdf_translate(
+    request: Request,
     pipeline: PipelineDep,
     settings: SettingsDep,
     auth: AuthDep,
@@ -262,6 +288,7 @@ async def pdf_translate(
                 source_lang=source_lang,
                 target_lang=target_lang,
                 dpi=dpi,
+                progress=lambda done, total: progress_callback(request)("pdf", done, total),
             ),
             timeout=settings.server.request_timeout_s * 4,
         )
@@ -270,6 +297,7 @@ async def pdf_translate(
     except Exception as exc:
         log.exception("PDF translation failed")
         return _error(str(exc), 500, "pdf_error")
+    set_monitor_summary(request, pages=len(pages), boxes=sum(page.boxes for page in pages))
     return Response(
         content=output,
         media_type="application/pdf",
@@ -283,6 +311,7 @@ async def pdf_translate(
 
 @router.post("/translate/batch")
 async def translate_batch(
+    request: Request,
     pipeline: PipelineDep,
     settings: SettingsDep,
     auth: AuthDep,
@@ -297,6 +326,7 @@ async def translate_batch(
     archive = io.BytesIO()
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for index, upload in enumerate(files):
+            progress_callback(request)("batch", index, len(files))
             raw = await upload.read()
             if len(raw) > settings.server.max_upload_mb * 1024 * 1024:
                 summary.append({"file": upload.filename, "success": False, "error": "too large"})
@@ -324,11 +354,30 @@ async def translate_batch(
                 }
             )
         zf.writestr("results.json", json.dumps(summary, ensure_ascii=False, indent=2))
+    set_monitor_summary(request, pages=len(summary), files=len(files))
     return Response(
         content=archive.getvalue(),
         media_type="application/zip",
         headers={"Content-Disposition": 'attachment; filename="pageglyph-batch.zip"'},
     )
+
+
+@router.get("/status")
+async def status(request: Request, pipeline: PipelineDep, auth: AuthDep) -> JSONResponse:
+    del auth
+    monitor = request.app.state.monitor
+    data = monitor.snapshot()
+    data.update(
+        {
+            "status": "ok",
+            "version": __version__,
+            "ocr": pipeline.ocr.name,
+            "translation": pipeline.translator.name,
+            "model": pipeline.translator.model,
+            "cache": pipeline.cache.stats(),
+        }
+    )
+    return JSONResponse(data)
 
 
 @router.get("/cache/stats")

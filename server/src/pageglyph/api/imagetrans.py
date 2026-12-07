@@ -27,7 +27,7 @@ from fastapi.responses import (
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from pageglyph import __version__
-from pageglyph.api.deps import PipelineDep, SettingsDep
+from pageglyph.api.deps import PipelineDep, SettingsDep, progress_callback, set_monitor_summary
 from pageglyph.core.pipeline import result_to_imagetrans
 from pageglyph.image.io import ImageDecodeError
 from pageglyph.translate.base import TranslationError
@@ -147,6 +147,7 @@ async def translate(request: Request, pipeline: PipelineDep, settings: SettingsD
                 translator=translator,
                 template=template,
                 output_format=output_format,
+                progress=progress_callback(request),
             ),
             timeout=settings.server.request_timeout_s,
         )
@@ -161,6 +162,14 @@ async def translate(request: Request, pipeline: PipelineDep, settings: SettingsD
         log.exception("unexpected translate failure")
         return _with_cors(JSONResponse({"success": False, "message": f"internal error: {exc}"}))
 
+    set_monitor_summary(
+        request,
+        cached=result.cached,
+        engine=result.engine,
+        model=result.model,
+        boxes=len(result.groups),
+        elapsedMs=result.elapsed_ms,
+    )
     payload = result_to_imagetrans(result, include_image=not without_image)
     payload.update(
         {
@@ -214,6 +223,7 @@ async def translate_region(
                 data,
                 source_lang=source_lang,
                 target_lang=target_lang,
+                progress=progress_callback(request),
             ),
             timeout=settings.server.request_timeout_s,
         )
@@ -221,6 +231,11 @@ async def translate_region(
         return _with_cors(JSONResponse({"success": False, "message": "timeout"}))
     except (ImageDecodeError, TranslationError, RuntimeError, ValueError) as exc:
         return _with_cors(JSONResponse({"success": False, "message": str(exc)}))
+    set_monitor_summary(
+        request,
+        boxes=len(region.get("boxes", [])),
+        engine=region.get("target", [{}])[0].get("engine", ""),
+    )
     return _with_cors(JSONResponse({"success": True, "regionMap": region}))
 
 
