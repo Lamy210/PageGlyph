@@ -81,3 +81,16 @@ def record_timings(request: Request, timings: dict[str, float]) -> None:
         value = timings.get(key)
         if value:
             metrics.observe(metric, float(value) / 1000.0)
+
+
+def details_callback(request: Request):
+    """Bind a metadata callback (page size, preview text) to the monitor entry."""
+    monitor = request.app.state.monitor
+    request_id = getattr(request.state, "monitor_id", None)
+
+    def update(fields: dict | None = None, **extra) -> None:
+        payload = dict(fields or {})
+        payload.update(extra)
+        monitor.update(request_id, **payload)
+
+    return update

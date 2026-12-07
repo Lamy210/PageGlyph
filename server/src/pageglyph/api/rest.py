@@ -20,6 +20,7 @@ from pageglyph.api.deps import (
     AuthDep,
     PipelineDep,
     SettingsDep,
+    details_callback,
     progress_callback,
     record_timings,
     set_monitor_summary,
@@ -200,6 +201,7 @@ async def translate_image(
                 output_format=output_format,
                 context=context,
                 progress=progress_callback(request),
+                on_details=details_callback(request),
             ),
             timeout=pipeline.settings.server.request_timeout_s,
         )
@@ -217,6 +219,11 @@ async def translate_image(
         boxes=len(result.groups),
         elapsedMs=result.elapsed_ms,
         timings=result.timings,
+        pages=1,
+        sourceLang=result.source_lang,
+        targetLang=result.target_lang,
+        preview=[group.text[:160] for group in result.groups[:8]],
+        targets=[group.target[:160] for group in result.groups[:8] if group.target],
     )
     record_timings(request, result.timings)
     payload: dict[str, Any] = {
@@ -296,6 +303,7 @@ async def diagnostics_image(
                     without_image=True,
                     context=context,
                     progress=progress_callback(request),
+                    on_details=details_callback(request),
                     no_cache=True,
                 ),
                 timeout=settings.server.request_timeout_s,
@@ -369,6 +377,7 @@ async def diagnostics_image(
         model=model,
         cached=cached,
         timings=timings,
+        pages=1,
     )
     record_timings(request, timings)
     return JSONResponse(payload)
@@ -436,6 +445,7 @@ async def pdf_translate(
                 target_lang=target_lang,
                 dpi=dpi,
                 progress=lambda done, total: progress_callback(request)("pdf", done, total),
+                on_details=details_callback(request),
             ),
             timeout=settings.server.request_timeout_s * 4,
         )

@@ -7,6 +7,7 @@ import logging
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
+from typing import Any
 
 from PIL import Image
 
@@ -40,6 +41,7 @@ def translate_pdf(
     dpi: int | None = None,
     max_pages: int | None = None,
     progress: Callable[[int, int], None] | None = None,
+    on_details: Callable[[dict[str, Any]], None] | None = None,
 ) -> tuple[bytes, list[PdfPageResult]]:
     if not data.startswith(b"%PDF"):
         raise PdfError("not a PDF file")
@@ -88,6 +90,15 @@ def translate_pdf(
             width=image.width,
             height=image.height,
         )
+        if on_details:
+            on_details(
+                {
+                    "page": index + 1,
+                    "pages": page_count,
+                    "width": image.width,
+                    "height": image.height,
+                }
+            )
         result = pipeline.translate_image(
             decoded,
             source_lang=source_lang,

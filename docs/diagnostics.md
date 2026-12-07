@@ -12,8 +12,12 @@ open http://127.0.0.1:51042/status
 The dashboard shows:
 
 - **active stage**: `cache → ocr → group → translate → render → done`
-- PDF page and batch progress
+- **what is being translated**: image size, source/target language, OCR line
+  count, group count, source preview and translated preview
+- per-page timing: active elapsed seconds, PDF page `x/y`, and recent
+  `pages` / `per page`
 - recent requests with success/failure, elapsed time and stage timings
+- aggregate page stats: pages, average, p50 and max seconds per page
 - cache entries/hits, OCR engine, translation engine and model
 - uptime and request counters
 
@@ -24,6 +28,11 @@ curl http://127.0.0.1:51042/api/v1/health
 curl http://127.0.0.1:51042/api/v1/status
 curl http://127.0.0.1:51042/metrics
 ```
+
+`/api/v1/status` also returns `pageStats` and each active item's `meta`
+(`width`, `height`, `sourceLang`, `targetLang`, `page`, `pages`, `ocrLines`,
+`groups`, `preview`, `targets`). Active text previews are capped and kept in
+memory only; they are never written to stdout logs.
 
 `/metrics` is Prometheus text. It includes request counts, latency summaries
 and, after image requests, `pageglyph_ocr_duration_seconds`,
@@ -195,6 +204,11 @@ Long webtoon (690×8785, English→Japanese, Vision tiled + E4B): ~25 s.
 | Performance | parallel batch / PDF jobs | throughput |
 
 ## Privacy
+
+Active previews and recent summaries are held in memory only. They are not
+written to access logs, the SQLite cache does not need them, and a public
+instance protects `/api/v1/status` with the API token. Clear the cache to remove
+persisted OCR/translation/render entries.
 
 Diagnostics are served by the local server only. The API does not write source
 text to logs, and `annotate=true` is generated in memory. Do not expose

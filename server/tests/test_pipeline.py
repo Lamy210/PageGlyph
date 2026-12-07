@@ -18,6 +18,20 @@ def test_pipeline_translates_and_counts(pipeline, sample_image, fake_translator)
     assert fake_translator.calls
 
 
+def test_pipeline_reports_preview_details(pipeline, sample_image):
+    seen = []
+    pipeline.translate_image(
+        sample_image,
+        source_lang="ja",
+        target_lang="en",
+        on_details=lambda payload: seen.append(payload),
+    )
+    assert seen
+    assert seen[0]["width"] == 640
+    assert any("preview" in item for item in seen)
+    assert any("targets" in item for item in seen)
+
+
 def test_page_context_is_injected_without_a_glossary(pipeline, sample_image, fake_translator):
     pipeline.settings.translate.page_context = True
     pipeline.settings.translate.glossary_path = ""

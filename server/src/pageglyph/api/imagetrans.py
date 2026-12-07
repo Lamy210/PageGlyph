@@ -30,6 +30,7 @@ from pageglyph import __version__
 from pageglyph.api.deps import (
     PipelineDep,
     SettingsDep,
+    details_callback,
     progress_callback,
     record_timings,
     set_monitor_summary,
@@ -154,6 +155,7 @@ async def translate(request: Request, pipeline: PipelineDep, settings: SettingsD
                 template=template,
                 output_format=output_format,
                 progress=progress_callback(request),
+                on_details=details_callback(request),
             ),
             timeout=settings.server.request_timeout_s,
         )
@@ -176,6 +178,11 @@ async def translate(request: Request, pipeline: PipelineDep, settings: SettingsD
         boxes=len(result.groups),
         elapsedMs=result.elapsed_ms,
         timings=result.timings,
+        pages=1,
+        sourceLang=result.source_lang,
+        targetLang=result.target_lang,
+        preview=[group.text[:160] for group in result.groups[:8]],
+        targets=[group.target[:160] for group in result.groups[:8] if group.target],
     )
     record_timings(request, result.timings)
     payload = result_to_imagetrans(result, include_image=not without_image)

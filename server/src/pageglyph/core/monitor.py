@@ -12,6 +12,7 @@ import time
 import uuid
 from collections import deque
 from dataclasses import dataclass, field
+from statistics import median
 from typing import Any
 
 
@@ -24,6 +25,7 @@ class ActiveRequest:
     progress: int = 0
     total: int = 0
     detail: str = ""
+    meta: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         elapsed = (time.time() - self.started) * 1000
@@ -34,7 +36,9 @@ class ActiveRequest:
             "progress": self.progress,
             "total": self.total,
             "elapsedMs": round(elapsed, 1),
+            "elapsedSeconds": round(elapsed / 1000, 1),
             "detail": self.detail,
+            "meta": self.meta,
         }
 
 
@@ -71,6 +75,8 @@ class Monitor:
         self._total = 0
         self._failed = 0
         self._cache_hits = 0
+        self._page_count = 0
+        self._page_seconds: list[float] = []
 
     def begin(self, kind: str, detail: str = "") -> str:
         request_id = uuid.uuid4().hex[:12]
@@ -99,6 +105,17 @@ class Monitor:
             active.progress = done
             active.total = total
 
+    def update(self, request_id: str | None, **fields: Any) -> None:
+        if not request_id:
+            return
+        with self._lock:
+            active = self._active.get(request_id)
+            if active is None:
+                return
+            for key, value in fields.items():
+                if value is not None:
+                    active.meta[key] = value
+
     def finish(
         self,
         request_id: str | None,
@@ -118,6 +135,10 @@ class Monitor:
                 self._failed += 1
             if summary and summary.get("cached"):
                 self._cache_hits += 1
+            pages = int((summary or {}).get("pages") or 0)
+            if pages > 0 and not (summary or {}).get("cached"):
+                self._page_count += pages
+                self._page_seconds.append(max(0.0, time.time() - active.started) / pages)
             self._history.appendleft(
                 FinishedRequest(
                     id=request_id,
@@ -136,6 +157,15 @@ class Monitor:
             active = [item.to_dict() for item in self._active.values()]
             recent = [item.to_dict() for item in self._history]
             total, failed, cache_hits = self._total, self._failed, self._cache_hits
+            page_count, page_seconds = self._page_count, list(self._page_seconds)
+        page_seconds.sort()
+        page_stats = {
+            "pages": page_count,
+            "samples": len(page_seconds),
+            "avgSeconds": round(sum(page_seconds) / len(page_seconds), 2) if page_seconds else 0,
+            "p50Seconds": round(float(median(page_seconds)), 2) if page_seconds else 0,
+            "maxSeconds": round(page_seconds[-1], 2) if page_seconds else 0,
+        }
         return {
             "uptimeSeconds": round(time.time() - self.started, 1),
             "active": active,
@@ -145,4 +175,5 @@ class Monitor:
                 "failed": failed,
                 "cacheHits": cache_hits,
             },
+            "pageStats": page_stats,
         }
