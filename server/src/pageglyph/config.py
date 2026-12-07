@@ -94,6 +94,9 @@ class TranslateSettings(BaseModel):
     strategy: Literal["batched-json", "single"] = "batched-json"
     #: Ask OpenAI-compatible servers for JSON mode (not supported by every server).
     json_mode: bool = False
+    #: Inject a page-level consistency instruction into each request.
+    page_context: bool = True
+
     #: Optional glossary CSV file with source,target rows.
     glossary_path: str = ""
     #: Reject unknown target languages instead of passing them through.

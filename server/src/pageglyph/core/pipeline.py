@@ -19,6 +19,7 @@ from pageglyph.config import Settings
 from pageglyph.core.cache import Cache, digest
 from pageglyph.core.grouping import group_lines
 from pageglyph.core.lang import detect, normalize, ocr_languages_for
+from pageglyph.core.prompts import PAGE_CONTEXT_NOTE
 from pageglyph.core.types import OcrResult, PageResult, TextGroup, TranslationRequest
 from pageglyph.image.inpaint import remove_text
 from pageglyph.image.io import DecodedImage, decode_image, encode_image
@@ -137,7 +138,7 @@ class Pipeline:
                 source,
                 target,
                 texts,
-                variant=self._glossary_variant,
+                variant=self._cache_variant(context),
             )
         missing: list[str] = []
         seen: set[str] = set()
@@ -163,7 +164,7 @@ class Pipeline:
                     source,
                     target,
                     produced,
-                    variant=self._glossary_variant,
+                    variant=self._cache_variant(context),
                 )
             cached.update(produced)
         return [cached.get(text, text) for text in texts], translator, bool(missing)
@@ -190,6 +191,7 @@ class Pipeline:
         decoded = data if isinstance(data, DecodedImage) else decode_image(data)
         target = normalize(target_lang or self.settings.translate.target_lang)
         source = normalize(source_lang)
+        context_note = self._context_note(template, context)
         active_translator = translator
         try:
             active_translator = translator or self.translator
@@ -204,6 +206,7 @@ class Pipeline:
             active_translator.name if active_translator else "",
             active_translator.model if active_translator else "",
             template,
+            digest("context", context_note),
             self._glossary_variant,
             json.dumps(self.settings.image.model_dump(), sort_keys=True),
             json.dumps(self.settings.ocr.model_dump(), sort_keys=True),
@@ -271,7 +274,7 @@ class Pipeline:
                 source_lang=source,
                 target_lang=target,
                 translator=translator,
-                context=context or template,
+                context=context_note,
                 use_cache=not no_cache,
             )
             translate_ms = (time.perf_counter() - translate_started) * 1000
@@ -365,6 +368,24 @@ class Pipeline:
             "sourceLang": normalize(source_lang),
             "targetLang": target,
         }
+
+    def _cache_variant(self, context: str) -> str:
+        return self._glossary_variant + ":" + digest("context", context)[:16]
+
+    def _context_note(self, template: str, explicit: str) -> str:
+        notes: list[str] = []
+        if explicit:
+            notes.append(explicit)
+        if self.settings.translate.page_context:
+            if template == "manga":
+                notes.append("This is a manga page. " + PAGE_CONTEXT_NOTE)
+            elif template == "webtoon":
+                notes.append("This is a webtoon page. " + PAGE_CONTEXT_NOTE)
+            elif template in {"cg", "comics", "chinese-manhua"}:
+                notes.append(PAGE_CONTEXT_NOTE)
+            else:
+                notes.append(PAGE_CONTEXT_NOTE)
+        return "\n".join(notes)
 
     def _render(self, image: Image.Image, groups: list[TextGroup], target_lang: str) -> Image.Image:
         working = image.convert("RGBA") if image.mode == "RGBA" else image.convert("RGB")

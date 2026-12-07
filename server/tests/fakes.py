@@ -34,9 +34,11 @@ class FakeTranslator(Translator):
             "こんにちは世界二行目のテキスト": "Hello, world. Second line of text.",
         }
         self.calls: list[list[str]] = []
+        self.contexts: list[str] = []
 
     def _translate(self, request: TranslationRequest) -> TranslationResult:
         self.calls.append(list(request.texts))
+        self.contexts.append(request.context)
         return TranslationResult(
             texts=[
                 self.mapping.get(text, f"[{request.target_lang}] {text}") for text in request.texts
