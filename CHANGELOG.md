@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to PageGlyph are documented here. Format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- ImageTrans-compatible HTTP API (`/translate`, `/translateRegion`, `/list`,
+  `/version`, compatibility pages, CORS/private-network headers).
+- OpenAI-compatible API (`/v1/chat/completions`, `/v1/models`,
+  `/v1/translate`, `/v1/ocr`).
+- Local image pipeline: RapidOCR/PP-OCRv6, Apple Vision and Tesseract backends;
+  bubble grouping; batched translation; OpenCV text removal; Pillow typesetting.
+- MLX, Ollama, OpenAI-compatible and identity translation backends.
+- SQLite OCR/translation cache.
+- Scanned PDF translation with PDFium and batched image translation.
+- Workbench UI and CLI (`serve`, `translate`, `ocr`, `pdf`, `doctor`, `config`).
+- OpenSpec requirements and ADRs; licence research; security policy; CI.
+
+## [0.1.0] — TBD
+
+First public preview.

@@ -1,0 +1,172 @@
+{
+  "date": "2026-12-08T05:07:09+0900",
+  "provider": "ollama",
+  "model": "hf.co/tencent/Hy-MT3-1.8B-GGUF:Q4_K_M",
+  "segments": 20,
+  "token_f1_mean": 0.8772,
+  "chrf_pp": 0.0,
+  "elapsed_s": 8.4,
+  "segments_per_second": 2.38,
+  "rows": [
+    {
+      "source": "こんにちは。今日はいい天気ですね。",
+      "reference": "Hello. The weather is nice today, isn't it?",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "Hello. Today is nice weather, isn't it?",
+      "token_f1": 0.9333
+    },
+    {
+      "source": "はい、散歩に行きましょう。",
+      "reference": "Yes, let's go for a walk.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "Yes, let's go for a walk.",
+      "token_f1": 1.0
+    },
+    {
+      "source": "駅の近くに新しいカフェができました。",
+      "reference": "A new cafe opened near the station.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "A new café has opened near the station.",
+      "token_f1": 0.8
+    },
+    {
+      "source": "コーヒーとケーキが美味しいそうです。",
+      "reference": "I hear their coffee and cake are delicious.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "It seems that coffee and cake are delicious.",
+      "token_f1": 0.625
+    },
+    {
+      "source": "ちょっと待ってください。",
+      "reference": "Please wait a moment.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "Wait a moment, please.",
+      "token_f1": 1.0
+    },
+    {
+      "source": "財布を家に忘れました。",
+      "reference": "I left my wallet at home.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "I forgot my wallet at home.",
+      "token_f1": 0.8333
+    },
+    {
+      "source": "彼は剣を抜いた。",
+      "reference": "He drew his sword.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "He drew his sword.",
+      "token_f1": 1.0
+    },
+    {
+      "source": "これは漫画の吹き出しです。",
+      "reference": "This is a manga speech bubble.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "[\"This is a comic bubble.]",
+      "token_f1": 0.7273
+    },
+    {
+      "source": "明日の朝、駅で会いましょう。",
+      "reference": "Let's meet at the station tomorrow morning.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "[\"Let's meet at the station tomorrow morning.]",
+      "token_f1": 1.0
+    },
+    {
+      "source": "この本はとても面白いです。",
+      "reference": "This book is very interesting.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "This book is very interesting.",
+      "token_f1": 1.0
+    },
+    {
+      "source": "すみません、道を教えてもらえますか。",
+      "reference": "Excuse me, could you tell me the way?",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "Excuse me, could you show me the way?",
+      "token_f1": 0.875
+    },
+    {
+      "source": "水を一杯ください。",
+      "reference": "A glass of water, please.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "Please give me a glass of water.",
+      "token_f1": 0.8333
+    },
+    {
+      "source": "彼女は毎日日本語を勉強しています。",
+      "reference": "She studies Japanese every day.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "She studies Japanese every day.",
+      "token_f1": 1.0
+    },
+    {
+      "source": "その話は本当ですか。",
+      "reference": "Is that story true?",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "Is that story true?",
+      "token_f1": 1.0
+    },
+    {
+      "source": "もう一度言ってください。",
+      "reference": "Please say it again.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "Please say it again.",
+      "token_f1": 1.0
+    },
+    {
+      "source": "東京はとても混雑しています。",
+      "reference": "Tokyo is very crowded.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "Tokyo is very crowded.",
+      "token_f1": 1.0
+    },
+    {
+      "source": "私は猫より犬のほうが好きです。",
+      "reference": "I like dogs more than cats.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "I prefer dogs rather than cats.",
+      "token_f1": 0.6667
+    },
+    {
+      "source": "時間がありません。",
+      "reference": "There is no time.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "I don't have time.",
+      "token_f1": 0.25
+    },
+    {
+      "source": "この料理は辛すぎます。",
+      "reference": "This dish is too spicy.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "This dish is too spicy.",
+      "token_f1": 1.0
+    },
+    {
+      "source": "また会いましょう。",
+      "reference": "Let's meet again.",
+      "source_lang": "ja",
+      "target_lang": "en",
+      "prediction": "Let's meet again.",
+      "token_f1": 1.0
+    }
+  ]
+}
