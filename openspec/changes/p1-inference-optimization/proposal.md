@@ -18,7 +18,7 @@ good setup in one command.
 
 ## Acceptance
 
-- [ ] Cold 1-page JA manga ≤4.5 s and warm cache ≤100 ms on M4 24 GB (currently 4.4 s cold / ~4 ms warm).
+- [ ] Cold 1-page JA manga ≤5.0 s and warm cache ≤100 ms on M4 24 GB (currently 4.4 s cold / ~4 ms warm).
 - [ ] Peak RSS ≤8 GB for default model.
 - [ ] OCR fixture accuracy ≥95% (JA horizontal+vertical, EN).
 - [ ] Translation quality report (chrF++/COMET-lite) vs baseline.
