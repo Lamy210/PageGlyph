@@ -116,15 +116,17 @@ Reports:
 - per-segment source, prediction and reference
 - segments/second
 
-Current EN→JA baseline with Gemma 4 E4B:
+Current EN→JA baseline (10 segments, single-segment calls):
 
-| Metric | Value |
-|---|---:|
-| character F1 | 0.721 |
-| token F1 | 0.100* |
-| segments/s | 0.94 |
+| Model | character F1 | segments/s |
+|---|---:|---:|
+| Hy-MT3-1.8B | 0.740 | 0.28 |
+| Gemma 4 12B | 0.735 | 0.22 |
+| Gemma 4 E4B | 0.721 | 0.94 |
 
-\* Token F1 splits Japanese poorly; use character F1 for CJK targets.
+The differences are small on this small set; the references favour one wording,
+and single-segment throughput is not the same as batched page throughput.
+Token F1 splits Japanese poorly; use character F1 for CJK targets.
 
 ## 5. Performance evaluation
 
