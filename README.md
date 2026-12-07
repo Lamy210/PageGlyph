@@ -220,8 +220,8 @@ python scripts/benchmark.py --images fixtures/ --repeat 3 --provider ollama
 python scripts/eval_translation.py --provider ollama
 ```
 
-Measured on an Apple M4 / 24 GB with Hy-MT3-1.8B Q4_K_M: **4.4 s cold**
-(OCR + translation + typesetting), **~4 ms warm** from cache, **0.877 token F1**
+Measured on an Apple M4 / 24 GB with Hy-MT3-1.8B Q4_K_M: **3.6 s p50 cold** (4.5 s for a 7-bubble manga page; OCR + translation +
+typesetting), **~5 ms warm** from cache, **0.877 token F1**
 on the 20-segment JA→EN fixture. See
 [`docs/benchmarks/2026-12-08-apple-m4-24gb.md`](docs/benchmarks/2026-12-08-apple-m4-24gb.md).
 
