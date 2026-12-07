@@ -205,10 +205,11 @@ Long webtoon (690×8785, English→Japanese, Vision tiled + E4B): ~25 s.
 
 ## Privacy
 
-Active previews and recent summaries are held in memory only. They are not
-written to access logs, the SQLite cache does not need them, and a public
-instance protects `/api/v1/status` with the API token. Clear the cache to remove
-persisted OCR/translation/render entries.
+Active previews and recent history are held in memory only. They are not
+written to access logs. The normal OCR/translation/render cache is a separate
+local SQLite store and may contain source/translated text; disable caching or
+clear it to remove those entries. A public instance protects `/api/v1/status`
+with the API token.
 
 Diagnostics are served by the local server only. The API does not write source
 text to logs, and `annotate=true` is generated in memory. Do not expose
