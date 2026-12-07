@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.datastructures import UploadFile
 
 from pageglyph import __version__
-from pageglyph.api.deps import AuthDep, PipelineDep
+from pageglyph.api.deps import AuthDep, PipelineDep, progress_callback, set_monitor_summary
 from pageglyph.core.lang import normalize
 from pageglyph.translate.base import TranslationError
 
@@ -62,6 +62,7 @@ async def chat_completions(request: Request, pipeline: PipelineDep, auth: AuthDe
     if not isinstance(messages, list) or not messages:
         return _error("messages is required", 400, "invalid_request_error")
     stream = bool(body.get("stream"))
+    progress_callback(request)("translate")
     try:
         translator = pipeline.translator
         result = await asyncio.wait_for(
@@ -83,6 +84,8 @@ async def chat_completions(request: Request, pipeline: PipelineDep, auth: AuthDe
         return _error(str(exc))
     content = str(result.get("content", ""))
     model = str(body.get("model") or result.get("model") or translator.model)
+    progress_callback(request)("done")
+    set_monitor_summary(request, engine=translator.name, model=translator.model, chars=len(content))
     completion_id = f"chatcmpl-{uuid.uuid4().hex[:24]}"
     created = int(time.time())
     usage = result.get("usage") or {}
@@ -156,6 +159,7 @@ async def translate(request: Request, pipeline: PipelineDep, auth: AuthDep) -> J
     glossary = body.get("glossary")
     if glossary is not None and not isinstance(glossary, dict):
         return _error("glossary must be an object", 400, "invalid_request_error")
+    progress_callback(request)("translate")
     try:
         translations, translator, called = await asyncio.wait_for(
             asyncio.to_thread(
@@ -172,6 +176,14 @@ async def translate(request: Request, pipeline: PipelineDep, auth: AuthDep) -> J
         return _error(str(exc))
     except TimeoutError:
         return _error("translation timed out", 504, "timeout")
+    progress_callback(request)("done")
+    set_monitor_summary(
+        request,
+        cached=not called,
+        engine=translator.name,
+        model=translator.model,
+        segments=len(texts),
+    )
     return JSONResponse(
         {
             "translations": translations,
@@ -205,6 +217,7 @@ async def ocr(request: Request, pipeline: PipelineDep, auth: AuthDep) -> JSONRes
         source_lang = str(body.get("source_lang") or body.get("sourceLang") or "auto")
     if data is None:
         return _error("image is required", 400, "invalid_request_error")
+    progress_callback(request)("ocr")
     try:
         from pageglyph.image.io import decode_image
 
@@ -214,6 +227,7 @@ async def ocr(request: Request, pipeline: PipelineDep, auth: AuthDep) -> JSONRes
         )
     except Exception as exc:
         return _error(str(exc), 400, "invalid_request_error")
+    set_monitor_summary(request, engine=result.engine, lines=len(result.lines))
     return JSONResponse(
         {
             "engine": result.engine,

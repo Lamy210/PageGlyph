@@ -17,6 +17,7 @@ from pageglyph import __version__
 from pageglyph.api import imagetrans, openai, rest
 from pageglyph.config import Settings, load_settings
 from pageglyph.core.metrics import Metrics
+from pageglyph.core.monitor import Monitor
 from pageglyph.core.pipeline import Pipeline
 
 log = logging.getLogger(__name__)
@@ -44,6 +45,7 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
         app.state.settings = settings
         app.state.pipeline = pipeline or Pipeline(settings)
         app.state.metrics = Metrics()
+        app.state.monitor = Monitor()
         log.info(
             "PageGlyph %s listening on %s:%s (ocr=%s, translate=%s)",
             __version__,
@@ -68,6 +70,7 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
     )
     app.state.settings = settings
     app.state.metrics = Metrics()
+    app.state.monitor = Monitor()
 
     app.add_middleware(
         CORSMiddleware,
@@ -81,13 +84,33 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
     @app.middleware("http")
     async def observe(request: Request, call_next):
         started = time.perf_counter()
-        response = await call_next(request)
+        path = request.url.path
+        tracked = path in {
+            "/translate",
+            "/translateRegion",
+            "/v1/chat/completions",
+            "/v1/ocr",
+        } or path.startswith("/api/v1/translate/")
+        monitor: Monitor = request.app.state.monitor
+        request_id = monitor.begin(path) if tracked else None
+        request.state.monitor_id = request_id
+        try:
+            response = await call_next(request)
+        except Exception:
+            monitor.finish(request_id, success=False, stage="error")
+            raise
         elapsed = time.perf_counter() - started
         metrics: Metrics = request.app.state.metrics
         metrics.inc("requests_total")
         metrics.observe("request_duration", elapsed)
         if response.status_code >= 500:
             metrics.inc("requests_errors_total")
+        monitor.finish(
+            request_id,
+            success=response.status_code < 400,
+            stage="done",
+            summary=getattr(request.state, "monitor_summary", None),
+        )
         response.headers["X-PageGlyph-Version"] = __version__
         response.headers["Access-Control-Allow-Private-Network"] = "true"
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -108,6 +131,11 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
     @app.get("/healthz", response_class=PlainTextResponse, include_in_schema=False)
     async def healthz() -> str:
         return "ok"
+
+    @app.get("/status", response_class=HTMLResponse, include_in_schema=False)
+    async def status_page() -> str:
+        page = WEB_DIR / "status.html"
+        return page.read_text(encoding="utf-8") if page.is_file() else "<h1>Status</h1>"
 
     @app.get("/metrics", response_class=PlainTextResponse, include_in_schema=False)
     async def metrics_endpoint(request: Request) -> str:
