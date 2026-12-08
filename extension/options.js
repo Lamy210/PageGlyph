@@ -14,6 +14,9 @@
     $("translateCanvas").checked = settings.translateCanvas;
     $("translateSvg").checked = settings.translateSvg;
     $("lazyTranslate").checked = Boolean(settings.lazyTranslate);
+    $("browserBackend").value = settings.browserBackend || "server";
+    $("browserModel").value = settings.browserModel || "";
+    $("browserConsent").checked = Boolean(settings.browserConsent);
     $("minImageSize").value = settings.minImageSize;
     $("autoTranslateSites").value = (settings.autoTranslateSites || []).join("\n");
   }
@@ -30,6 +33,9 @@
       translateCanvas: $("translateCanvas").checked,
       translateSvg: $("translateSvg").checked,
       lazyTranslate: $("lazyTranslate").checked,
+      browserBackend: $("browserBackend").value,
+      browserModel: $("browserModel").value.trim(),
+      browserConsent: $("browserConsent").checked,
       minImageSize: Math.max(16, Number($("minImageSize").value) || 100),
       autoTranslateSites: $("autoTranslateSites")
         .value.split(/\n+/)
@@ -77,6 +83,42 @@
     } catch (error) {
       status("grantStatus", String(error.message || error), false);
     }
+  });
+
+  $("browserLoad").addEventListener("click", async () => {
+    const values = collect();
+    await S.saveSettings(values);
+    if (!values.browserConsent || values.browserBackend === "server") {
+      status("browserStatus", "Choose a browser backend and allow the download first.", false);
+      return;
+    }
+    status("browserStatus", "Requesting model host permission…", true);
+    try {
+      await chrome.permissions.request({ origins: ["https://*/*"] });
+    } catch (_) {
+      /* the user may have denied it; the load below reports the real error */
+    }
+    status("browserStatus", "Loading model… this can take several minutes.", true);
+    const response = await chrome.runtime.sendMessage({ type: "PG_BROWSER_AI_LOAD" });
+    if (!response || !response.ok) {
+      status("browserStatus", String((response && response.error) || "load failed"), false);
+      return;
+    }
+    if (window.__pgBrowserTimer) clearInterval(window.__pgBrowserTimer);
+    window.__pgBrowserTimer = setInterval(async () => {
+      try {
+        const state = await chrome.runtime.sendMessage({ type: "PG_BROWSER_AI_STATUS" });
+        const progress = (state && state.progress) || {};
+        const text = `${progress.state || "working"}${progress.text ? ": " + progress.text : ""}`;
+        status("browserStatus", text, progress.state !== "error");
+        if (progress.state === "ready" || progress.state === "error") {
+          clearInterval(window.__pgBrowserTimer);
+          window.__pgBrowserTimer = null;
+        }
+      } catch (_) {
+        /* keep polling */
+      }
+    }, 2000);
   });
 
   $("pdf").addEventListener("click", () => {

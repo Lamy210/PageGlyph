@@ -1,5 +1,6 @@
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { build as esbuild } from "esbuild";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,6 +16,8 @@ const assets = [
   "options.js",
   "pdf.html",
   "pdf.js",
+  "offscreen.html",
+  "offscreen.js",
   "ui.css",
   "lib",
   "icons",
@@ -32,6 +35,9 @@ const common = {
     "http://localhost:51042/*",
   ],
   optional_host_permissions: ["http://*/*", "https://*/*"],
+  content_security_policy: {
+    extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+  },
   action: {
     default_title: "Translate with PageGlyph",
     default_popup: "popup.html",
@@ -63,6 +69,7 @@ const common = {
 const chromeManifest = {
   ...common,
   minimum_chrome_version: "120",
+  permissions: [...common.permissions, "offscreen"],
   background: { service_worker: "background.js" },
 };
 
@@ -77,6 +84,30 @@ const firefoxManifest = {
   },
 };
 
+async function buildWebLLM(out) {
+  const target = path.join(out, "vendor", "webllm.js");
+  await mkdir(path.dirname(target), { recursive: true });
+  try {
+    await esbuild({
+      entryPoints: [path.join(root, "lib", "webllm-entry.js")],
+      bundle: true,
+      format: "iife",
+      platform: "browser",
+      target: ["chrome120", "firefox128"],
+      outfile: target,
+      minify: true,
+      legalComments: "none",
+      logLevel: "silent",
+    });
+  } catch (error) {
+    console.warn(`webllm bundle unavailable: ${error.message}`);
+    await writeFile(
+      target,
+      'globalThis.PageGlyphWebLLM={CreateMLCEngine:async()=>{throw new Error("WebLLM bundle was not built")}};\n'
+    );
+  }
+}
+
 async function build(target, manifest) {
   const out = path.join(root, "dist", target);
   await rm(out, { recursive: true, force: true });
@@ -86,6 +117,9 @@ async function build(target, manifest) {
     if (!existsSync(source)) throw new Error(`missing asset: ${asset}`);
     await cp(source, path.join(out, asset), { recursive: true });
   }
+  const vendor = path.join(root, "vendor");
+  if (existsSync(vendor)) await cp(vendor, path.join(out, "vendor"), { recursive: true });
+  await buildWebLLM(out);
   await writeFile(path.join(out, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
   console.log(`built ${target}: ${out}`);
 }

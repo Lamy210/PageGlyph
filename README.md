@@ -138,12 +138,16 @@ image ──▶ decode/EXIF ──▶ OCR (PP-OCRv6 / Vision)
 
 ## Browser extension (P2)
 
-The extension lives in [`extension/`](extension/). Planned features:
+The extension lives in [`extension/`](extension/). Features:
 
 - Whole-page text translation with bilingual/overlay modes and exact revert.
+- Viewport-first ordering (600 px prefetch band) and optional scroll-only
+  translation for very long pages.
 - `<img>`, `<picture>`, CSS background images, `<canvas>` and SVG `<text>`.
 - Per-site controls, auto-translate list, local pairing token.
 - Bundled pdf.js viewer for scanned PDFs.
+- Optional in-browser translation with WebLLM (WebGPU) or Transformers.js
+  (WASM); see [`docs/browser-ai.md`](docs/browser-ai.md).
 
 Build and development instructions are in
 [`extension/README.md`](extension/README.md).
@@ -207,6 +211,8 @@ pageglyph config
 - Server binds to `127.0.0.1` by default.
 - No telemetry, analytics or auto-update calls.
 - External model hosts require explicit opt-in (`allow_external = true`).
+- Optional browser models download weights only after explicit consent; source
+  text stays in the browser. Without consent nothing is downloaded.
 - API keys are never logged; `/api/v1/config` redacts them.
 - Request logs contain metadata only, not document text or images.
 - `server.public = true` requires an API token and non-loopback clients must

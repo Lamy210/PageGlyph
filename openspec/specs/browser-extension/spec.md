@@ -92,3 +92,24 @@ servers.
 - **WHEN** a token is configured
 - **THEN** every API request carries it
 - **AND** the token is stored in extension storage, never in page context.
+
+
+### Requirement: Optional in-browser inference
+
+The extension MAY translate in the browser using WebLLM (WebGPU) or an optional
+Transformers.js/WASM bundle. Browser inference SHALL be opt-in, SHALL require an
+explicit consent flag before downloading model weights, SHALL keep source text
+in the browser, and SHALL fall back to the local server when loading or
+inference fails.
+
+#### Scenario: consent not granted
+
+- **WHEN** a browser backend is selected but model-download consent is off
+- **THEN** translation uses the local server
+- **AND** no model host request is made.
+
+#### Scenario: WebGPU unavailable
+
+- **WHEN** WebLLM cannot start because WebGPU is missing
+- **THEN** the extension reports the error
+- **AND** retries the translation through the local server.

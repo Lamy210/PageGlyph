@@ -17,6 +17,11 @@
     //: Translate the viewport (and a 600 px prefetch margin) first.  When
     //: false the rest is translated right after; when true it waits for scroll.
     lazyTranslate: false,
+    //: Optional in-browser translation.  "server" keeps everything local to the
+    //: PageGlyph server; the other values run a model in the browser.
+    browserBackend: "server",
+    browserModel: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+    browserConsent: false,
   };
 
   async function getSettings() {
