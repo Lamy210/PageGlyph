@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import statistics
 
 import cv2
 import numpy as np
@@ -11,6 +12,23 @@ from pageglyph.config import ImageSettings
 from pageglyph.core.types import TextGroup, TextLine
 
 log = logging.getLogger(__name__)
+
+
+def adaptive_dilation(lines: list[TextLine], settings: ImageSettings) -> int:
+    """Mask dilation scaled to the local glyph height.
+
+    A fixed radius leaves halos around large text and eats fine line art next
+    to small text.  Grown from the median line height but never below the
+    configured base, and capped at 3x the base so a giant title cannot erase a
+    whole panel.
+    """
+    base = max(0, settings.mask_dilation)
+    heights = sorted(line.rect.height for line in lines if line.rect.height > 0)
+    if base == 0 or settings.mask_dilation_ratio <= 0 or not heights:
+        return base
+    target = round(statistics.median(heights) * settings.mask_dilation_ratio)
+    cap = max(base, min(15, base * 3))
+    return max(base, min(cap, target))
 
 
 def _contrast_mask(region: np.ndarray) -> np.ndarray:
@@ -104,7 +122,7 @@ def remove_text(image: np.ndarray, groups: list[TextGroup], settings: ImageSetti
     if settings.text_removal == "none" or not groups:
         return image.copy()
     lines = [line for group in groups for line in group.lines]
-    mask = build_mask(image.shape[:2], lines, settings.mask_dilation, image=image)
+    mask = build_mask(image.shape[:2], lines, adaptive_dilation(lines, settings), image=image)
     if not mask.any():
         return image.copy()
 

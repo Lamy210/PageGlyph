@@ -32,3 +32,11 @@ test("default settings are local-only", () => {
   assert.equal(shared.DEFAULT_SETTINGS.token, "");
   assert.equal(shared.DEFAULT_SETTINGS.translateText, true);
 });
+
+test("isAllowedImageUrl accepts only http(s)", () => {
+  assert.equal(shared.isAllowedImageUrl("https://example.com/a.png"), true);
+  assert.equal(shared.isAllowedImageUrl("http://127.0.0.1:8080/a.png"), true);
+  assert.equal(shared.isAllowedImageUrl("file:///etc/passwd"), false);
+  assert.equal(shared.isAllowedImageUrl("chrome-extension://abc/a.png"), false);
+  assert.equal(shared.isAllowedImageUrl("not a url"), false);
+});
