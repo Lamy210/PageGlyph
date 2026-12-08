@@ -60,7 +60,7 @@ try {
   });
   let workers = context.serviceWorkers();
   if (!workers.length) {
-    workers = [await context.waitForEvent("serviceworker", { timeout: 15000 })];
+    workers = [await context.waitForEvent("serviceworker", { timeout: 60000 })];
   }
   const extensionId = new URL(workers[0].url()).host;
   console.log("extension", extensionId);

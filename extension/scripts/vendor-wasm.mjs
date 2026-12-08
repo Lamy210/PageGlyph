@@ -20,6 +20,13 @@ const require = createRequire(import.meta.url);
 const out = path.join(root, "vendor", "wasm");
 await mkdir(out, { recursive: true });
 
+let ortDir = "";
+try {
+  ortDir = path.dirname(require.resolve("onnxruntime-web"));
+} catch (error) {
+  console.warn("onnxruntime-web is not installed:", error.message);
+}
+
 let bundled = false;
 try {
   await build({
@@ -32,6 +39,17 @@ try {
     minify: true,
     legalComments: "none",
     logLevel: "warning",
+    plugins: ortDir
+      ? [
+          {
+            name: "ort-wasm-only",
+            setup(builder) {
+              const target = path.join(ortDir, "ort.wasm.min.mjs");
+              builder.onResolve({ filter: /^onnxruntime-web(\/.*)?$/ }, () => ({ path: target }));
+            },
+          },
+        ]
+      : [],
   });
   bundled = true;
 } catch (error) {
@@ -60,15 +78,11 @@ if (!bundled) {
   process.exit(1);
 }
 
-try {
-  const ort = path.dirname(require.resolve("onnxruntime-web/package.json"));
-  const dist = path.join(ort, "dist");
-  for (const name of await readdir(dist)) {
-    if (name.endsWith(".wasm") || name.endsWith(".mjs")) {
-      await cp(path.join(dist, name), path.join(out, name));
-    }
+if (ortDir) {
+  // The adapter forces the WASM backend, so only the base threaded pair is
+  // needed (not the jsep/jspi/asyncify variants).
+  for (const name of ["ort-wasm-simd-threaded.wasm", "ort-wasm-simd-threaded.mjs"]) {
+    await cp(path.join(ortDir, name), path.join(out, name));
   }
-} catch (error) {
-  console.warn("Could not copy onnxruntime-web binaries:", error.message);
 }
 console.log("WASM bundle written to", out);

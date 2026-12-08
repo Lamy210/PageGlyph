@@ -34,14 +34,7 @@ const common = {
     "http://127.0.0.1:51042/*",
     "http://localhost:51042/*",
   ],
-  optional_host_permissions: [
-    "http://*/*",
-    "https://*/*",
-    "https://huggingface.co/*",
-    "https://*.huggingface.co/*",
-    "https://raw.githubusercontent.com/*",
-    "https://*.mlc.ai/*",
-  ],
+  optional_host_permissions: ["http://*/*", "https://*/*"],
   content_security_policy: {
     extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
   },

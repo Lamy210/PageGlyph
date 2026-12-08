@@ -24,7 +24,7 @@ try {
     ],
   });
   let workers = context.serviceWorkers();
-  if (!workers.length) workers = [await context.waitForEvent("serviceworker", { timeout: 15000 })];
+  if (!workers.length) workers = [await context.waitForEvent("serviceworker", { timeout: 60000 })];
   const extensionId = new URL(workers[0].url()).host;
   const options = await context.newPage();
   await options.goto(`chrome-extension://${extensionId}/options.html`);

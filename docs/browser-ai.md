@@ -51,6 +51,23 @@ Recommended model: `Xenova/opus-mt-ja-en` (Helsinki-NLP Opus-MT). Check the
 model card before use: Opus-MT weights are commonly CC-BY-4.0, which requires
 attribution. Do not use a model whose licence you have not verified.
 
+Verified locally with `Xenova/opus-mt-ja-en` (q8):
+
+- Node/Transformers.js: `こんにちは世界。今日はいい天気ですね。` →
+  "Hello, world. It's a nice day today, isn't it?"
+- Headless Chromium, vendored bundle + WASM backend: same output.
+- Reproduce the browser check with
+  `PAGEGLYPH_WASM_E2E=1 node tests/wasm-browser-e2e.mjs` after vendoring.
+
+The vendor bundle is 15 MB (Transformers.js + the threaded ORT WASM pair) and
+is gitignored; it is copied into `dist/` only when present at build time.
+
+The extension keeps the minimal MV3 CSP (`script-src 'self'
+'wasm-unsafe-eval'; object-src 'self'`). Adding `worker-src` to the manifest CSP
+prevented the extension from loading in Chrome during testing, so ORT runs in
+its non-worker path. If a future Chrome version requires blob workers for
+threads, revisit the CSP with a real-device test.
+
 ## Model and library licences
 
 | Component | Licence |

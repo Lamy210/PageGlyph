@@ -94,14 +94,7 @@
     }
     status("browserStatus", "Requesting model host permission…", true);
     try {
-      await chrome.permissions.request({
-        origins: [
-          "https://huggingface.co/*",
-          "https://*.huggingface.co/*",
-          "https://raw.githubusercontent.com/*",
-          "https://*.mlc.ai/*",
-        ],
-      });
+      await chrome.permissions.request({ origins: ["https://*/*"] });
     } catch (_) {
       /* the user may have denied it; the load below reports the real error */
     }
