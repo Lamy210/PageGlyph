@@ -47,6 +47,8 @@ unreachable the extension shows an error and leaves the page unchanged.
 
 ## What is translated
 
+- **Ordering:** visible text and images are translated first (600 px prefetch
+  margin), then the rest. `lazyTranslate` waits for scroll on very long pages.
 - **Text:** visible text nodes in normal block elements (including Japanese,
   Chinese and Korean); code, inputs, scripts, `contenteditable`,
   `translate=no` and `.notranslate` are skipped.

@@ -64,6 +64,7 @@
     running: false,
     scheduled: null,
     observer: null,
+    lazyObserver: null,
     toasts: [],
   };
 
@@ -138,8 +139,30 @@
     return entries;
   }
 
-  function applyText(entry, translation) {
-    if (!translation || translation === entry.text) return;
+  function priorityOf(element) {
+    const rect = element && element.getBoundingClientRect ? element.getBoundingClientRect() : null;
+    return S.viewportPriority(rect, window.innerHeight || 800, 600);
+  }
+
+  //: Visible entries first, then the 600 px prefetch band, then the rest.
+  //: Stable index order keeps document order inside each band.
+  function priorityEntries(entries) {
+    return entries
+      .map((entry, index) => {
+        const rank = priorityOf(entry.node.parentElement || entry.node);
+        return { ...entry, band: rank.band, distance: rank.distance, index };
+      })
+      .sort((a, b) => a.band - b.band || a.distance - b.distance || a.index - b.index);
+  }
+
+  function priorityElements(elements) {
+    return elements
+      .map((element, index) => ({ element, index, ...priorityOf(element) }))
+      .sort((a, b) => a.band - b.band || a.distance - b.distance || a.index - b.index)
+      .map((item) => item.element);
+  }
+
+  function applyText(entry, translation) {    if (!translation || translation === entry.text) return;
     if (state.originals.has(entry.node)) return;
     if (looksLikeTarget(entry.text, state.settings.targetLang) && translation === entry.text) return;
     state.originals.set(entry.node, entry.node.nodeValue);
@@ -181,7 +204,9 @@
 
   async function translateImages(root) {
     if (!state.settings.translateImages) return 0;
-    const images = Array.from(root.querySelectorAll ? root.querySelectorAll("img") : []);
+    const images = priorityElements(
+      Array.from(root.querySelectorAll ? root.querySelectorAll("img") : [])
+    );
     let done = 0;
     for (const img of images) {
       if (img.dataset.pgImage === "1" || isIgnored(img)) continue;
@@ -369,6 +394,37 @@
     return done;
   }
 
+  function observeLazyText(entries) {
+    if (!entries.length) return;
+    if (state.lazyObserver) state.lazyObserver.disconnect();
+    const byBlock = new Map();
+    for (const entry of entries) {
+      const block = entry.node.parentElement;
+      if (!block) continue;
+      if (!byBlock.has(block)) byBlock.set(block, []);
+      byBlock.get(block).push(entry);
+    }
+    state.lazyObserver = new IntersectionObserver(
+      (records) => {
+        const pending = [];
+        for (const record of records) {
+          if (!record.isIntersecting) continue;
+          const list = byBlock.get(record.target) || [];
+          for (const entry of list) {
+            if (!state.originals.has(entry.node)) pending.push(entry);
+          }
+          byBlock.delete(record.target);
+          state.lazyObserver.unobserve(record.target);
+        }
+        if (pending.length) {
+          translateTextEntries(priorityEntries(pending)).catch(() => {});
+        }
+      },
+      { root: null, rootMargin: "600px 0px", threshold: 0.01 }
+    );
+    for (const block of byBlock.keys()) state.lazyObserver.observe(block);
+  }
+
   async function translatePage() {
     if (state.running) return;
     state.running = true;
@@ -379,7 +435,14 @@
     let imageCount = 0;
     try {
       if (state.settings.translateText) {
-        textCount = await translateTextEntries(textEntries(document.body));
+        const entries = priorityEntries(textEntries(document.body));
+        const near = entries.filter((entry) => entry.band <= 1);
+        const far = entries.filter((entry) => entry.band > 1);
+        textCount = await translateTextEntries(near);
+        if (far.length) {
+          if (state.settings.lazyTranslate) observeLazyText(far);
+          else textCount += await translateTextEntries(far);
+        }
       }
       imageCount += await translateImages(document.body);
       imageCount += await translateBackgrounds(document.body);
@@ -434,6 +497,10 @@
       delete element.dataset.pgTranslated;
     });
     state.active = false;
+    if (state.lazyObserver) {
+      state.lazyObserver.disconnect();
+      state.lazyObserver = null;
+    }
     if (state.observer) {
       state.observer.disconnect();
       state.observer = null;
@@ -471,7 +538,16 @@
   async function translateNewContent() {
     state.running = true;
     try {
-      await translateTextEntries(textEntries(document.body));
+      if (state.settings.translateText) {
+        const entries = priorityEntries(textEntries(document.body));
+        const near = entries.filter((entry) => entry.band <= 1);
+        const far = entries.filter((entry) => entry.band > 1);
+        await translateTextEntries(near);
+        if (far.length) {
+          if (state.settings.lazyTranslate) observeLazyText(far);
+          else await translateTextEntries(far);
+        }
+      }
       if (state.settings.translateImages) await translateImages(document.body);
       if (state.settings.translateSvg) await translateSvg(document.body);
     } catch (_) {

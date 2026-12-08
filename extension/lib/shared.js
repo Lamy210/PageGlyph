@@ -14,6 +14,9 @@
     displayMode: "replace", // replace | bilingual
     autoTranslateSites: [],
     minImageSize: 100,
+    //: Translate the viewport (and a 600 px prefetch margin) first.  When
+    //: false the rest is translated right after; when true it waits for scroll.
+    lazyTranslate: false,
   };
 
   async function getSettings() {
@@ -124,6 +127,24 @@
     return !rect || rect.width > 1 || rect.height > 1;
   }
 
+  //: Rank an element by distance from the viewport.  Band 0 is visible, band 1
+  //: is inside the prefetch margin, band 2 is further away.  Within a band the
+  //: caller keeps document order so reading continuity is preserved.
+  function viewportPriority(rect, viewportHeight, margin) {
+    const top = Number(rect && rect.top) || 0;
+    const bottom = Number(rect && rect.bottom) || 0;
+    const height = Math.max(1, Number(viewportHeight) || 800);
+    const prefetch = margin == null ? 600 : Math.max(0, Number(margin) || 0);
+    if (bottom >= 0 && top <= height) {
+      return { band: 0, distance: 0 };
+    }
+    const distance = bottom < 0 ? -bottom : Math.max(0, top - height);
+    if (bottom >= -prefetch && top <= height + prefetch) {
+      return { band: 1, distance };
+    }
+    return { band: 2, distance };
+  }
+
   //: Only ordinary web image URLs may be handed to the network layer.  data:
   //: URLs are handled separately and blob: URLs cannot be fetched across
   //: contexts.
@@ -151,6 +172,7 @@
     hasTranslatableChars,
     isVisible,
     isAllowedImageUrl,
+    viewportPriority,
   };
 
   global.PageGlyphShared = SHARED;

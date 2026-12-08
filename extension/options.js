@@ -13,6 +13,7 @@
     $("translateImages").checked = settings.translateImages;
     $("translateCanvas").checked = settings.translateCanvas;
     $("translateSvg").checked = settings.translateSvg;
+    $("lazyTranslate").checked = Boolean(settings.lazyTranslate);
     $("minImageSize").value = settings.minImageSize;
     $("autoTranslateSites").value = (settings.autoTranslateSites || []).join("\n");
   }
@@ -28,6 +29,7 @@
       translateImages: $("translateImages").checked,
       translateCanvas: $("translateCanvas").checked,
       translateSvg: $("translateSvg").checked,
+      lazyTranslate: $("lazyTranslate").checked,
       minImageSize: Math.max(16, Number($("minImageSize").value) || 100),
       autoTranslateSites: $("autoTranslateSites")
         .value.split(/\n+/)
