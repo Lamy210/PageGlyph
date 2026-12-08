@@ -103,16 +103,19 @@ def draw_groups(
         target_rect = _target_rect(group.rect, image.size, settings)
         if group.direction == "vertical" and not is_cjk_language(target_lang):
             target_rect = _expand_to_bubble(rgb, target_rect)
-        group.target_rect = target_rect
         cjk = is_cjk_language(target_lang) or _contains_cjk(text)
         vertical = _use_vertical(group, text, target_lang)
         if settings.text_plate:
             _draw_plate(draw, target_rect, image, settings.plate_opacity)
         fill, stroke = _colors(rgb, group, settings)
         if vertical:
-            _draw_vertical(draw, text, target_rect, settings, fill, stroke, cjk=True)
+            group.target_rect = _draw_vertical(
+                draw, text, target_rect, settings, fill, stroke, cjk=True, image=rgb
+            )
         else:
-            _draw_horizontal(draw, text, target_rect, settings, fill, stroke, cjk=cjk)
+            group.target_rect = _draw_horizontal(
+                draw, text, target_rect, settings, fill, stroke, cjk=cjk, image=rgb
+            )
     return groups
 
 
@@ -299,6 +302,73 @@ def _fix_kinsoku(
     return out or [""]
 
 
+def _grow_uniform(
+    image: Image.Image | np.ndarray,
+    rect: Rect,
+    *,
+    threshold: float = 34.0,
+    max_ratio: float = 0.35,
+) -> Rect:
+    """Grow a text box into a uniform surrounding area (a speech bubble).
+
+    Translations are often longer than the source.  When the text cannot fit at
+    the minimum readable size, using the empty bubble interior is better than
+    shrinking the font to an illegible size.  Each step only accepts a border
+    whose pixels are close to their median colour, so artwork and bubble
+    outlines stop the growth.
+    """
+    array = np.asarray(image.convert("RGB") if isinstance(image, Image.Image) else image)
+    height, width = array.shape[:2]
+    if width == 0 or height == 0:
+        return rect
+    max_extra = int(max(12, min(120, max(rect.width, rect.height) * max_ratio)))
+    step = max(2, max_extra // 12)
+    best = rect
+    for extra in range(step, max_extra + 1, step):
+        x1 = max(0, rect.x - extra)
+        y1 = max(0, rect.y - extra)
+        x2 = min(width, rect.right + extra)
+        y2 = min(height, rect.bottom + extra)
+        candidate = Rect(x1, y1, max(0, x2 - x1), max(0, y2 - y1))
+        if candidate.width <= best.width and candidate.height <= best.height:
+            break
+        if not _border_is_uniform(array, candidate, threshold):
+            break
+        best = candidate
+    return best
+
+
+def _border_is_uniform(array: np.ndarray, rect: Rect, threshold: float) -> bool:
+    if rect.width < 3 or rect.height < 3:
+        return False
+    top = array[rect.y, rect.x : rect.right]
+    bottom = array[rect.bottom - 1, rect.x : rect.right]
+    left = array[rect.y : rect.bottom, rect.x]
+    right = array[rect.y : rect.bottom, rect.right - 1]
+    border = np.concatenate([top, bottom, left, right]).astype(np.int16)
+    if border.size == 0:
+        return False
+    median = np.median(border, axis=0)
+    return float(np.mean(np.abs(border - median))) < threshold
+
+
+def _horizontal_layout(
+    text: str, rect: Rect, settings: ImageSettings, cjk: bool, minimum: int
+) -> tuple[int, list[str], ImageFont.ImageFont | ImageFont.FreeTypeFont, int, int] | None:
+    padding = max(1, min(6, rect.width // 40))
+    max_width = max(1, rect.width - padding * 2)
+    max_height = max(1, rect.height - padding * 2)
+    start = min(settings.max_font_size, max(minimum, int(max_height * 0.95)))
+    for size in range(start, minimum - 1, -1):
+        font = font_for(settings, size, cjk=cjk)
+        lines = _wrap_horizontal(text, font, max_width)
+        line_height = max(1, int(size * settings.line_spacing))
+        widest = max((_text_width(font, line) for line in lines), default=0)
+        if line_height * len(lines) <= max_height and widest <= max_width:
+            return size, lines, font, line_height, padding
+    return None
+
+
 def _draw_horizontal(
     draw: ImageDraw.ImageDraw,
     text: str,
@@ -308,39 +378,37 @@ def _draw_horizontal(
     stroke: tuple[int, int, int, int],
     *,
     cjk: bool,
-) -> None:
-    padding = max(1, min(6, rect.width // 40))
-    max_width = max(1, rect.width - padding * 2)
-    max_height = max(1, rect.height - padding * 2)
-    best: tuple[int, list[str], ImageFont.ImageFont, int] | None = None
-    start = min(settings.max_font_size, max(settings.min_font_size, int(max_height * 0.95)))
-    for size in range(start, settings.min_font_size - 1, -1):
-        font = font_for(settings, size, cjk=cjk)
+    image: Image.Image | np.ndarray | None = None,
+) -> Rect:
+    used = rect
+    fit = _horizontal_layout(text, rect, settings, cjk, settings.min_font_size)
+    if fit is None and image is not None:
+        grown = _grow_uniform(image, rect)
+        if grown.width > rect.width or grown.height > rect.height:
+            grown_fit = _horizontal_layout(text, grown, settings, cjk, settings.min_font_size)
+            if grown_fit is not None:
+                used, fit = grown, grown_fit
+    if fit is None:
+        # Final fallback: shrink below the preferred minimum so no line is
+        # silently dropped.  4 px is the hard floor for legibility.
+        floor = max(4, settings.min_font_size // 2)
+        fit = _horizontal_layout(text, used, settings, cjk, floor)
+    if fit is None:
+        # Pathological box (e.g. one character wide): keep every line and let
+        # the last-resort size win rather than truncating the translation.
+        floor = max(4, settings.min_font_size // 2)
+        font = font_for(settings, floor, cjk=cjk)
+        padding = max(1, min(6, used.width // 40))
+        max_width = max(1, used.width - padding * 2)
         lines = _wrap_horizontal(text, font, max_width)
-        line_height = int(size * settings.line_spacing)
-        total_height = line_height * len(lines)
-        widest = max((_text_width(font, line) for line in lines), default=0)
-        if total_height <= max_height and widest <= max_width:
-            best = (size, lines, font, line_height)
-            break
-    if best is None:
-        size = settings.min_font_size
-        font = font_for(settings, size, cjk=cjk)
-        best = (
-            size,
-            _wrap_horizontal(text, font, max_width)[
-                : max(1, max_height // max(1, int(size * settings.line_spacing)))
-            ],
-            font,
-            int(size * settings.line_spacing),
-        )
-    size, lines, font, line_height = best
+        fit = (floor, lines, font, max(1, int(floor * settings.line_spacing)), padding)
+    size, lines, font, line_height, padding = fit
     total_height = line_height * len(lines)
-    y = rect.y + (rect.height - total_height) // 2
+    y = used.y + max(0, (used.height - total_height) // 2)
     stroke_width = max(0, size // 22)
     for line in lines:
         width = _text_width(font, line)
-        x = rect.x + (rect.width - width) // 2
+        x = used.x + max(0, (used.width - width) // 2)
         draw.text(
             (x, y),
             line,
@@ -351,6 +419,28 @@ def _draw_horizontal(
             anchor="la",
         )
         y += line_height
+    return used
+
+
+def _vertical_layout(
+    text: str, rect: Rect, settings: ImageSettings, minimum: int
+) -> tuple[int, int, ImageFont.ImageFont | ImageFont.FreeTypeFont, int, int, int] | None:
+    padding = max(1, min(6, rect.width // 40))
+    width = max(1, rect.width - padding * 2)
+    height = max(1, rect.height - padding * 2)
+    chars = [char for char in text if char not in "\n"]
+    if not chars:
+        return None
+    start = min(settings.max_font_size, max(minimum, int(width * 0.9)))
+    for size in range(start, minimum - 1, -1):
+        font = font_for(settings, size, cjk=True)
+        char_step = max(1, int(size * 1.02))
+        col_step = max(1, int(size * 1.08))
+        per_col = max(1, height // char_step)
+        cols = math.ceil(len(chars) / per_col)
+        if cols * col_step <= width:
+            return size, per_col, font, cols, char_step, col_step
+    return None
 
 
 def _draw_vertical(
@@ -362,39 +452,43 @@ def _draw_vertical(
     stroke: tuple[int, int, int, int],
     *,
     cjk: bool,
-) -> None:
-    padding = max(1, min(6, rect.width // 40))
-    width = max(1, rect.width - padding * 2)
-    height = max(1, rect.height - padding * 2)
-    chars = [char for char in text if char not in "\n"]
-    best: tuple[int, int, ImageFont.ImageFont] | None = None
-    start = min(settings.max_font_size, max(settings.min_font_size, int(width * 0.9)))
-    for size in range(start, settings.min_font_size - 1, -1):
-        font = font_for(settings, size, cjk=cjk)
-        char_step = max(1, int(size * 1.02))
-        col_step = max(1, int(size * 1.08))
+    image: Image.Image | np.ndarray | None = None,
+) -> Rect:
+    del cjk  # vertical layout always uses a CJK-capable font
+    used = rect
+    fit = _vertical_layout(text, rect, settings, settings.min_font_size)
+    if fit is None and image is not None:
+        grown = _grow_uniform(image, rect)
+        if grown.width > rect.width or grown.height > rect.height:
+            grown_fit = _vertical_layout(text, grown, settings, settings.min_font_size)
+            if grown_fit is not None:
+                used, fit = grown, grown_fit
+    if fit is None:
+        floor = max(4, settings.min_font_size // 2)
+        fit = _vertical_layout(text, used, settings, floor)
+    if fit is None:
+        floor = max(4, settings.min_font_size // 2)
+        padding = max(1, min(6, used.width // 40))
+        height = max(1, used.height - padding * 2)
+        font = font_for(settings, floor, cjk=True)
+        char_step = max(1, int(floor * 1.02))
+        col_step = max(1, int(floor * 1.08))
         per_col = max(1, height // char_step)
-        cols = math.ceil(len(chars) / per_col) if chars else 1
-        if cols * col_step <= width and per_col >= 1:
-            best = (size, per_col, font)
-            break
-    if best is None:
-        size = settings.min_font_size
-        font = font_for(settings, size, cjk=cjk)
-        best = (size, max(1, height // max(1, int(size * 1.02))), font)
-    size, per_col, font = best
-    cols = math.ceil(len(chars) / per_col) if chars else 1
-    col_step = int(size * 1.08)
-    char_step = int(size * 1.02)
-    x_right = rect.right - padding
+        chars = [char for char in text if char not in "\n"]
+        cols = max(1, math.ceil(len(chars) / per_col)) if chars else 1
+        fit = (floor, per_col, font, cols, char_step, col_step)
+    size, per_col, font, cols, char_step, col_step = fit
+    padding = max(1, min(6, used.width // 40))
+    chars = [char for char in text if char not in "\n"]
+    x_right = used.right - padding
     stroke_width = max(0, size // 24)
+    height = max(1, used.height - padding * 2)
     for index in range(cols):
         chunk = chars[index * per_col : (index + 1) * per_col]
         x = x_right - index * col_step
-        y = rect.y + padding
-        # Centre short columns vertically.
+        y = used.y + padding
         if len(chunk) < per_col:
-            y += (height - len(chunk) * char_step) // 2
+            y += max(0, (height - len(chunk) * char_step) // 2)
         for char in chunk:
             width = _text_width(font, char)
             draw.text(
@@ -407,6 +501,7 @@ def _draw_vertical(
                 anchor="la",
             )
             y += char_step
+    return used
 
 
 def _text_width(font: ImageFont.ImageFont, text: str) -> int:

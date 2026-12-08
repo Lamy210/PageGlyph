@@ -9,6 +9,7 @@ thumbnails and 4K scans.
 
 from __future__ import annotations
 
+import math
 import statistics
 from dataclasses import dataclass
 
@@ -57,11 +58,9 @@ def group_lines(
     median_w = statistics.median(widths)
 
     uf = _UnionFind(len(lines))
-    for i, left in enumerate(lines):
-        for j in range(i + 1, len(lines)):
-            right = lines[j]
-            if _belongs_together(left, right, median_h, median_w):
-                uf.union(i, j)
+    for i, j in _candidate_pairs(lines, median_h, median_w):
+        if _belongs_together(lines[i], lines[j], median_h, median_w):
+            uf.union(i, j)
 
     buckets: dict[int, list[TextLine]] = {}
     for index, line in enumerate(lines):
@@ -76,7 +75,7 @@ def group_lines(
             group = TextGroup.from_lines(chunk, group_id=len(groups))
             group.target = ""
             groups.append(group)
-    groups.sort(key=lambda group: (group.rect.y, -group.rect.right))
+    groups = order_groups(groups)
     for index, group in enumerate(groups):
         group.id = index
         for line in group.lines:
@@ -88,6 +87,92 @@ def group_lines(
         median_width=median_w,
     )
     return groups, stats
+
+
+def _candidate_pairs(
+    lines: list[TextLine], median_h: float, median_w: float
+) -> list[tuple[int, int]]:
+    """Return only index pairs that could possibly merge.
+
+    The naive approach compares every line with every other line, which is
+    O(n^2) and takes seconds on a long webtoon strip.  A pair can only merge
+    when its rectangles are within the maximum gap used by
+    :func:`_belongs_together`, so bucket lines into a uniform grid and compare
+    neighbours.  The result is a superset of the true pairs, so grouping output
+    is unchanged.
+    """
+    gap_x = max(1.0, 0.8 * median_h, 0.55 * median_w)
+    gap_y = max(1.0, 0.55 * median_h)
+    reach = math.ceil(max(gap_x, gap_y))
+    cell = max(8, reach * 2)
+    buckets: dict[tuple[int, int], list[int]] = {}
+    for index, line in enumerate(lines):
+        rect = line.rect.expand(reach)
+        x1, x2 = rect.x // cell, rect.right // cell
+        y1, y2 = rect.y // cell, rect.bottom // cell
+        for cx in range(x1, x2 + 1):
+            for cy in range(y1, y2 + 1):
+                buckets.setdefault((cx, cy), []).append(index)
+    seen: set[tuple[int, int]] = set()
+    pairs: list[tuple[int, int]] = []
+    for members in buckets.values():
+        if len(members) < 2:
+            continue
+        for offset, left in enumerate(members):
+            for right in members[offset + 1 :]:
+                pair = (left, right) if left < right else (right, left)
+                if pair in seen:
+                    continue
+                seen.add(pair)
+                pairs.append(pair)
+    return pairs
+
+
+def order_groups(groups: list[TextGroup]) -> list[TextGroup]:
+    """Order groups for reading, handling multi-column layouts.
+
+    A plain ``(y, x)`` sort interleaves two side-by-side columns.  When there is
+    a clear vertical gutter, read one column at a time: left-to-right for
+    horizontal text, right-to-left for vertical CJK text.  Otherwise keep the
+    familiar top-to-bottom order.
+    """
+    if len(groups) < 2:
+        return list(groups)
+    vertical = sum(group.direction == "vertical" for group in groups) * 2 > len(groups)
+    columns = _split_columns(groups)
+    if columns is not None:
+        ordered = columns if not vertical else list(reversed(columns))
+        return [group for column in ordered for group in sorted(column, key=_row_order)]
+    return sorted(groups, key=_row_order)
+
+
+def _row_order(group: TextGroup) -> tuple[int, int]:
+    return (group.rect.y, group.rect.x)
+
+
+def _split_columns(groups: list[TextGroup]) -> list[list[TextGroup]] | None:
+    """Split on the widest vertical gutter, if it is wide enough to be real.
+
+    Requiring a gap of at least ~1.5% of the page width (and 10 px) keeps
+    ordinary bubble spacing from being mistaken for a column boundary.
+    """
+    ordered = sorted(groups, key=lambda group: group.rect.x)
+    left = ordered[0].rect.x
+    right = max(group.rect.right for group in ordered)
+    span = max(1, right - left)
+    minimum = max(10, int(span * 0.015))
+    reach = ordered[0].rect.right
+    best_gap = 0
+    best_index = 0
+    for index, group in enumerate(ordered[1:], start=1):
+        gap = group.rect.x - reach
+        if gap > best_gap:
+            best_gap = gap
+            best_index = index
+        reach = max(reach, group.rect.right)
+    if best_gap < minimum or best_index == 0:
+        return None
+    return [ordered[:best_index], ordered[best_index:]]
 
 
 def _belongs_together(left: TextLine, right: TextLine, median_h: float, median_w: float) -> bool:
