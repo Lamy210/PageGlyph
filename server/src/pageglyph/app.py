@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from pageglyph import __version__
-from pageglyph.api import imagetrans, openai, rest
+from pageglyph.api import imagetrans, openai, rest, web
 from pageglyph.config import Settings, load_settings
 from pageglyph.core.metrics import Metrics
 from pageglyph.core.monitor import Monitor
@@ -136,6 +136,7 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
     app.include_router(imagetrans.router)
     app.include_router(openai.router)
     app.include_router(rest.router)
+    app.include_router(web.router)
 
     if WEB_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")

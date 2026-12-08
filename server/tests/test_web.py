@@ -1,0 +1,67 @@
+from __future__ import annotations
+
+
+def test_web_shell_has_browser_chrome(client):
+    response = client.get("/web")
+    assert response.status_code == 200
+    body = response.text
+    assert 'id="url"' in body
+    assert 'id="back"' in body
+    assert 'id="translate"' in body
+    assert 'id="panel"' in body
+    assert "/web/browser.js" in body
+
+
+def test_web_config_reports_languages(client):
+    body = client.get("/web/config").json()
+    assert body["enabled"] is True
+    assert any(item["code"] == "ja" for item in body["sourceLangs"])
+    assert body["browserAI"] in {True, False}
+
+
+def test_web_proxy_injects_base_bridge_and_sandbox(client, monkeypatch):
+    from pageglyph.api import web
+
+    async def fake_fetch(url, settings):
+        return (
+            '<!doctype html><html><head><base href="https://old.example/">'
+            '<meta http-equiv="Content-Security-Policy" content="default-src none">'
+            "</head><body><p>Hello</p></body></html>",
+            "https://example.com/final/page",
+        )
+
+    monkeypatch.setattr(web, "fetch_html", fake_fetch)
+    response = client.get("/web/proxy", params={"url": "https://example.com/page"})
+    assert response.status_code == 200
+    body = response.text
+    assert body.count("<base") == 1
+    assert '<base href="https://example.com/final/page">' in body
+    assert "http-equiv" not in body.lower()
+    assert "window.__PAGEGLYPH__" in body
+    assert "pg-ready" in body
+    assert "sandbox allow-scripts" in response.headers["content-security-policy"]
+    assert "x-frame-options" not in response.headers
+
+
+def test_web_proxy_returns_an_error_page_for_upstream_failure(client, monkeypatch):
+    from pageglyph.api import web
+    from pageglyph.core.netguard import FetchError
+
+    async def fake_fetch(url, settings):
+        raise FetchError("the URL did not return an HTML page", 415)
+
+    monkeypatch.setattr(web, "fetch_html", fake_fetch)
+    response = client.get("/web/proxy", params={"url": "https://example.com/x"})
+    assert response.status_code == 415
+    assert "could not be loaded" in response.text
+
+
+def test_web_proxy_rejects_private_addresses_by_default(client):
+    response = client.get("/web/proxy", params={"url": "http://127.0.0.1/secret"})
+    assert response.status_code == 403
+    assert "private" in response.text.lower()
+
+
+def test_web_proxy_rejects_non_http_scheme(client):
+    response = client.get("/web/proxy", params={"url": "file:///etc/passwd"})
+    assert response.status_code == 400

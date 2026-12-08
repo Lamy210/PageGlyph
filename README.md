@@ -136,6 +136,21 @@ image ──▶ decode/EXIF ──▶ OCR (PP-OCRv6 / Vision)
 - **PDF:** PDFium via `pypdfium2` (no AGPL PyMuPDF, no GPL Poppler).
 - **Cache:** SQLite (WAL) for OCR and translations.
 
+## Browser-like web UI
+
+Start the server and open `http://127.0.0.1:51042/web`. Paste a URL and press
+**Translate**: the page is proxied into the shell, translated in place, and can
+be switched back to the original. It needs no extension and handles
+`X-Frame-Options`/CSP that block ordinary iframes.
+
+- Toolbar: URL, back/forward/reload, Translate/Original/Cancel, settings.
+- Text, images, CSS backgrounds, canvas and SVG; dynamic content; link routing.
+- Optional in-browser WebLLM (WebGPU) translation.
+- Sandboxed iframe, SSRF guard, private fetch off by default.
+
+See [`docs/web-ui.md`](docs/web-ui.md). `GET /web/proxy` is HTML-only and blocks
+private addresses unless `web.allow_private_fetch` is enabled.
+
 ## Browser extension (P2)
 
 The extension lives in [`extension/`](extension/). Features:
@@ -195,6 +210,10 @@ mask_dilation_ratio = 0.12  # mask grows with glyph height; 0 disables
 enabled = true
 # max_image_entries = 2000   # 0 = unlimited; oldest entries are evicted
 # max_ocr_entries = 50000
+
+[web]
+enabled = true
+allow_private_fetch = false  # SSRF guard; enable only for local test pages
 ```
 
 Translation rows are capped by `translate.cache_max_entries` (default

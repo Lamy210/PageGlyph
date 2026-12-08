@@ -19,13 +19,14 @@ def get_pipeline(request: Request) -> Pipeline:
     return request.app.state.pipeline
 
 
-def require_token(request: Request) -> None:
+def _check_token(request: Request, *, allow_cookie: bool = False) -> None:
     """Validate the optional API token.
 
     Loopback requests are always allowed so ImageTrans desktop and the official
     browser extension keep working without configuration.  When the server is
     bound publicly, a token is mandatory (enforced at startup) and non-loopback
-    requests must present it.
+    requests must present it.  The web proxy may also use an HttpOnly cookie set
+    by ``POST /web/session`` because a sandboxed iframe cannot send headers.
     """
     settings: Settings = request.app.state.settings
     token = settings.server.api_token
@@ -42,6 +43,8 @@ def require_token(request: Request) -> None:
         supplied = auth[7:].strip()
     if not supplied:
         supplied = request.headers.get("x-pageglyph-token", "").strip()
+    if not supplied and allow_cookie:
+        supplied = request.cookies.get("pageglyph_web", "")
     if not supplied or not secrets.compare_digest(supplied, token.get_secret_value()):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -50,9 +53,18 @@ def require_token(request: Request) -> None:
         )
 
 
+def require_token(request: Request) -> None:
+    _check_token(request)
+
+
+def require_web_token(request: Request) -> None:
+    _check_token(request, allow_cookie=True)
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 PipelineDep = Annotated[Pipeline, Depends(get_pipeline)]
 AuthDep = Annotated[None, Depends(require_token)]
+WebAuthDep = Annotated[None, Depends(require_web_token)]
 
 
 def progress_callback(request: Request):

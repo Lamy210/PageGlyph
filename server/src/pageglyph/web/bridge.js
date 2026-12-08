@@ -1,0 +1,508 @@
+/* PageGlyph web bridge: runs inside the proxied, sandboxed page.
+ *
+ * It never talks to the network for translation.  Requests go to the parent
+ * shell with postMessage; the shell calls the local PageGlyph API and posts the
+ * result back.  The sandbox gives this document an opaque origin, so third-party
+ * scripts cannot read the shell's storage or cookies.
+ */
+(function () {
+  "use strict";
+
+  const CONFIG = window.__PAGEGLYPH__ || {};
+  const NONCE = String(CONFIG.nonce || "");
+  const SKIP_TAGS = new Set([
+    "SCRIPT", "STYLE", "NOSCRIPT", "TEXTAREA", "INPUT", "SELECT", "OPTION",
+    "CODE", "PRE", "KBD", "SAMP", "SVG", "CANVAS", "IFRAME", "VIDEO", "AUDIO",
+    "HEAD", "TITLE", "META", "LINK",
+  ]);
+  const state = {
+    settings: {
+      translateText: true,
+      translateImages: true,
+      translateCanvas: true,
+      translateSvg: true,
+      displayMode: "replace",
+      sourceLang: "auto",
+      targetLang: "en",
+      minImageSize: 100,
+      autoDynamic: true,
+    },
+    originals: new Map(),
+    images: new Map(),
+    canvases: new Map(),
+    svg: new Map(),
+    injected: new Set(),
+    active: false,
+    running: false,
+    cancelled: false,
+    observer: null,
+    scheduled: null,
+    sequence: 0,
+    runId: 0,
+    pending: new Map(),
+    translating: false,
+  };
+
+  function send(message) {
+    try {
+      window.parent.postMessage({ ...message, nonce: NONCE }, "*");
+    } catch (_) {
+      /* parent gone */
+    }
+  }
+
+  function status(stage, done, total, text) {
+    send({ type: "pg-status", stage, done: done || 0, total: total || 0, text: text || "" });
+  }
+
+  function request(kind, payload, timeoutMs) {
+    const requestId = `${NONCE}:${++state.sequence}`;
+    return new Promise((resolve) => {
+      state.pending.set(requestId, resolve);
+      send({ type: kind, requestId, ...payload });
+      window.setTimeout(() => {
+        if (state.pending.delete(requestId)) resolve(null);
+      }, timeoutMs || 120000);
+    });
+  }
+
+  function resolveRequest(requestId, value) {
+    const resolver = state.pending.get(requestId);
+    if (resolver) {
+      state.pending.delete(requestId);
+      resolver(value);
+    }
+  }
+
+  function tick() {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  function stale(runId) {
+    return state.cancelled || runId !== state.runId;
+  }
+
+  function chunk(items, size) {
+    const out = [];
+    for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+    return out;
+  }
+
+  function isIgnored(element) {
+    if (!element || !element.closest) return false;
+    return Boolean(
+      element.closest("[data-pg-ignore], .pg-bilingual, [translate='no'], .notranslate")
+    );
+  }
+
+  function isVisible(element) {
+    if (!element || !element.isConnected) return false;
+    const style = window.getComputedStyle(element);
+    if (style.display === "none" || style.visibility === "hidden") return false;
+    const rect = element.getBoundingClientRect();
+    return rect.width > 1 || rect.height > 1;
+  }
+
+  function hasText(text) {
+    return /[\p{L}\p{N}]/u.test(String(text || ""));
+  }
+
+  function textEntries(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const raw = node.nodeValue || "";
+        const trimmed = raw.trim();
+        if (trimmed.length < 2 || trimmed.length > 4000) return NodeFilter.FILTER_REJECT;
+        if (!hasText(trimmed)) return NodeFilter.FILTER_REJECT;
+        const parent = node.parentElement;
+        if (!parent || SKIP_TAGS.has(parent.tagName.toUpperCase())) return NodeFilter.FILTER_REJECT;
+        if (isIgnored(parent)) return NodeFilter.FILTER_REJECT;
+        if (!isVisible(parent)) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    const entries = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      if (state.originals.has(node) || state.svg.has(node)) continue;
+      const raw = node.nodeValue || "";
+      entries.push({
+        node,
+        text: raw.trim(),
+        leading: raw.match(/^\s*/)[0],
+        trailing: raw.match(/\s*$/)[0],
+      });
+    }
+    return entries;
+  }
+
+  function applyText(entry, translation) {
+    if (!translation || translation === entry.text) return;
+    if (state.originals.has(entry.node)) return;
+    state.originals.set(entry.node, entry.node.nodeValue);
+    if (state.settings.displayMode === "bilingual") {
+      const span = document.createElement("span");
+      span.className = "pg-bilingual";
+      span.dataset.pgIgnore = "1";
+      span.textContent = ` ${translation}`;
+      entry.node.parentNode.insertBefore(span, entry.node.nextSibling);
+      state.injected.add(span);
+    } else {
+      entry.node.nodeValue = entry.leading + translation + entry.trailing;
+    }
+  }
+
+  async function translateTextEntries(entries, runId = state.runId) {
+    let done = 0;
+    for (const batch of chunk(entries, 24)) {
+      if (stale(runId)) break;
+      const translations = await request("pg-request-text", {
+        texts: batch.map((entry) => entry.text),
+        sourceLang: state.settings.sourceLang,
+        targetLang: state.settings.targetLang,
+      });
+      if (stale(runId)) break;
+      if (!translations) continue;
+      batch.forEach((entry, index) => {
+        const translation = translations[index];
+        if (translation) {
+          applyText(entry, translation);
+          done++;
+        }
+      });
+      status("translate", done, entries.length);
+      await tick();
+    }
+    return done;
+  }
+
+  async function translateImages(root, runId = state.runId) {
+    if (!state.settings.translateImages) return 0;
+    const images = Array.from(root.querySelectorAll ? root.querySelectorAll("img") : []);
+    let done = 0;
+    for (const img of images) {
+      if (stale(runId)) break;
+      if (img.dataset.pgImage === "1" || isIgnored(img)) continue;
+      if (!img.complete || !img.naturalWidth || !img.naturalHeight) continue;
+      if (img.naturalWidth < state.settings.minImageSize || img.naturalHeight < state.settings.minImageSize) continue;
+      const url = img.currentSrc || img.src;
+      if (!url || url.startsWith("data:image/svg")) continue;
+      const result = await request("pg-request-image", {
+        url: url.startsWith("data:") ? "" : url,
+        dataUrl: url.startsWith("data:") ? url : "",
+        sourceLang: state.settings.sourceLang,
+        targetLang: state.settings.targetLang,
+      }, 180000);
+      if (stale(runId)) break;
+      if (!result || !result.image) continue;
+      state.images.set(img, {
+        src: img.getAttribute("src"),
+        srcset: img.getAttribute("srcset"),
+        sizes: img.getAttribute("sizes"),
+      });
+      img.removeAttribute("srcset");
+      img.removeAttribute("sizes");
+      img.src = `data:${result.mediaType || "image/jpeg"};base64,${result.image}`;
+      img.dataset.pgImage = "1";
+      img.dataset.pgIgnore = "1";
+      done++;
+      await tick();
+    }
+    return done;
+  }
+
+  async function translateBackgrounds(root, runId = state.runId) {
+    if (!state.settings.translateImages) return 0;
+    const nodes = root.querySelectorAll ? Array.from(root.querySelectorAll("*")).slice(0, 800) : [];
+    const candidates = [];
+    for (const element of nodes) {
+      if (candidates.length >= 200) break;
+      if (element.dataset.pgBackground === "1" || isIgnored(element) || !isVisible(element)) continue;
+      const rect = element.getBoundingClientRect();
+      if (rect.width < 48 || rect.height < 32) continue;
+      const background = window.getComputedStyle(element).backgroundImage || "";
+      if (!background || background === "none" || !background.includes("url(")) continue;
+      candidates.push(element);
+    }
+    let done = 0;
+    for (const element of candidates) {
+      if (stale(runId)) break;
+      const background = window.getComputedStyle(element).backgroundImage || "";
+      const match = background.match(/url\(["']?([^"')]+)["']?\)/i);
+      if (!match) continue;
+      let url = match[1];
+      try {
+        url = new URL(url, document.baseURI).href;
+      } catch (_) {
+        continue;
+      }
+      if (url.startsWith("data:")) continue;
+      const result = await request("pg-request-image", {
+        url,
+        dataUrl: "",
+        sourceLang: state.settings.sourceLang,
+        targetLang: state.settings.targetLang,
+      }, 180000);
+      if (stale(runId)) break;
+      if (!result || !result.image) continue;
+      state.images.set(element, { background: element.getAttribute("style") });
+      element.style.backgroundImage = `url("data:${result.mediaType || "image/jpeg"};base64,${result.image}")`;
+      element.dataset.pgBackground = "1";
+      element.dataset.pgIgnore = "1";
+      done++;
+      await tick();
+    }
+    return done;
+  }
+
+  async function translateCanvases(root, runId = state.runId) {
+    if (!state.settings.translateCanvas) return 0;
+    const canvases = Array.from(root.querySelectorAll ? root.querySelectorAll("canvas") : []);
+    let done = 0;
+    for (const canvas of canvases) {
+      if (stale(runId)) break;
+      if (canvas.dataset.pgCanvas === "1" || canvas.width < 80 || canvas.height < 60) continue;
+      let dataUrl;
+      try {
+        dataUrl = canvas.toDataURL("image/png");
+      } catch (_) {
+        continue;
+      }
+      const result = await request("pg-request-image", {
+        url: "",
+        dataUrl,
+        sourceLang: state.settings.sourceLang,
+        targetLang: state.settings.targetLang,
+      }, 180000);
+      if (stale(runId)) break;
+      if (!result || !result.image) continue;
+      const original = dataUrl;
+      const image = new Image();
+      image.onload = () => {
+        const context = canvas.getContext("2d");
+        if (!context) return;
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      };
+      image.src = `data:${result.mediaType || "image/png"};base64,${result.image}`;
+      state.canvases.set(canvas, original);
+      canvas.dataset.pgCanvas = "1";
+      done++;
+    }
+    return done;
+  }
+
+  async function translateSvg(root, runId = state.runId) {
+    if (!state.settings.translateSvg) return 0;
+    const nodes = root.querySelectorAll ? Array.from(root.querySelectorAll("svg text")) : [];
+    const entries = [];
+    for (const node of nodes) {
+      if (state.svg.has(node) || isIgnored(node)) continue;
+      const raw = node.textContent || "";
+      if (raw.trim().length < 2) continue;
+      entries.push({ node, text: raw.trim() });
+    }
+    let done = 0;
+    for (const batch of chunk(entries, 24)) {
+      if (stale(runId)) break;
+      const translations = await request("pg-request-text", {
+        texts: batch.map((entry) => entry.text),
+        sourceLang: state.settings.sourceLang,
+        targetLang: state.settings.targetLang,
+      });
+      if (stale(runId)) break;
+      if (!translations) continue;
+      batch.forEach((entry, index) => {
+        const translation = translations[index];
+        if (translation && translation !== entry.text) {
+          state.svg.set(entry.node, entry.node.textContent);
+          entry.node.textContent = translation;
+          done++;
+        }
+      });
+      await tick();
+    }
+    return done;
+  }
+
+  async function translatePage() {
+    const runId = ++state.runId;
+    state.running = true;
+    state.cancelled = false;
+    state.active = true;
+    status("starting");
+    let textCount = 0;
+    let imageCount = 0;
+    try {
+      if (state.settings.translateText) {
+        textCount = await translateTextEntries(textEntries(document.body), runId);
+      }
+      if (!stale(runId)) imageCount += await translateImages(document.body, runId);
+      if (!stale(runId)) imageCount += await translateBackgrounds(document.body, runId);
+      if (!stale(runId)) await translateCanvases(document.body, runId);
+      if (!stale(runId)) await translateSvg(document.body, runId);
+      if (stale(runId)) return;
+      status("done", textCount + imageCount, textCount + imageCount);
+      send({ type: "pg-finished", texts: textCount, images: imageCount, cancelled: state.cancelled });
+      startObserver();
+    } catch (error) {
+      if (!stale(runId)) status("error", 0, 0, String(error.message || error));
+    } finally {
+      if (runId === state.runId) state.running = false;
+    }
+  }
+
+  function revertPage() {
+    state.runId += 1;
+    state.cancelled = true;
+    for (const [node, original] of state.originals) {
+      if (node.isConnected) node.nodeValue = original;
+    }
+    state.originals.clear();
+    for (const [node, original] of state.svg) {
+      if (node.isConnected) node.textContent = original;
+    }
+    state.svg.clear();
+    for (const [element, original] of state.images) {
+      if (!element.isConnected) continue;
+      if (Object.prototype.hasOwnProperty.call(original, "background")) {
+        if (original.background === null) element.removeAttribute("style");
+        else element.setAttribute("style", original.background);
+      } else {
+        if (original.src !== null) element.setAttribute("src", original.src);
+        if (original.srcset !== null) element.setAttribute("srcset", original.srcset);
+        if (original.sizes !== null) element.setAttribute("sizes", original.sizes);
+        delete element.dataset.pgImage;
+      }
+      delete element.dataset.pgIgnore;
+      delete element.dataset.pgBackground;
+    }
+    state.images.clear();
+    for (const [canvas, original] of state.canvases) {
+      if (!canvas.isConnected) continue;
+      const image = new Image();
+      image.onload = () => {
+        const context = canvas.getContext("2d");
+        if (!context) return;
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      };
+      image.src = original;
+      delete canvas.dataset.pgCanvas;
+    }
+    state.canvases.clear();
+    for (const span of state.injected) span.remove();
+    state.injected.clear();
+    state.active = false;
+    if (state.observer) {
+      state.observer.disconnect();
+      state.observer = null;
+    }
+    status("original");
+    send({ type: "pg-reverted" });
+  }
+
+  function startObserver() {
+    if (state.observer || !state.settings.autoDynamic) return;
+    state.observer = new MutationObserver((mutations) => {
+      if (!state.active || state.running || state.cancelled) return;
+      let relevant = false;
+      for (const mutation of mutations) {
+        if (mutation.target && mutation.target.closest &&
+            mutation.target.closest("[data-pg-ignore], .pg-bilingual")) continue;
+        for (const node of mutation.addedNodes) {
+          if (node.nodeType === Node.ELEMENT_NODE && node.closest && node.closest("[data-pg-ignore]")) continue;
+          relevant = true;
+        }
+      }
+      if (!relevant) return;
+      clearTimeout(state.scheduled);
+      state.scheduled = setTimeout(async () => {
+        if (state.running || !state.active) return;
+        state.running = true;
+        try {
+          await translateTextEntries(textEntries(document.body));
+          if (state.settings.translateImages) await translateImages(document.body);
+        } catch (_) {
+          /* transient nodes */
+        } finally {
+          state.running = false;
+        }
+      }, 900);
+    });
+    state.observer.observe(document.body, { childList: true, subtree: true });
+  }
+
+  // Keep the shell URL bar in sync with same-document navigation.
+  for (const method of ["pushState", "replaceState"]) {
+    const original = history[method];
+    history[method] = function (data, title, url) {
+      const result = original.apply(this, arguments);
+      if (url) {
+        try {
+          send({ type: "pg-location", url: new URL(url, document.baseURI).href });
+        } catch (_) {
+          /* ignore */
+        }
+      }
+      return result;
+    };
+  }
+  window.addEventListener("popstate", () => {
+    send({ type: "pg-location", url: document.baseURI });
+  });
+
+  // Route link clicks through the shell so the proxy stays in control.
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      const anchor = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+      if (!anchor) return;
+      const href = anchor.href;
+      if (!href || href.startsWith("javascript:") || href.startsWith("#")) return;
+      if (new URL(href).origin === location.origin && href.includes("/web/proxy")) return;
+      event.preventDefault();
+      send({ type: "pg-navigate", url: href });
+    },
+    true
+  );
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent) return;
+    const message = event.data;
+    if (!message || message.nonce !== NONCE) return;
+    if (message.type === "pg-configure") {
+      state.settings = { ...state.settings, ...(message.settings || {}) };
+      send({ type: "pg-configured" });
+      return;
+    }
+    if (message.type === "pg-translate") {
+      translatePage();
+      return;
+    }
+    if (message.type === "pg-revert") {
+      revertPage();
+      return;
+    }
+    if (message.type === "pg-cancel") {
+      state.cancelled = true;
+      status("cancelled");
+      return;
+    }
+    if (message.type === "pg-text-result") {
+      resolveRequest(message.requestId, message.translations || null);
+      return;
+    }
+    if (message.type === "pg-image-result") {
+      resolveRequest(message.requestId, message.result || null);
+      return;
+    }
+    if (message.type === "pg-request-error") {
+      resolveRequest(message.requestId, null);
+      status("error", 0, 0, message.error || "");
+    }
+  });
+
+  send({ type: "pg-ready", url: document.baseURI });
+})();

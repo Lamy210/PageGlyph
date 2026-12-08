@@ -160,6 +160,16 @@ class PdfSettings(BaseModel):
     max_side: int = 3000
 
 
+class WebSettings(BaseModel):
+    #: Serve the browser-like web UI at /web.
+    enabled: bool = True
+    #: Allow the proxy to reach loopback/private hosts (local test pages).
+    allow_private_fetch: bool = False
+    max_html_mb: int = 8
+    timeout_s: float = 30.0
+    max_redirects: int = 5
+
+
 class ObservabilitySettings(BaseModel):
     log_level: str = "INFO"
     #: Prometheus text at /metrics; no external telemetry is ever sent.
@@ -174,6 +184,7 @@ class Settings(BaseModel):
     image: ImageSettings = Field(default_factory=ImageSettings)
     cache: CacheSettings = Field(default_factory=CacheSettings)
     pdf: PdfSettings = Field(default_factory=PdfSettings)
+    web: WebSettings = Field(default_factory=WebSettings)
     observability: ObservabilitySettings = Field(default_factory=ObservabilitySettings)
 
     def ensure_dirs(self) -> None:
