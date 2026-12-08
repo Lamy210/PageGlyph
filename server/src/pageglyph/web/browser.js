@@ -621,12 +621,12 @@
     const limit = 24;
     while (state.reader.order.length > limit) {
       const index = state.reader.order.shift();
-      if (index === state.reader.currentIndex) {
+      const page = state.reader.pages[index];
+      if (!page || page.state !== "translated") continue;
+      if (index === state.reader.currentIndex || page.figure.dataset.visible === "1") {
         state.reader.order.push(index);
         break;
       }
-      const page = state.reader.pages[index];
-      if (!page || page.state !== "translated") continue;
       URL.revokeObjectURL(page.translated);
       page.translated = "";
       page.state = "idle";
@@ -664,6 +664,7 @@
 
   async function translatePage(page) {
     if (!state.reader.active) return;
+    const chapterId = state.reader.chapterId;
     page.state = "loading";
     page.figure.dataset.state = "loading";
     page.badge.textContent = "…";
@@ -675,7 +676,7 @@
     });
     try {
       const response = await fetch(
-        `/web/manga/mangadex/page/${state.reader.chapterId}/${page.index}?${params}`,
+        `/web/manga/mangadex/page/${chapterId}/${page.index}?${params}`,
         { signal: state.reader.controller.signal, headers: authHeaders(), cache: "no-store" }
       );
       if (!response.ok) {
@@ -689,6 +690,9 @@
         throw new Error(message);
       }
       const blob = await response.blob();
+      // The user may have changed chapter while the response was in flight;
+      // never attach a blob to a page that is no longer in the reader.
+      if (!state.reader.active || state.reader.chapterId !== chapterId) return;
       const url = URL.createObjectURL(blob);
       let meta = null;
       try {
@@ -749,6 +753,12 @@
   }
 
   function showAllOriginal() {
+    state.reader.auto = false;
+    state.reader.queue = [];
+    if (state.reader.controller) {
+      state.reader.controller.abort();
+      state.reader.controller = null;
+    }
     for (const page of state.reader.pages) {
       if (page.state !== "translated") continue;
       page.showTranslated = false;
