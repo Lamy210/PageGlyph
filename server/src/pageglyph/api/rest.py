@@ -5,14 +5,12 @@ from __future__ import annotations
 import asyncio
 import base64
 import io
-import ipaddress
 import json
 import logging
-import socket
 import zipfile
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin
 
 import httpx
 from fastapi import APIRouter, File, Form, Request, UploadFile
@@ -31,6 +29,11 @@ from pageglyph.api.deps import (
 )
 from pageglyph.core.grouping import group_lines
 from pageglyph.core.lang import normalize
+from pageglyph.core.netguard import (
+    FetchError,
+    blocked_address,
+    validate_public_url,
+)
 from pageglyph.core.pipeline import Pipeline
 from pageglyph.image.debug import annotate
 from pageglyph.image.io import ImageDecodeError, decode_image
@@ -72,50 +75,13 @@ def _error(
     )
 
 
-class ImageFetchError(Exception):
-    """A user-facing failure while fetching a remote image."""
-
-    def __init__(self, message: str, status: int = 400) -> None:
-        super().__init__(message)
-        self.status = status
-
-
-def _blocked_address(address: str) -> bool:
-    try:
-        ip = ipaddress.ip_address(address.split("%", 1)[0])
-    except ValueError:
-        return True
-    return (
-        ip.is_private
-        or ip.is_loopback
-        or ip.is_link_local
-        or ip.is_multicast
-        or ip.is_reserved
-        or ip.is_unspecified
-    )
+#: Backwards-compatible names used by tests and the image endpoint.
+ImageFetchError = FetchError
+_blocked_address = blocked_address
 
 
 def validate_image_url(url: str, *, allow_private: bool = False) -> str:
-    """Reject non-HTTP(S) and private-network image URLs (SSRF guard)."""
-    parsed = urlparse(url)
-    if parsed.scheme not in {"http", "https"}:
-        raise ImageFetchError("only http(s) image URLs are allowed")
-    host = parsed.hostname
-    if not host:
-        raise ImageFetchError("image URL has no host")
-    if allow_private:
-        return url
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
-    try:
-        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except socket.gaierror as exc:
-        raise ImageFetchError("image host could not be resolved", 502) from exc
-    addresses = {info[4][0] for info in infos}
-    if not addresses:
-        raise ImageFetchError("image host could not be resolved", 502)
-    if any(_blocked_address(address) for address in addresses):
-        raise ImageFetchError("image URL resolves to a private address", 403)
-    return url
+    return validate_public_url(url, allow_private=allow_private, schemes=("http", "https"))
 
 
 async def _download_image(url: str, settings: Any) -> tuple[bytes, str]:

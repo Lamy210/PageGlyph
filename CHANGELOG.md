@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Browser-like web UI at `/web`: a reverse proxy with `<base>` URL preservation,
+  a sandboxed iframe and a nonce-validated postMessage bridge. It translates
+  text, images, CSS backgrounds, canvas and SVG in place, supports
+  original/translated switching, reprocessing, cancel, dynamic content and
+  link routing. Private fetch is off by default (SSRF guard).
+- Optional WebLLM (WebGPU) translation in the web UI, with consent and server
+  fallback. OCR remains server-side.
+
 ## [0.1.7] — 2026-12-08
 
 ### Added

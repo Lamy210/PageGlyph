@@ -1,0 +1,85 @@
+# Browser-like Web UI
+
+## Purpose
+
+Let a user open an arbitrary web page in PageGlyph, see translations applied in
+place, and switch back to the original without installing the extension.
+
+## Requirements
+
+### Requirement: Browser shell
+
+The server SHALL serve `/web` with a URL field, back/forward/reload, a
+Translate control, an Original/Translated switch, Cancel, and a collapsible
+settings panel. The toolbar SHALL stay minimal and the page SHALL use the
+remaining viewport.
+
+#### Scenario: open a page
+
+- **WHEN** the user enters `https://example.com`
+- **THEN** the page is loaded through the proxy inside the shell
+- **AND** the URL bar and history reflect the address.
+
+### Requirement: Reverse proxy
+
+`GET /web/proxy` SHALL fetch HTML with an SSRF guard, reject non-HTML
+responses, cap size and redirects, strip frame-blocking headers and the
+original `<base>`/meta CSP, inject `<base href="final-url">` and the bridge
+script. Private/loopback addresses SHALL be rejected unless
+`web.allow_private_fetch` is enabled.
+
+#### Scenario: private address
+
+- **WHEN** a user submits `http://127.0.0.1/`
+- **THEN** the proxy returns 403 by default.
+
+#### Scenario: framing was blocked
+
+- **WHEN** the origin sends `X-Frame-Options: DENY`
+- **THEN** the proxy response does not forward it
+- **AND** the page still loads in the shell.
+
+### Requirement: Isolation
+
+The proxied document SHALL be sandboxed without same-origin access, using both
+the iframe `sandbox` attribute and a CSP `sandbox` directive. The bridge SHALL
+communicate with the shell by nonce-validated `postMessage` only.
+
+#### Scenario: hostile script
+
+- **WHEN** the proxied page runs a script that reads `document.cookie`
+- **THEN** it cannot read PageGlyph cookies or storage.
+
+### Requirement: In-place translation
+
+The bridge SHALL translate text nodes, images, CSS backgrounds, canvas and SVG
+in place, support replace and bilingual modes, restore the exact original on
+request, cancel between batches, and observe added DOM for optional dynamic
+translation.
+
+#### Scenario: switch back
+
+- **WHEN** the user chooses Original
+- **THEN** every changed node, image, canvas and style is restored.
+
+#### Scenario: dynamic content
+
+- **WHEN** the page adds new text after translation
+- **THEN** it is translated when dynamic translation is enabled.
+
+### Requirement: Navigation
+
+Link clicks inside the proxied page SHALL be routed to the shell so navigation
+continues through the proxy. Same-document `pushState`/`popstate` SHALL update
+the URL bar without leaving the shell.
+
+### Requirement: Optional WebLLM
+
+The shell MAY translate text with an in-browser WebLLM model when the model
+bundle is installed and the user consents to the first-use download. OCR for
+images SHALL use the local server. Failure SHALL fall back to the server.
+
+#### Scenario: WebGPU missing
+
+- **WHEN** WebLLM cannot start
+- **THEN** text translation is retried through the local server.

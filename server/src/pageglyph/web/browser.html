@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PageGlyph Web</title>
+    <link rel="stylesheet" href="/web/browser.css" />
+  </head>
+  <body>
+    <header class="toolbar">
+      <div class="nav" role="group" aria-label="History">
+        <button id="back" type="button" title="Back" aria-label="Back">‹</button>
+        <button id="forward" type="button" title="Forward" aria-label="Forward">›</button>
+        <button id="reload" type="button" title="Reload" aria-label="Reload">⟳</button>
+      </div>
+      <form id="urlForm" class="urlbar" autocomplete="off">
+        <input id="url" type="text" inputmode="url" spellcheck="false"
+          placeholder="https://example.com" aria-label="Page URL" />
+        <button id="go" type="submit">Go</button>
+      </form>
+      <div class="actions">
+        <button id="translate" type="button" class="primary">Translate</button>
+        <button id="original" type="button">Original</button>
+        <button id="cancel" type="button" class="danger" hidden>Cancel</button>
+        <span id="status" class="status" aria-live="polite">Ready</span>
+        <button id="panelToggle" type="button" title="Settings" aria-label="Settings">⚙</button>
+      </div>
+    </header>
+
+    <main>
+      <iframe
+        id="page"
+        title="PageGlyph web page"
+        sandbox="allow-scripts allow-forms allow-popups allow-modals"
+        referrerpolicy="no-referrer"
+        credentialless
+      ></iframe>
+
+      <aside id="panel" class="panel" hidden aria-label="Translation settings">
+        <div class="panelHead">
+          <strong>Translation</strong>
+          <button id="panelClose" type="button" aria-label="Close">×</button>
+        </div>
+        <div class="panelBody">
+          <div class="row2">
+            <label>From
+              <select id="sourceLang"></select>
+            </label>
+            <label>To
+              <select id="targetLang"></select>
+            </label>
+          </div>
+          <label>Display
+            <select id="displayMode">
+              <option value="replace">Replace original text</option>
+              <option value="bilingual">Keep original + translation</option>
+            </select>
+          </label>
+          <fieldset>
+            <legend>What to translate</legend>
+            <label class="check"><input type="checkbox" id="translateText" /> Page text</label>
+            <label class="check"><input type="checkbox" id="translateImages" /> Images and CSS backgrounds</label>
+            <label class="check"><input type="checkbox" id="translateCanvas" /> Canvas</label>
+            <label class="check"><input type="checkbox" id="translateSvg" /> SVG text</label>
+            <label class="check"><input type="checkbox" id="autoDynamic" /> New content as it appears</label>
+            <label class="check"><input type="checkbox" id="autoTranslate" /> Translate on page load</label>
+          </fieldset>
+          <label>Minimum image size (px)
+            <input id="minImageSize" type="number" min="16" max="2000" step="16" />
+          </label>
+
+          <fieldset>
+            <legend>Translation engine</legend>
+            <select id="backend">
+              <option value="server">Local PageGlyph server</option>
+              <option value="webllm">Browser WebLLM (WebGPU)</option>
+            </select>
+            <label id="webllmRow" hidden>Model
+              <input id="webllmModel" type="text" spellcheck="false"
+                value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC" />
+            </label>
+            <label class="check" id="consentRow" hidden>
+              <input type="checkbox" id="browserConsent" />
+              Allow the first-use model download
+            </label>
+            <p class="hint" id="webllmHint" hidden>
+              WebLLM runs translation in this tab. OCR for images still uses the
+              local server. Model weights are fetched only after consent.
+            </p>
+          </fieldset>
+
+          <label id="tokenRow" hidden>API token
+            <input id="token" type="password" autocomplete="off" />
+          </label>
+
+          <div class="panelActions">
+            <button id="save" type="button" class="primary">Apply settings</button>
+            <button id="retranslate" type="button">Re-translate</button>
+          </div>
+          <p class="hint">Page content is processed locally. The proxy only fetches
+            the page and its assets from the address you enter.</p>
+        </div>
+      </aside>
+    </main>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+    <script src="/web/browser.js"></script>
+  </body>
+</html>
