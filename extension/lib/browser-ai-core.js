@@ -70,21 +70,32 @@
     ];
   }
 
+  function parseArray(text, expected) {
+    const start = text.indexOf("[");
+    const end = text.lastIndexOf("]");
+    if (start < 0 || end <= start) return null;
+    const raw = text.slice(start, end + 1);
+    for (const candidate of [raw, raw.replace(/"\s+"/g, '","')]) {
+      try {
+        const parsed = JSON.parse(candidate);
+        if (!Array.isArray(parsed)) continue;
+        if (parsed.length === expected) return parsed.map((item) => String(item));
+        // Small models sometimes append an extra sentence.  For a single input
+        // the first item is still the translation; never reorder multi-item
+        // batches.
+        if (expected === 1 && parsed.length > 1) return [String(parsed[0])];
+      } catch (_) {
+        /* try the repaired form, then lines */
+      }
+    }
+    return null;
+  }
+
   function parseTranslations(content, expected) {
     let text = String(content || "").trim();
     text = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
-    const start = text.indexOf("[");
-    const end = text.lastIndexOf("]");
-    if (start >= 0 && end > start) {
-      try {
-        const parsed = JSON.parse(text.slice(start, end + 1));
-        if (Array.isArray(parsed) && parsed.length === expected) {
-          return parsed.map((item) => String(item));
-        }
-      } catch (_) {
-        /* fall through to the line-based reader */
-      }
-    }
+    const parsed = parseArray(text, expected);
+    if (parsed) return parsed;
     const lines = text
       .split(/\r?\n/)
       .map((line) => line.replace(/^\s*(?:\d+[.)]|[-*])\s*/, "").trim())

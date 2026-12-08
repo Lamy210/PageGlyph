@@ -6,8 +6,9 @@
 
 - Optional in-browser translation: bundled WebLLM (WebGPU) and an optional
   Transformers.js/WASM adapter, with explicit model-download consent and
-  automatic fallback to the local server. The WASM path was verified in
-  headless Chromium with `Xenova/opus-mt-ja-en`. See `docs/browser-ai.md`.
+  automatic fallback to the local server. Verified with WebLLM
+  (`Qwen2.5-0.5B`, WebGPU, offscreen) and with Transformers.js/WASM
+  (`Xenova/opus-mt-ja-en`, headless Chromium). See `docs/browser-ai.md`.
 - The extension translates the viewport and a 600 px prefetch band first, then
   the rest of the page, so the first visible text appears sooner. An optional
   `lazyTranslate` setting defers off-screen text until it is scrolled into view.

@@ -22,6 +22,8 @@ test("parseTranslations accepts JSON, fenced JSON and numbered lines", () => {
   assert.deepEqual(AI.parseTranslations('["a","b"]', 2), ["a", "b"]);
   assert.deepEqual(AI.parseTranslations('```json\n["a","b"]\n```', 2), ["a", "b"]);
   assert.deepEqual(AI.parseTranslations("1. a\n2. b", 2), ["a", "b"]);
+  assert.deepEqual(AI.parseTranslations('["a" "b"]', 2), ["a", "b"]);
+  assert.deepEqual(AI.parseTranslations('["a" "extra"]', 1), ["a"]);
   assert.deepEqual(AI.parseTranslations("only", 1), ["only"]);
   assert.throws(() => AI.parseTranslations('["a"]', 2));
 });

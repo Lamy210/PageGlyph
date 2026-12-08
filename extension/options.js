@@ -100,11 +100,25 @@
     }
     status("browserStatus", "Loading model… this can take several minutes.", true);
     const response = await chrome.runtime.sendMessage({ type: "PG_BROWSER_AI_LOAD" });
-    status(
-      "browserStatus",
-      response && response.ok ? "Model loaded." : String((response && response.error) || "load failed"),
-      Boolean(response && response.ok)
-    );
+    if (!response || !response.ok) {
+      status("browserStatus", String((response && response.error) || "load failed"), false);
+      return;
+    }
+    if (window.__pgBrowserTimer) clearInterval(window.__pgBrowserTimer);
+    window.__pgBrowserTimer = setInterval(async () => {
+      try {
+        const state = await chrome.runtime.sendMessage({ type: "PG_BROWSER_AI_STATUS" });
+        const progress = (state && state.progress) || {};
+        const text = `${progress.state || "working"}${progress.text ? ": " + progress.text : ""}`;
+        status("browserStatus", text, progress.state !== "error");
+        if (progress.state === "ready" || progress.state === "error") {
+          clearInterval(window.__pgBrowserTimer);
+          window.__pgBrowserTimer = null;
+        }
+      } catch (_) {
+        /* keep polling */
+      }
+    }, 2000);
   });
 
   $("pdf").addEventListener("click", () => {

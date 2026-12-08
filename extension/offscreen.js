@@ -10,9 +10,13 @@
   let engineKey = "";
   let loading = null;
   let progress = { state: "idle" };
+  let lastPublish = 0;
 
-  function publish(next) {
+  function publish(next, force) {
     progress = next;
+    const now = Date.now();
+    if (!force && now - lastPublish < 800) return;
+    lastPublish = now;
     try {
       chrome.runtime.sendMessage({ type: "PG_AI_PROGRESS", progress }).catch(() => {});
     } catch (_) {
@@ -55,7 +59,7 @@
         engine = await AI.loadWebLLM(model, onProgress);
       }
       engineKey = key;
-      publish({ state: "ready", engine: engineName, model });
+      publish({ state: "ready", engine: engineName, model }, true);
     })().finally(() => {
       loading = null;
     });
@@ -79,7 +83,7 @@
               );
           sendResponse({ ok: true, translations });
         } catch (error) {
-          publish({ state: "error", text: String(error.message || error) });
+          publish({ state: "error", text: String(error.message || error) }, true);
           sendResponse({ ok: false, error: String(error.message || error) });
         }
       })();
@@ -90,10 +94,11 @@
       return false;
     }
     if (message.type === "PG_AI_LOAD") {
-      ensure(message.engine, message.model)
-        .then(() => sendResponse({ ok: true }))
-        .catch((error) => sendResponse({ ok: false, error: String(error.message || error) }));
-      return true;
+      // Start loading and answer immediately: a model download can take
+      // minutes and must not hold the service worker's message channel open.
+      ensure(message.engine, message.model).catch(() => {});
+      sendResponse({ ok: true, started: true });
+      return false;
     }
     if (message.type === "PG_AI_UNLOAD") {
       engine = null;

@@ -147,14 +147,17 @@ async function browserStatus() {
 
 async function browserLoad(settings) {
   if (!settings.browserConsent) throw new Error("browser model download is not allowed yet");
+  if (settings.browserBackend === "server") throw new Error("no browser backend selected");
   await ensureOffscreen();
-  const response = await chrome.runtime.sendMessage({
-    type: "PG_AI_LOAD",
-    target: "offscreen",
-    engine: settings.browserBackend,
-    model: settings.browserModel,
-  });
-  if (!response || !response.ok) throw new Error((response && response.error) || "load failed");
+  // Fire and forget: progress is polled through PG_BROWSER_AI_STATUS.
+  chrome.runtime
+    .sendMessage({
+      type: "PG_AI_LOAD",
+      target: "offscreen",
+      engine: settings.browserBackend,
+      model: settings.browserModel,
+    })
+    .catch(() => {});
   return true;
 }
 

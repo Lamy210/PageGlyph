@@ -62,6 +62,15 @@ Verified locally with `Xenova/opus-mt-ja-en` (q8):
 The vendor bundle is 15 MB (Transformers.js + the threaded ORT WASM pair) and
 is gitignored; it is copied into `dist/` only when present at build time.
 
+Verified locally:
+
+- WebLLM `Qwen2.5-0.5B-Instruct-q4f16_1-MLC` in the built Chrome extension
+  (offscreen document, WebGPU): downloaded ~250 MB and translated
+  `こんにちは世界。今日はいい天気ですね。` → "Hello, World. It's nice today."
+- The 0.5B model is a smoke test; the default 1.5B is noticeably better. Small
+  models can drop or add a clause, so treat browser output as a fallback.
+- Reproduce with `PAGEGLYPH_WEBLLM_E2E=1 node tests/webllm-e2e.mjs`.
+
 The extension keeps the minimal MV3 CSP (`script-src 'self'
 'wasm-unsafe-eval'; object-src 'self'`). Adding `worker-src` to the manifest CSP
 prevented the extension from loading in Chrome during testing, so ORT runs in
