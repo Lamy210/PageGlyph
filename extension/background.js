@@ -9,6 +9,9 @@ const MAX_CACHE = 40;
 //: Refuse to pull enormous files into the service worker or the local server.
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const IMAGE_DATA_URL = /^data:image\/[a-z0-9.+-]+;base64,/i;
+const BROWSER_ENGINES = new Set(["webllm", "wasm"]);
+let browserError = "";
+let offscreenCreating = null;
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
@@ -91,6 +94,70 @@ function remember(key, value) {
   imageCache.set(key, value);
 }
 
+async function ensureOffscreen() {
+  if (!chrome.offscreen) throw new Error("this browser has no offscreen document support");
+  if (chrome.offscreen.hasDocument && (await chrome.offscreen.hasDocument())) return;
+  if (!offscreenCreating) {
+    offscreenCreating = chrome.offscreen
+      .createDocument({
+        url: "offscreen.html",
+        reasons: ["WORKERS"],
+        justification: "Run the optional in-browser translation model.",
+      })
+      .catch((error) => {
+        // Another context may have created it between the check and the call.
+        if (!String(error && error.message).includes("single offscreen")) throw error;
+      })
+      .finally(() => {
+        offscreenCreating = null;
+      });
+  }
+  await offscreenCreating;
+}
+
+async function browserTranslate(settings, texts, sourceLang, targetLang) {
+  if (!settings.browserConsent) throw new Error("browser model download is not allowed yet");
+  if (!BROWSER_ENGINES.has(settings.browserBackend)) {
+    throw new Error(`unknown browser backend: ${settings.browserBackend}`);
+  }
+  await ensureOffscreen();
+  const response = await chrome.runtime.sendMessage({
+    type: "PG_AI_TRANSLATE",
+    target: "offscreen",
+    engine: settings.browserBackend,
+    model: settings.browserModel,
+    texts: texts || [],
+    sourceLang,
+    targetLang,
+  });
+  if (!response || !response.ok) {
+    throw new Error((response && response.error) || "browser translation failed");
+  }
+  return response.translations || [];
+}
+
+async function browserStatus() {
+  if (!chrome.offscreen) {
+    return { ok: true, available: false, error: "offscreen unavailable" };
+  }
+  await ensureOffscreen();
+  const response = await chrome.runtime.sendMessage({ type: "PG_AI_STATUS", target: "offscreen" });
+  return { ok: true, available: true, lastError: browserError, progress: response && response.progress };
+}
+
+async function browserLoad(settings) {
+  if (!settings.browserConsent) throw new Error("browser model download is not allowed yet");
+  await ensureOffscreen();
+  const response = await chrome.runtime.sendMessage({
+    type: "PG_AI_LOAD",
+    target: "offscreen",
+    engine: settings.browserBackend,
+    model: settings.browserModel,
+  });
+  if (!response || !response.ok) throw new Error((response && response.error) || "load failed");
+  return true;
+}
+
 async function handle(message, sender) {
   const settings = await S.getSettings();
   switch (message.type) {
@@ -105,6 +172,23 @@ async function handle(message, sender) {
         return { ok: false, error: String(error.message || error) };
       }
     case "PG_TRANSLATE_TEXT": {
+      if (settings.browserBackend && settings.browserBackend !== "server" && settings.browserConsent) {
+        try {
+          const translations = await browserTranslate(
+            settings,
+            message.texts || [],
+            message.sourceLang,
+            message.targetLang
+          );
+          browserError = "";
+          return { ok: true, translations, backend: settings.browserBackend };
+        } catch (error) {
+          // A missing model, disabled WebGPU or a failed download must never
+          // break translation; fall back to the local server.
+          browserError = String(error.message || error);
+          console.debug("PageGlyph browser translation fell back to server", browserError);
+        }
+      }
       try {
         const translations = await S.translateTexts(
           settings,
@@ -112,7 +196,27 @@ async function handle(message, sender) {
           message.sourceLang,
           message.targetLang
         );
-        return { ok: true, translations };
+        return {
+          ok: true,
+          translations,
+          backend: "server",
+          browserError: browserError || undefined,
+        };
+      } catch (error) {
+        return { ok: false, error: String(error.message || error) };
+      }
+    }
+    case "PG_BROWSER_AI_STATUS": {
+      try {
+        return await browserStatus();
+      } catch (error) {
+        return { ok: false, error: String(error.message || error) };
+      }
+    }
+    case "PG_BROWSER_AI_LOAD": {
+      try {
+        await browserLoad(settings);
+        return { ok: true };
       } catch (error) {
         return { ok: false, error: String(error.message || error) };
       }
@@ -158,6 +262,8 @@ async function handle(message, sender) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || !message.type) return false;
+  // Offscreen progress/status messages are not requests for this worker.
+  if (String(message.type).startsWith("PG_AI_")) return false;
   handle(message, sender)
     .then(sendResponse)
     .catch((error) => sendResponse({ ok: false, error: String(error.message || error) }));

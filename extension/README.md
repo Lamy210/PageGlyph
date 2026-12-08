@@ -31,6 +31,18 @@ No bundler or remote dependencies: plain ES2022 + Manifest V3.
 2. “Load Temporary Add-on” → `extension/dist/firefox/manifest.json`.
 3. The same popup and options are available.
 
+## Optional in-browser translation
+
+The default backend is the local PageGlyph server. The options page can run a
+model in the browser instead:
+
+- **WebLLM (WebGPU)** is bundled and loaded on demand.
+- **Transformers.js (WASM)** is an optional vendor build.
+
+Model weights are downloaded only after explicit consent, and translation falls
+back to the server on failure. See `docs/browser-ai.md` for models, licences and
+limitations.
+
 ## Permissions
 
 | Permission | Why |

@@ -73,6 +73,24 @@
     </fieldset>
 
     <fieldset class="card">
+      <legend>Browser translation (experimental)</legend>
+      <label>Translate with
+        <select id="browserBackend" class="wide">
+          <option value="server">Local PageGlyph server (recommended)</option>
+          <option value="webllm">In-browser WebLLM (WebGPU)</option>
+          <option value="wasm">In-browser WASM (Transformers.js)</option>
+        </select>
+      </label>
+      <label style="margin-top:8px">Model
+        <input id="browserModel" class="wide" type="text" spellcheck="false">
+      </label>
+      <label class="check"><input type="checkbox" id="browserConsent"> Allow downloading the model weights (first use only)</label>
+      <p class="hint">Browser inference keeps text out of the PageGlyph server, but the model files are downloaded from the model host on first use. WebLLM needs WebGPU; WASM needs the optional vendor bundle (see docs/browser-ai.md). The server is used automatically if loading fails.</p>
+      <button type="button" id="browserLoad">Load model</button>
+      <span class="status" id="browserStatus"></span>
+    </fieldset>
+
+    <fieldset class="card">
       <legend>Automation</legend>
       <label>Auto-translate these domains (one per line)
         <textarea class="wide" id="autoTranslateSites" rows="3" placeholder="example.com&#10;manga.example.org"></textarea>
