@@ -62,3 +62,42 @@ def test_vertical_bubbles_do_not_merge_across_a_gap():
     ]
     groups, _ = group_lines(lines)
     assert len(groups) == 2
+
+
+def test_large_dense_page_stays_fast():
+    import time
+
+    lines = [line(f"t{i}", (i % 40) * 90, (i // 40) * 70, 80, 20) for i in range(2000)]
+    started = time.perf_counter()
+    groups, _ = group_lines(lines)
+    elapsed = time.perf_counter() - started
+    assert len(groups) == 200
+    # A naive O(n^2) implementation takes ~4 s on this input; the spatial
+    # index must keep it well under a second even on slow CI.
+    assert elapsed < 2.0
+
+
+def test_two_horizontal_columns_read_left_to_right():
+    lines = [
+        line("left top", 20, 20, 160, 30),
+        line("left bottom", 20, 120, 160, 30),
+        line("right top", 400, 30, 160, 30),
+        line("right bottom", 400, 130, 160, 30),
+    ]
+    groups, _ = group_lines(lines)
+    assert [group.text for group in groups] == [
+        "left top",
+        "left bottom",
+        "right top",
+        "right bottom",
+    ]
+
+
+def test_two_vertical_columns_read_right_to_left():
+    lines = [
+        line("left bubble", 100, 40, 40, 200, direction="vertical"),
+        line("right bubble", 500, 240, 40, 200, direction="vertical"),
+    ]
+    groups, _ = group_lines(lines)
+    # The right column comes first even though it starts lower on the page.
+    assert [group.text for group in groups] == ["right bubble", "left bubble"]

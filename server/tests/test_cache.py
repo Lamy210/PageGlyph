@@ -72,3 +72,24 @@ def test_page_stats_are_persisted_and_averaged(tmp_path):
     assert reopened.page_stats()["samples"] == 2
     reopened.clear()
     assert reopened.page_stats()["samples"] == 0
+
+
+def test_translation_cache_capacity_evicts_oldest(tmp_path):
+    cache = Cache(tmp_path / "c.sqlite3", enabled=True, max_entries=3)
+    for index in range(5):
+        cache.put_translations("e", "m", "ja", "en", {f"s{index}": f"t{index}"})
+    count = cache.connection().execute("SELECT COUNT(*) FROM translations").fetchone()[0]
+    assert count == 3
+    found = cache.get_translations("e", "m", "ja", "en", ["s0", "s4"])
+    assert "s4" in found
+    assert "s0" not in found
+
+
+def test_image_cache_capacity_evicts_oldest(tmp_path):
+    cache = Cache(tmp_path / "c.sqlite3", enabled=True, max_image_entries=2)
+    for index in range(4):
+        cache.put_image(f"k{index}", b"payload", "image/png")
+    count = cache.connection().execute("SELECT COUNT(*) FROM images").fetchone()[0]
+    assert count == 2
+    assert cache.get_image("k0") is None
+    assert cache.get_image("k3") is not None

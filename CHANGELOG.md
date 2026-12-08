@@ -11,6 +11,24 @@
   hosts.
 - The extension validates image URLs, content types and a 20 MB limit before
   fetching, then falls back to the local server for CORS-blocked images.
+- Multi-column reading order: groups are read column-by-column when a clear
+  vertical gutter is present (left-to-right for horizontal text, right-to-left
+  for vertical CJK).
+
+### Fixed
+
+- Grouping OCR lines no longer compares every pair (O(n²)); a spatial index
+  makes a 2,000-line page ~69× faster while producing the same groups.
+- Long translations no longer silently lose text: the typesetting box grows
+  into a speech-bubble interior, then shrinks below the preferred minimum, and
+  only a pathological box falls back to the smallest size.
+- Cache entry caps are now enforced: translations use
+  `translate.cache_max_entries` (default 200,000), and images/OCR can be bounded
+  with `cache.max_image_entries` / `cache.max_ocr_entries`. The oldest rows are
+  evicted first.
+- Mask dilation scales with the local glyph height
+  (`image.mask_dilation_ratio`, default 0.12), reducing halos on large text and
+  line-art damage around small text.
 
 All notable changes to PageGlyph are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow

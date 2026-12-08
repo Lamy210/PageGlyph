@@ -112,7 +112,8 @@ class TranslateSettings(BaseModel):
     #: Reject unknown target languages instead of passing them through.
     source_lang: str = "auto"
     target_lang: str = "en"
-    #: Cache size guard; 0 means unlimited.
+    #: Cap on cached translation rows (0 = unlimited).  Oldest entries are
+    #: evicted first when the cap is exceeded.
     cache_max_entries: int = 200_000
 
 
@@ -122,6 +123,10 @@ class ImageSettings(BaseModel):
     inpaint_method: Literal["telea", "ns"] = "telea"
     inpaint_radius: int = 3
     mask_dilation: int = 3
+    #: Extra mask dilation proportional to glyph height (0 disables).
+    #: A fixed radius either leaves halos on big text or eats line art on small
+    #: text; scaling the radius to the local text size keeps both clean.
+    mask_dilation_ratio: float = 0.12
     #: Opaque bubble fill instead of per-pixel inpainting.
     background: Literal["auto", "white", "black", "none"] = "auto"
     font_path: str = ""
@@ -143,6 +148,9 @@ class CacheSettings(BaseModel):
     ttl_days: int = 0
     #: Cache translated text and OCR; rendered images are cached separately.
     store_images: bool = True
+    #: Per-table entry caps; 0 means unlimited.  Oldest entries are evicted.
+    max_ocr_entries: int = 0
+    max_image_entries: int = 0
 
 
 class PdfSettings(BaseModel):
