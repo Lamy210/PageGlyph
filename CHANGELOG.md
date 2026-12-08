@@ -9,6 +9,9 @@
   proxy), with lazy per-page OCR/translation, page status, per-page and global
   original/translated switching, cancel and re-translate. Images are fetched by
   the local server; media type is sniffed when the CDN omits `Content-Type`.
+- Reader navigation: previous/next chapter from the manga feed, page jump,
+  PageUp/PageDown, Home/End, per-page translate/retry, and a 24-page translated
+  blob cap with oldest-page eviction.
 
 ## [0.1.9] — 2026-12-08
 

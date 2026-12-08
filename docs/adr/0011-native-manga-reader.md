@@ -29,7 +29,10 @@ API with chapter metadata and page image URLs.
   fetches CDN images, sniffs the media type when `Content-Type` is missing, and
   returns translated JPEGs with timings.
 - Translate lazily, one page at a time, with per-page status, per-page and
-  global original/translated toggles, cancel and re-translate.
+  global original/translated toggles, per-page translate/retry, page jump,
+  keyboard navigation, previous/next chapter (from the manga feed) and cancel
+  and re-translate.
+- Keep at most 24 translated page blobs and evict the oldest non-current page.
 - Keep the generic proxy for all other sites. A headless-browser mode remains a
   future option for challenge-protected sites without an API.
 

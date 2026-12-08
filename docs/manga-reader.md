@@ -23,10 +23,17 @@ Paste a chapter URL into `/web` (or a bare chapter UUID) and press Go.
    returns the translated image directly as JPEG, with timings in
    `X-PageGlyph-Meta`.
 5. The reader swaps the page image to the translated blob. Per-page toggles and
-   the global Original / Translated buttons switch back and forth.
+   the global Original / Translated buttons switch back and forth. A page that
+   is idle or failed can be translated or retried from its own button.
 6. Scrolling continues translating pages while auto mode is on; Cancel stops the
    queue and aborts in-flight requests. Re-translate clears the blobs and starts
    again.
+7. Page jump (`Page N`), PageUp/PageDown, Home/End and Previous/Next chapter
+   buttons are available. The next/previous chapters come from the manga feed,
+   skipping external or page-less chapters.
+8. At most 24 translated page blobs are kept; the oldest non-current page is
+   evicted and can be re-translated on demand. This keeps long chapters from
+   growing browser memory without bound.
 
 Only one page is translated at a time by default, so the local model is not
 overloaded. The server render cache makes re-reads fast.
@@ -60,7 +67,10 @@ One Korean webtoon page (690×2041) on an M4:
 | OCR (hybrid) | 3.0 s |
 | Translation (gemma4:e4b) | 20.8 s |
 | Render | 1.7 s |
-| **Total** | **26.3 s** |
+| **Total (cold)** | **26.3 s** |
+
+A warm request on the main server measured 11.1 s (OCR 3.1 s, translation
+6.4 s, render 1.2 s).
 
 6 text groups. Korean OCR works best with the `hybrid` (Apple Vision) backend;
 RapidOCR's default Chinese model may miss Hangul. Subsequent requests for the

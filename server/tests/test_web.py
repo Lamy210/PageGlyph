@@ -145,3 +145,35 @@ def test_sniff_image_type():
     assert sniff_image_type(b"GIF89arest") == "image/gif"
     assert sniff_image_type(b"RIFF0000WEBPrest") == "image/webp"
     assert sniff_image_type(b"<html>") is None
+
+
+def test_manga_neighbors_skips_external_and_empty_chapters(client, monkeypatch):
+    from pageglyph.api import web
+
+    async def fake_chapter(chapter_id, *, force=False):
+        return {
+            "chapterId": chapter_id,
+            "translatedLanguage": "en",
+            "_mangaId": "manga-1",
+            "pages": [],
+        }
+
+    async def fake_json(path):
+        assert "/manga/manga-1/feed" in path
+        return {
+            "data": [
+                {"id": "a", "attributes": {"chapter": "1", "pages": 10}},
+                {"id": "b", "attributes": {"chapter": "2", "pages": 11}},
+                {"id": "c", "attributes": {"chapter": "3", "pages": 0}},
+                {"id": "d", "attributes": {"chapter": "4", "pages": 12, "externalUrl": "x"}},
+            ]
+        }
+
+    monkeypatch.setattr(web, "fetch_mangadex_chapter", fake_chapter)
+    monkeypatch.setattr(web, "_mangadex_json", fake_json)
+    web._NEIGHBOR_CACHE.clear()
+    response = client.get("/web/manga/mangadex/chapter/b/neighbors")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["previous"]["id"] == "a"
+    assert body["next"] is None

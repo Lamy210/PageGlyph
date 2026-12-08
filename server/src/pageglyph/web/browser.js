@@ -47,6 +47,10 @@
       auto: false,
       controller: null,
       translated: 0,
+      neighbors: { previous: null, next: null },
+      order: [],
+      currentIndex: 0,
+      scrollBound: false,
     },
   };
 
@@ -445,6 +449,11 @@
     $("readerTitle").textContent = "Loading chapter…";
     $("readerSub").textContent = "";
     $("readerStatus").textContent = "";
+    $("readerPageCount").textContent = "";
+    $("readerPage").value = "1";
+    state.reader.neighbors = { previous: null, next: null };
+    $("readerPrev").disabled = true;
+    $("readerNext").disabled = true;
     setStatus("Loading chapter…");
     try {
       const response = await fetch(`/web/manga/mangadex/chapter/${chapterId}`, {
@@ -465,6 +474,7 @@
       }
       setStatus(`${data.pageCount} pages`);
       updateReaderProgress();
+      loadNeighbors(chapterId).catch(() => {});
       if (state.settings.autoTranslate) {
         state.reader.auto = true;
         setTimeout(queueVisiblePages, 150);
@@ -492,6 +502,11 @@
     container.innerHTML = "";
     state.reader.pages = [];
     state.reader.translated = 0;
+    state.reader.order = [];
+    state.reader.currentIndex = 0;
+    $("readerPageCount").textContent = `/ ${data.pageCount}`;
+    $("readerPage").max = String(data.pageCount);
+    $("readerPage").value = "1";
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -527,8 +542,8 @@
       const toggle = document.createElement("button");
       toggle.type = "button";
       toggle.className = "pageToggle";
-      toggle.textContent = "Original";
-      toggle.title = "Toggle original / translation";
+      toggle.textContent = "Translate";
+      toggle.title = "Translate this page or toggle original / translation";
       toggle.addEventListener("click", () => togglePage(state.reader.pages[index]));
       figure.append(img, badge, toggle);
       container.appendChild(figure);
@@ -547,6 +562,82 @@
       state.reader.pages.push(page);
       observer.observe(figure);
     });
+    bindReaderScroll();
+  }
+
+  async function loadNeighbors(chapterId) {
+    try {
+      const response = await fetch(
+        `/web/manga/mangadex/chapter/${chapterId}/neighbors`,
+        { headers: authHeaders() }
+      );
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!state.reader.active || state.reader.chapterId !== chapterId) return;
+      state.reader.neighbors = data;
+      $("readerPrev").disabled = !data.previous;
+      $("readerNext").disabled = !data.next;
+      $("readerPrev").title = data.previous
+        ? `Chapter ${data.previous.chapter}`
+        : "No previous chapter";
+      $("readerNext").title = data.next ? `Chapter ${data.next.chapter}` : "No next chapter";
+    } catch (_) {
+      /* neighbors are optional */
+    }
+  }
+
+  function bindReaderScroll() {
+    if (state.reader.scrollBound) return;
+    state.reader.scrollBound = true;
+    $("readerPages").addEventListener(
+      "scroll",
+      () => {
+        if (!state.reader.active) return;
+        const container = $("readerPages");
+        const top = container.getBoundingClientRect().top + 24;
+        let current = 0;
+        for (const page of state.reader.pages) {
+          if (page.figure.getBoundingClientRect().bottom > top) {
+            current = page.index;
+            break;
+          }
+        }
+        state.reader.currentIndex = current;
+        $("readerPage").value = String(current + 1);
+      },
+      { passive: true }
+    );
+  }
+
+  function scrollToPage(index) {
+    const page = state.reader.pages[Math.max(0, Math.min(index, state.reader.pages.length - 1))];
+    if (!page) return;
+    state.reader.currentIndex = page.index;
+    $("readerPage").value = String(page.index + 1);
+    page.figure.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  function evictOldTranslations() {
+    const limit = 24;
+    while (state.reader.order.length > limit) {
+      const index = state.reader.order.shift();
+      if (index === state.reader.currentIndex) {
+        state.reader.order.push(index);
+        break;
+      }
+      const page = state.reader.pages[index];
+      if (!page || page.state !== "translated") continue;
+      URL.revokeObjectURL(page.translated);
+      page.translated = "";
+      page.state = "idle";
+      page.showTranslated = false;
+      page.figure.dataset.state = "idle";
+      page.img.src = page.original;
+      page.badge.textContent = String(index + 1);
+      page.toggle.textContent = "Translate";
+      state.reader.translated = Math.max(0, state.reader.translated - 1);
+    }
+    updateReaderProgress();
   }
 
   function enqueuePage(index) {
@@ -616,16 +707,19 @@
       page.badge.textContent = String(page.index + 1);
       page.toggle.textContent = "Translated";
       state.reader.translated += 1;
-      updateReaderProgress();
+      state.reader.order.push(page.index);
+      evictOldTranslations();
     } catch (error) {
       if (error.name === "AbortError") {
         page.state = "idle";
         page.figure.dataset.state = "idle";
         page.badge.textContent = String(page.index + 1);
+        page.toggle.textContent = "Translate";
       } else {
         page.state = "error";
         page.figure.dataset.state = "error";
         page.badge.textContent = "!";
+        page.toggle.textContent = "Retry";
         toast(`Page ${page.index + 1}: ${error.message}`, true);
       }
     }
@@ -640,7 +734,15 @@
   }
 
   function togglePage(page) {
-    if (!page || page.state !== "translated") return;
+    if (!page) return;
+    if (page.state === "idle" || page.state === "error") {
+      page.state = "idle";
+      page.figure.dataset.state = "idle";
+      page.toggle.textContent = "…";
+      enqueuePage(page.index);
+      return;
+    }
+    if (page.state !== "translated") return;
     page.showTranslated = !page.showTranslated;
     page.img.src = page.showTranslated ? page.translated : page.original;
     page.toggle.textContent = page.showTranslated ? "Translated" : "Original";
@@ -697,6 +799,7 @@
       page.toggle.textContent = "Original";
     }
     state.reader.translated = 0;
+    state.reader.order = [];
     updateReaderProgress();
     state.reader.auto = true;
     state.reader.controller = new AbortController();
@@ -741,6 +844,11 @@
     state.reader.running = 0;
     state.reader.auto = false;
     state.reader.translated = 0;
+    state.reader.order = [];
+    state.reader.currentIndex = 0;
+    state.reader.neighbors = { previous: null, next: null };
+    $("readerPrev").disabled = true;
+    $("readerNext").disabled = true;
     $("reader").hidden = true;
     $("readerPages").innerHTML = "";
   }
@@ -836,6 +944,36 @@
   $("readerTranslate").addEventListener("click", translate);
   $("readerOriginal").addEventListener("click", revert);
   $("readerTranslated").addEventListener("click", showAllTranslated);
+  $("readerPrev").addEventListener("click", () => {
+    const previous = state.reader.neighbors.previous;
+    if (previous) load(`https://mangadex.org/chapter/${previous.id}`);
+  });
+  $("readerNext").addEventListener("click", () => {
+    const next = state.reader.neighbors.next;
+    if (next) load(`https://mangadex.org/chapter/${next.id}`);
+  });
+  $("readerPage").addEventListener("change", () => {
+    const value = Math.max(1, Number($("readerPage").value) || 1);
+    scrollToPage(value - 1);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (!state.reader.active) return;
+    const tag = (event.target && event.target.tagName || "").toLowerCase();
+    if (["input", "select", "textarea"].includes(tag)) return;
+    if (event.key === "PageDown") {
+      event.preventDefault();
+      scrollToPage(state.reader.currentIndex + 1);
+    } else if (event.key === "PageUp") {
+      event.preventDefault();
+      scrollToPage(state.reader.currentIndex - 1);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      scrollToPage(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      scrollToPage(state.reader.pages.length - 1);
+    }
+  });
   $("readerRetranslate").addEventListener("click", retranslateReader);
   $("readerSource").addEventListener("change", () => {
     state.settings.sourceLang = $("readerSource").value;

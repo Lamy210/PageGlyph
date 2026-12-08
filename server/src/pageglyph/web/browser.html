@@ -34,7 +34,15 @@
             <strong id="readerTitle">Manga chapter</strong>
             <span id="readerSub"></span>
           </div>
+          <div class="readerNav">
+            <button id="readerPrev" type="button" title="Previous chapter" disabled>← Prev</button>
+            <button id="readerNext" type="button" title="Next chapter" disabled>Next →</button>
+          </div>
           <div class="readerActions">
+            <span class="readerPageJump">Page
+              <input id="readerPage" type="number" min="1" value="1" />
+              <span id="readerPageCount"></span>
+            </span>
             <label>From
               <select id="readerSource"></select>
             </label>

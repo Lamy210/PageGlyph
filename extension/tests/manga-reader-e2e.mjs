@@ -71,8 +71,58 @@ try {
     throw new Error("Original did not restore all pages");
   }
 
+  // Page jump.
+  await page.fill("#readerPage", "2");
+  await page.press("#readerPage", "Enter");
+  await page.waitForTimeout(800);
+  const jumped = await page.inputValue("#readerPage");
+  if (Number(jumped) < 2) throw new Error("page jump did not move");
+
+  // Previous/next chapter navigation.
+  await page.waitForFunction(
+    () => !document.querySelector("#readerNext").disabled,
+    null,
+    { timeout: 60000 }
+  );
+  const urlBefore = await page.inputValue("#url");
+  await page.click("#readerNext");
+  await page.waitForFunction(
+    (before) => document.querySelector("#url").value !== before,
+    urlBefore,
+    { timeout: 60000 }
+  );
+  await page.waitForFunction(
+    () => document.querySelector("#readerTitle").textContent !== "Loading chapter…",
+    null,
+    { timeout: 60000 }
+  );
+  const nextTitle = await page.locator("#readerTitle").innerText();
+  const nextPages = await page.locator(".mangaPage").count();
+  if (!nextTitle || nextPages < 1) throw new Error("next chapter did not load");
+
+  await page.waitForFunction(
+    () => !document.querySelector("#readerPrev").disabled,
+    null,
+    { timeout: 60000 }
+  );
+  await page.click("#readerPrev");
+  await page.waitForFunction(
+    (original) => document.querySelector("#readerTitle").textContent === original,
+    title,
+    { timeout: 60000 }
+  );
+
   console.log(
-    JSON.stringify({ title, pages, translated: true, originalToggle: true, allOriginal: true })
+    JSON.stringify({
+      title,
+      pages,
+      translated: true,
+      originalToggle: true,
+      allOriginal: true,
+      pageJump: true,
+      nextChapter: true,
+      previousChapter: true,
+    })
   );
 } finally {
   await browser.close();
