@@ -124,6 +124,18 @@
     return !rect || rect.width > 1 || rect.height > 1;
   }
 
+  //: Only ordinary web image URLs may be handed to the network layer.  data:
+  //: URLs are handled separately and blob: URLs cannot be fetched across
+  //: contexts.
+  function isAllowedImageUrl(value) {
+    try {
+      const parsed = new URL(String(value));
+      return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch (_) {
+      return false;
+    }
+  }
+
   const SHARED = {
     DEFAULT_SETTINGS,
     getSettings,
@@ -138,6 +150,7 @@
     hashString,
     hasTranslatableChars,
     isVisible,
+    isAllowedImageUrl,
   };
 
   global.PageGlyphShared = SHARED;

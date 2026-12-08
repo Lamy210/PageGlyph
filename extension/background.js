@@ -6,6 +6,9 @@ if (typeof PageGlyphShared === "undefined" && typeof importScripts === "function
 const S = globalThis.PageGlyphShared;
 const imageCache = new Map();
 const MAX_CACHE = 40;
+//: Refuse to pull enormous files into the service worker or the local server.
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const IMAGE_DATA_URL = /^data:image\/[a-z0-9.+-]+;base64,/i;
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
@@ -41,13 +44,43 @@ async function arrayBufferToBase64(buffer) {
   return btoa(binary);
 }
 
-async function fetchImageAsDataUrl(url) {
-  if (url.startsWith("data:")) return url;
-  const response = await fetch(url, { credentials: "omit" });
-  if (!response.ok) throw new Error(`image fetch failed: HTTP ${response.status}`);
-  const type = response.headers.get("content-type") || "image/png";
-  const base64 = await arrayBufferToBase64(await response.arrayBuffer());
-  return `data:${type};base64,${base64}`;
+async function fetchDirectImage(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch(url, { credentials: "omit", signal: controller.signal });
+    if (!response.ok) throw new Error(`image fetch failed: HTTP ${response.status}`);
+    const type = (response.headers.get("content-type") || "")
+      .split(";", 1)[0]
+      .trim()
+      .toLowerCase();
+    if (!type.startsWith("image/")) throw new Error("remote URL is not an image");
+    const declared = Number(response.headers.get("content-length") || 0);
+    if (declared > MAX_IMAGE_BYTES) throw new Error("image is too large");
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength > MAX_IMAGE_BYTES) throw new Error("image is too large");
+    return `data:${type};base64,${await arrayBufferToBase64(buffer)}`;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchImageAsDataUrl(url, settings) {
+  if (typeof url !== "string" || !url) throw new Error("image URL is required");
+  if (url.startsWith("data:")) {
+    if (!IMAGE_DATA_URL.test(url)) throw new Error("unsupported data URL");
+    if (url.length > MAX_IMAGE_BYTES * 1.4) throw new Error("image is too large");
+    return url;
+  }
+  if (!S.isAllowedImageUrl(url)) throw new Error("unsupported image URL");
+  try {
+    return await fetchDirectImage(url);
+  } catch (directError) {
+    // Cross-origin images without CORS headers fail here; the local server can
+    // fetch them instead.  Server-side SSRF/size checks apply there too.
+    console.debug("PageGlyph direct image fetch failed, using server", directError);
+    return await S.fetchImageDataUrl(settings, url);
+  }
 }
 
 function remember(key, value) {
@@ -86,7 +119,7 @@ async function handle(message, sender) {
     }
     case "PG_FETCH_IMAGE": {
       try {
-        return { ok: true, dataUrl: await fetchImageAsDataUrl(message.url) };
+        return { ok: true, dataUrl: await fetchImageAsDataUrl(message.url, settings) };
       } catch (error) {
         return { ok: false, error: String(error.message || error) };
       }

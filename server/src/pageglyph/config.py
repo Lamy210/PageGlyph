@@ -49,6 +49,10 @@ class ServerSettings(BaseModel):
     #: Include source/target previews in /api/v1/status and recent history.
     #: Disable before screen sharing or on a shared workstation.
     status_preview: bool = True
+    #: Allow /api/v1/fetch-image to read loopback/private addresses.  Off by
+    #: default to prevent server-side request forgery; enable only for a
+    #: trusted local setup that must translate private-network images.
+    allow_private_image_fetch: bool = False
 
     @field_validator("port")
     @classmethod

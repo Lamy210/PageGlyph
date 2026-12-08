@@ -133,3 +133,42 @@ def test_diagnostics_ocr_only(client, sample_image):
     assert body["ocr"]
     assert body["groups"]
     assert body["timings"]["translate_ms"] == 0.0
+
+
+def test_fetch_image_rejects_non_http(client):
+    response = client.post("/api/v1/fetch-image", json={"url": "file:///etc/passwd"})
+    assert response.status_code == 400
+    assert "http" in response.json()["error"]["message"]
+
+
+def test_fetch_image_rejects_private_addresses(client):
+    for url in ("http://127.0.0.1/secret.png", "http://[::1]/secret.png"):
+        response = client.post("/api/v1/fetch-image", json={"url": url})
+        assert response.status_code == 403, url
+
+
+def test_blocked_address_covers_private_ranges():
+    from pageglyph.api.rest import _blocked_address
+
+    assert _blocked_address("127.0.0.1")
+    assert _blocked_address("10.1.2.3")
+    assert _blocked_address("192.168.1.1")
+    assert _blocked_address("169.254.169.254")
+    assert _blocked_address("::1")
+    assert not _blocked_address("93.184.216.34")
+
+
+def test_fetch_image_returns_data_url(client, monkeypatch):
+    from pageglyph.api import rest
+
+    monkeypatch.setattr(rest, "validate_image_url", lambda url, allow_private=False: url)
+
+    async def fake_download(url, settings):
+        return b"\x89PNG\r\n", "image/png"
+
+    monkeypatch.setattr(rest, "_download_image", fake_download)
+    response = client.post("/api/v1/fetch-image", json={"url": "https://example.com/a.png"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["mediaType"] == "image/png"
+    assert body["dataUrl"].startswith("data:image/png;base64,")
