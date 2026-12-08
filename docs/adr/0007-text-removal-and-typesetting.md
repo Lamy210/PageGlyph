@@ -28,3 +28,14 @@ generative inpainting.
   most important manga case.
 - The extension can opt out of server rendering (`withoutImage`) and draw text
   itself for crisp DOM overlays.
+
+## Update 2026-12-08 (0.1.6)
+
+- Masks target glyphs, not the whole OCR box: Otsu on both polarities plus
+  connected-component filtering, with the previous contrast mask as a fallback.
+  Dilation is proportional to glyph height. On synthetic noise/gradient
+  backgrounds the masked area dropped 31–64 %; clean pages were equivalent.
+- Typesetting grows the box into a uniform bubble interior before shrinking
+  below the preferred minimum, and never silently drops wrapped lines.
+- Grouping uses a spatial index (O(n²) → near-linear) and reads one column at a
+  time when a clear vertical gutter exists.
