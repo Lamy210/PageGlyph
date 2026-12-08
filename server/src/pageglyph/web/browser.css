@@ -140,7 +140,11 @@ main {
 .readerInfo { display: flex; flex-direction: column; min-width: 0; }
 .readerInfo strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .readerInfo span { color: var(--muted); font-size: 11px; }
+.readerNav { display: flex; gap: 4px; }
+.readerNav button { min-height: 30px; }
 .readerActions { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.readerPageJump { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; }
+.readerPageJump input { width: 62px; height: 30px; }
 .readerActions label { font-size: 11px; }
 .readerActions select { height: 30px; }
 .readerActions button { min-height: 30px; }

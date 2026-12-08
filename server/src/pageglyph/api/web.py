@@ -53,6 +53,7 @@ _UUID_RE = re.compile(
 )
 _MANGA_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 _MANGA_TTL = 300.0
+_NEIGHBOR_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 
 _DESKTOP_UA = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -233,6 +234,7 @@ async def fetch_mangadex_chapter(chapter_id: str, *, force: bool = False) -> dic
     volume = ""
     language = ""
     original_language = ""
+    manga_id = ""
     try:
         meta = await _mangadex_json(f"/chapter/{chapter_id}?includes[]=manga")
         attributes = (meta.get("data") or {}).get("attributes") or {}
@@ -245,6 +247,7 @@ async def fetch_mangadex_chapter(chapter_id: str, *, force: bool = False) -> dic
                 titles = attributes.get("title") or {}
                 title = titles.get("en") or next(iter(titles.values()), "")
                 original_language = str(attributes.get("originalLanguage") or "")
+                manga_id = str(relation.get("id") or "")
                 break
     except FetchError:
         pass
@@ -260,9 +263,65 @@ async def fetch_mangadex_chapter(chapter_id: str, *, force: bool = False) -> dic
         # Private fields used by the page endpoint; stripped from the public JSON.
         "_baseUrl": base_url,
         "_hash": page_hash,
+        "_mangaId": manga_id,
     }
     _MANGA_CACHE[chapter_id] = (now, data)
     return data
+
+
+def _chapter_sort_key(entry: dict[str, Any]) -> tuple[float, float, str]:
+    def number(value: Any) -> float:
+        try:
+            return float(str(value))
+        except (TypeError, ValueError):
+            return float("inf")
+
+    return (number(entry.get("volume")), number(entry.get("chapter")), str(entry.get("id")))
+
+
+async def fetch_mangadex_neighbors(chapter_id: str) -> dict[str, Any]:
+    now = time.time()
+    cached = _NEIGHBOR_CACHE.get(chapter_id)
+    if cached and now - cached[0] < _MANGA_TTL:
+        return cached[1]
+    chapter = await fetch_mangadex_chapter(chapter_id)
+    manga_id = str(chapter.get("_mangaId") or "")
+    language = str(chapter.get("translatedLanguage") or "en")
+    if not manga_id:
+        result = {"previous": None, "next": None}
+        _NEIGHBOR_CACHE[chapter_id] = (now, result)
+        return result
+    feed = await _mangadex_json(
+        f"/manga/{manga_id}/feed?translatedLanguage[]={language}"
+        "&order[volume]=asc&order[chapter]=asc&limit=500"
+    )
+    entries: list[dict[str, Any]] = []
+    for item in feed.get("data") or []:
+        attributes = item.get("attributes") or {}
+        if attributes.get("externalUrl"):
+            continue
+        try:
+            pages = int(attributes.get("pages") or 0)
+        except (TypeError, ValueError):
+            pages = 0
+        if pages <= 0:
+            continue
+        entries.append(
+            {
+                "id": str(item.get("id") or ""),
+                "chapter": str(attributes.get("chapter") or ""),
+                "volume": str(attributes.get("volume") or ""),
+                "title": str(attributes.get("title") or ""),
+                "pages": pages,
+            }
+        )
+    entries.sort(key=_chapter_sort_key)
+    index = next((i for i, entry in enumerate(entries) if entry["id"] == chapter_id), -1)
+    previous = entries[index - 1] if index > 0 else None
+    following = entries[index + 1] if 0 <= index < len(entries) - 1 else None
+    result = {"previous": previous, "next": following}
+    _NEIGHBOR_CACHE[chapter_id] = (now, result)
+    return result
 
 
 async def fetch_mangadex_image(
@@ -326,6 +385,15 @@ async def manga_chapter(chapter_id: str, _auth: WebAuthDep) -> JSONResponse:
         return JSONResponse({"error": str(exc)}, status_code=exc.status)
     public = {key: value for key, value in data.items() if not key.startswith("_")}
     return JSONResponse(public)
+
+
+@router.get("/web/manga/mangadex/chapter/{chapter_id}/neighbors", include_in_schema=False)
+async def manga_neighbors(chapter_id: str, _auth: WebAuthDep) -> JSONResponse:
+    try:
+        data = await fetch_mangadex_neighbors(chapter_id)
+    except FetchError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=exc.status)
+    return JSONResponse(data)
 
 
 @router.get("/web/manga/mangadex/original/{chapter_id}/{page}", include_in_schema=False)
