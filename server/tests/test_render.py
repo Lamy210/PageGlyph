@@ -64,3 +64,32 @@ def test_horizontal_translation_of_vertical_column_gets_bubble_width():
     group = make_group("あ" * 6, "It is vertical writing", Rect(150, 80, 30, 200))
     target = _expand_to_bubble(image, group.rect)
     assert target.width > group.rect.width * 3
+
+
+def test_long_translation_grows_box_and_keeps_every_character():
+    from pageglyph.image.render import _horizontal_layout
+
+    image = Image.new("RGB", (400, 400), "white")
+    text = (
+        "This is a deliberately very long translation that cannot possibly fit "
+        "in the tiny original box at a readable size."
+    )
+    group = make_group("あ", text, Rect(10, 10, 100, 40))
+    draw_groups(image, [group], ImageSettings(min_font_size=9), target_lang="en")
+    assert group.target_rect is not None
+    assert group.target_rect.width > 100 or group.target_rect.height > 40
+    floor = max(4, 9 // 2)
+    fit = _horizontal_layout(text, group.target_rect, ImageSettings(min_font_size=9), False, floor)
+    assert fit is not None
+    assert "".join(fit[1]).replace(" ", "") == text.replace(" ", "")
+
+
+def test_vertical_translation_never_draws_outside_image():
+    image = Image.new("RGB", (200, 200), "white")
+    group = make_group("あ" * 30, "長い翻訳文がここに入ります" * 3, Rect(80, 20, 40, 160))
+    group.direction = "vertical"
+    draw_groups(image, [group], ImageSettings(min_font_size=8), target_lang="ja")
+    assert group.target_rect is not None
+    assert group.target_rect.x >= 0
+    assert group.target_rect.right <= 200
+    assert group.target_rect.bottom <= 200

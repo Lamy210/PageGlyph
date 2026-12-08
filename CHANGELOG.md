@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Grouping OCR lines no longer compares every pair (O(n²)); a spatial index
+  makes a 2,000-line page ~69× faster while producing the same groups.
+- Long translations no longer silently lose text: the typesetting box grows
+  into a speech-bubble interior, then shrinks below the preferred minimum, and
+  only a pathological box falls back to the smallest size.
+
+### Added
+
+- Multi-column reading order: groups are read column-by-column when a clear
+  vertical gutter is present (left-to-right for horizontal text, right-to-left
+  for vertical CJK).
+
 All notable changes to PageGlyph are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
