@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Cache entry caps are now enforced: translations use
+  `translate.cache_max_entries` (default 200,000), and images/OCR can be bounded
+  with `cache.max_image_entries` / `cache.max_ocr_entries`. The oldest rows are
+  evicted first.
+- Mask dilation scales with the local glyph height
+  (`image.mask_dilation_ratio`, default 0.12), reducing halos on large text and
+  line-art damage around small text.
+
 All notable changes to PageGlyph are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).

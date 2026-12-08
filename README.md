@@ -185,10 +185,16 @@ line_reocr = true          # extra pass for Latin lines in long strips
 [image]
 output_format = "jpeg"
 text_removal = "inpaint"
+mask_dilation_ratio = 0.12  # mask grows with glyph height; 0 disables
 
 [cache]
 enabled = true
+# max_image_entries = 2000   # 0 = unlimited; oldest entries are evicted
+# max_ocr_entries = 50000
 ```
+
+Translation rows are capped by `translate.cache_max_entries` (default
+200,000; 0 disables the cap) and the oldest entries are evicted first.
 
 Print the effective config with secrets redacted:
 

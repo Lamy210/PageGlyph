@@ -64,3 +64,14 @@ def test_horizontal_translation_of_vertical_column_gets_bubble_width():
     group = make_group("あ" * 6, "It is vertical writing", Rect(150, 80, 30, 200))
     target = _expand_to_bubble(image, group.rect)
     assert target.width > group.rect.width * 3
+
+
+def test_adaptive_dilation_scales_with_text_height():
+    from pageglyph.image.inpaint import adaptive_dilation
+
+    settings = ImageSettings(mask_dilation=3, mask_dilation_ratio=0.12)
+    short = [TextLine(text="a", rect=Rect(0, 0, 50, 16))]
+    tall = [TextLine(text="a", rect=Rect(0, 0, 50, 72))]
+    assert adaptive_dilation(short, settings) == 3
+    assert adaptive_dilation(tall, settings) > 3
+    assert adaptive_dilation(tall, ImageSettings(mask_dilation=0)) == 0
