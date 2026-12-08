@@ -36,6 +36,18 @@
     engine: null,
     engineLoading: null,
     toastTimer: null,
+    reader: {
+      active: false,
+      chapterId: "",
+      data: null,
+      pages: [],
+      observer: null,
+      queue: [],
+      running: 0,
+      auto: false,
+      controller: null,
+      translated: 0,
+    },
   };
 
   function loadSettings() {
@@ -91,11 +103,39 @@
     $("forward").disabled = state.index < 0 || state.index >= state.history.length - 1;
   }
 
+  function parseMangaDexChapter(value) {
+    const text = String(value || "").trim();
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(text)) {
+      return text.toLowerCase();
+    }
+    try {
+      const url = new URL(text);
+      if (!/(^|\.)mangadex\.org$/i.test(url.hostname)) return "";
+      const match = url.pathname.match(/\/chapter\/([0-9a-f-]{36})/i);
+      return match ? match[1].toLowerCase() : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    }[character]));
+  }
+
   function load(url, options) {
     const opts = options || {};
+    const raw = String(url || "").trim();
     let normalized;
     try {
-      normalized = normalizeUrl(url);
+      normalized = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)
+        ? `https://mangadex.org/chapter/${raw.toLowerCase()}`
+        : normalizeUrl(raw);
     } catch (error) {
       toast(String(error.message || error), true);
       return;
@@ -111,6 +151,16 @@
     state.cancelled = false;
     $("url").value = normalized;
     $("cancel").hidden = true;
+    const chapterId = parseMangaDexChapter(normalized);
+    if (chapterId) {
+      frame.removeAttribute("src");
+      frame.hidden = true;
+      openReader(chapterId);
+      updateNav();
+      return;
+    }
+    closeReader();
+    frame.hidden = false;
     setStatus("Loading…");
     frame.src = `/web/proxy?url=${encodeURIComponent(normalized)}`;
     updateNav();
@@ -136,6 +186,14 @@
   }
 
   function translate() {
+    if (state.reader.active) {
+      state.reader.auto = true;
+      if (!state.reader.controller) state.reader.controller = new AbortController();
+      queueVisiblePages();
+      setStatus("Translating…");
+      $("cancel").hidden = false;
+      return;
+    }
     if (!state.ready) {
       toast("The page is still loading.", true);
       return;
@@ -147,12 +205,21 @@
   }
 
   function revert() {
+    if (state.reader.active) {
+      showAllOriginal();
+      return;
+    }
     send("pg-revert");
     setStatus("Original");
     $("cancel").hidden = true;
   }
 
   function cancel() {
+    if (state.reader.active) {
+      cancelReader();
+      $("cancel").hidden = true;
+      return;
+    }
     state.cancelled = true;
     send("pg-cancel");
     setStatus("Cancelled");
@@ -363,6 +430,321 @@
     }
   }
 
+  // ---- MangaDex chapter reader ------------------------------------
+  function readerPageUrl(kind, index) {
+    return `/web/manga/mangadex/${kind}/${state.reader.chapterId}/${index}`;
+  }
+
+  async function openReader(chapterId) {
+    closeReader();
+    state.reader.active = true;
+    state.reader.chapterId = chapterId;
+    frame.hidden = true;
+    $("reader").hidden = false;
+    $("readerPages").innerHTML = "";
+    $("readerTitle").textContent = "Loading chapter…";
+    $("readerSub").textContent = "";
+    $("readerStatus").textContent = "";
+    setStatus("Loading chapter…");
+    try {
+      const response = await fetch(`/web/manga/mangadex/chapter/${chapterId}`, {
+        headers: authHeaders(),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      if (!state.reader.active || state.reader.chapterId !== chapterId) return;
+      state.reader.data = data;
+      renderReader(data);
+      if (data.originalLanguage) {
+        state.settings.sourceLang = data.originalLanguage;
+        $("sourceLang").value = data.originalLanguage;
+        if ($("readerSource").querySelector(`option[value="${data.originalLanguage}"]`)) {
+          $("readerSource").value = data.originalLanguage;
+        }
+        persistSettings();
+      }
+      setStatus(`${data.pageCount} pages`);
+      updateReaderProgress();
+      if (state.settings.autoTranslate) {
+        state.reader.auto = true;
+        setTimeout(queueVisiblePages, 150);
+      }
+    } catch (error) {
+      setStatus("Chapter failed", "error");
+      $("readerPages").innerHTML = `<p class="readerError">${escapeHtml(
+        String(error.message || error)
+      )}</p>`;
+    }
+  }
+
+  function renderReader(data) {
+    const title = data.title || "MangaDex";
+    const chapter = data.chapter ? `Ch. ${data.chapter}` : "";
+    $("readerTitle").textContent = chapter ? `${title} — ${chapter}` : title;
+    $("readerSub").textContent = [
+      `${data.pageCount} pages`,
+      data.translatedLanguage || "",
+      data.originalLanguage ? `source ${data.originalLanguage}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const container = $("readerPages");
+    container.innerHTML = "";
+    state.reader.pages = [];
+    state.reader.translated = 0;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const index = Number(entry.target.dataset.index);
+          if (entry.isIntersecting) {
+            entry.target.dataset.visible = "1";
+            if (state.reader.auto) {
+              enqueuePage(index);
+              enqueuePage(index + 1);
+              enqueuePage(index + 2);
+            }
+          } else {
+            delete entry.target.dataset.visible;
+          }
+        }
+      },
+      { root: container, rootMargin: "1200px 0px", threshold: 0.01 }
+    );
+    state.reader.observer = observer;
+    data.pages.forEach((_item, index) => {
+      const figure = document.createElement("figure");
+      figure.className = "mangaPage";
+      figure.dataset.index = String(index);
+      figure.dataset.state = "idle";
+      const img = document.createElement("img");
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.alt = `Page ${index + 1}`;
+      img.src = readerPageUrl("original", index);
+      const badge = document.createElement("span");
+      badge.className = "pageBadge";
+      badge.textContent = String(index + 1);
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "pageToggle";
+      toggle.textContent = "Original";
+      toggle.title = "Toggle original / translation";
+      toggle.addEventListener("click", () => togglePage(state.reader.pages[index]));
+      figure.append(img, badge, toggle);
+      container.appendChild(figure);
+      const page = {
+        index,
+        figure,
+        img,
+        badge,
+        toggle,
+        original: img.src,
+        translated: "",
+        state: "idle",
+        meta: null,
+        showTranslated: false,
+      };
+      state.reader.pages.push(page);
+      observer.observe(figure);
+    });
+  }
+
+  function enqueuePage(index) {
+    const page = state.reader.pages[index];
+    if (!page || page.state !== "idle") return;
+    if (state.reader.queue.includes(index)) return;
+    state.reader.queue.push(index);
+    pumpReader();
+  }
+
+  function pumpReader() {
+    if (!state.reader.active) return;
+    while (state.reader.running < 1 && state.reader.queue.length) {
+      const index = state.reader.queue.shift();
+      const page = state.reader.pages[index];
+      if (!page || page.state !== "idle") continue;
+      state.reader.running += 1;
+      translatePage(page).finally(() => {
+        state.reader.running -= 1;
+        pumpReader();
+      });
+    }
+  }
+
+  async function translatePage(page) {
+    if (!state.reader.active) return;
+    page.state = "loading";
+    page.figure.dataset.state = "loading";
+    page.badge.textContent = "…";
+    if (!state.reader.controller) state.reader.controller = new AbortController();
+    const params = new URLSearchParams({
+      sourceLang: state.settings.sourceLang,
+      targetLang: state.settings.targetLang,
+      format: "jpeg",
+    });
+    try {
+      const response = await fetch(
+        `/web/manga/mangadex/page/${state.reader.chapterId}/${page.index}?${params}`,
+        { signal: state.reader.controller.signal, headers: authHeaders(), cache: "no-store" }
+      );
+      if (!response.ok) {
+        let message = `HTTP ${response.status}`;
+        try {
+          const body = await response.json();
+          message = body.error || message;
+        } catch (_) {
+          /* not JSON */
+        }
+        throw new Error(message);
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      let meta = null;
+      try {
+        const encoded = response.headers.get("X-PageGlyph-Meta") || "";
+        meta = encoded ? JSON.parse(atob(encoded)) : null;
+      } catch (_) {
+        meta = null;
+      }
+      if (page.translated) URL.revokeObjectURL(page.translated);
+      page.translated = url;
+      page.meta = meta;
+      page.state = "translated";
+      page.showTranslated = true;
+      page.img.src = url;
+      page.figure.dataset.state = "translated";
+      page.badge.textContent = String(page.index + 1);
+      page.toggle.textContent = "Translated";
+      state.reader.translated += 1;
+      updateReaderProgress();
+    } catch (error) {
+      if (error.name === "AbortError") {
+        page.state = "idle";
+        page.figure.dataset.state = "idle";
+        page.badge.textContent = String(page.index + 1);
+      } else {
+        page.state = "error";
+        page.figure.dataset.state = "error";
+        page.badge.textContent = "!";
+        toast(`Page ${page.index + 1}: ${error.message}`, true);
+      }
+    }
+  }
+
+  function updateReaderProgress() {
+    const total = state.reader.pages.length;
+    if (!total) return;
+    const text = `${state.reader.translated} / ${total} translated`;
+    $("readerStatus").textContent = text;
+    setStatus(text);
+  }
+
+  function togglePage(page) {
+    if (!page || page.state !== "translated") return;
+    page.showTranslated = !page.showTranslated;
+    page.img.src = page.showTranslated ? page.translated : page.original;
+    page.toggle.textContent = page.showTranslated ? "Translated" : "Original";
+  }
+
+  function showAllOriginal() {
+    for (const page of state.reader.pages) {
+      if (page.state !== "translated") continue;
+      page.showTranslated = false;
+      page.img.src = page.original;
+      page.toggle.textContent = "Original";
+    }
+    setStatus("Original");
+  }
+
+  function showAllTranslated() {
+    for (const page of state.reader.pages) {
+      if (page.state !== "translated") continue;
+      page.showTranslated = true;
+      page.img.src = page.translated;
+      page.toggle.textContent = "Translated";
+    }
+  }
+
+  function cancelReader() {
+    state.reader.auto = false;
+    state.reader.queue = [];
+    if (state.reader.controller) {
+      state.reader.controller.abort();
+      state.reader.controller = null;
+    }
+    for (const page of state.reader.pages) {
+      if (page.state === "loading") {
+        page.state = "idle";
+        page.figure.dataset.state = "idle";
+        page.badge.textContent = String(page.index + 1);
+      }
+    }
+    setStatus("Cancelled");
+  }
+
+  function retranslateReader() {
+    cancelReader();
+    for (const page of state.reader.pages) {
+      if (page.translated) {
+        URL.revokeObjectURL(page.translated);
+        page.translated = "";
+      }
+      page.state = "idle";
+      page.showTranslated = false;
+      page.figure.dataset.state = "idle";
+      page.img.src = page.original;
+      page.badge.textContent = String(page.index + 1);
+      page.toggle.textContent = "Original";
+    }
+    state.reader.translated = 0;
+    updateReaderProgress();
+    state.reader.auto = true;
+    state.reader.controller = new AbortController();
+    queueVisiblePages();
+  }
+
+  function queueVisiblePages() {
+    if (!state.reader.active) return;
+    if (!state.reader.controller) state.reader.controller = new AbortController();
+    const container = $("readerPages").getBoundingClientRect();
+    let first = -1;
+    state.reader.pages.forEach((page, index) => {
+      const rect = page.figure.getBoundingClientRect();
+      if (rect.bottom > container.top - 1200 && rect.top < container.bottom + 1200) {
+        if (first < 0) first = index;
+        enqueuePage(index);
+      }
+    });
+    if (first >= 0) {
+      enqueuePage(first + 1);
+      enqueuePage(first + 2);
+    }
+  }
+
+  function closeReader() {
+    if (state.reader.observer) {
+      state.reader.observer.disconnect();
+      state.reader.observer = null;
+    }
+    if (state.reader.controller) {
+      state.reader.controller.abort();
+      state.reader.controller = null;
+    }
+    for (const page of state.reader.pages) {
+      if (page.translated) URL.revokeObjectURL(page.translated);
+    }
+    state.reader.active = false;
+    state.reader.chapterId = "";
+    state.reader.data = null;
+    state.reader.pages = [];
+    state.reader.queue = [];
+    state.reader.running = 0;
+    state.reader.auto = false;
+    state.reader.translated = 0;
+    $("reader").hidden = true;
+    $("readerPages").innerHTML = "";
+  }
+
   // ---- iframe messages --------------------------------------------
   window.addEventListener("message", (event) => {
     if (event.source !== frame.contentWindow) return;
@@ -451,6 +833,22 @@
     setTimeout(translate, 150);
   });
   $("backend").addEventListener("change", syncBackendRows);
+  $("readerTranslate").addEventListener("click", translate);
+  $("readerOriginal").addEventListener("click", revert);
+  $("readerTranslated").addEventListener("click", showAllTranslated);
+  $("readerRetranslate").addEventListener("click", retranslateReader);
+  $("readerSource").addEventListener("change", () => {
+    state.settings.sourceLang = $("readerSource").value;
+    $("sourceLang").value = state.settings.sourceLang;
+    persistSettings();
+    toast("Re-translate to apply the new source language.");
+  });
+  $("readerTarget").addEventListener("change", () => {
+    state.settings.targetLang = $("readerTarget").value;
+    $("targetLang").value = state.settings.targetLang;
+    persistSettings();
+    toast("Re-translate to apply the new target language.");
+  });
 
   function syncBackendRows() {
     const browserMode = $("backend").value === "webllm";
@@ -480,6 +878,8 @@
     const settings = state.settings;
     $("sourceLang").value = settings.sourceLang;
     $("targetLang").value = settings.targetLang;
+    if ($("readerSource").options.length) $("readerSource").value = settings.sourceLang;
+    if ($("readerTarget").options.length) $("readerTarget").value = settings.targetLang;
     $("displayMode").value = settings.displayMode;
     $("translateText").checked = settings.translateText;
     $("translateImages").checked = settings.translateImages;
@@ -517,6 +917,8 @@
   async function saveSettings() {
     state.settings = readSettingsFromUi();
     persistSettings();
+    $("readerSource").value = state.settings.sourceLang;
+    $("readerTarget").value = state.settings.targetLang;
     const token = $("token").value.trim();
     state.token = token;
     if (token) sessionStorage.setItem("pageglyph.web.token", token);
@@ -545,6 +947,8 @@
     }
     fillSelect($("sourceLang"), state.config.sourceLangs || [], true);
     fillSelect($("targetLang"), state.config.targetLangs || [], false);
+    fillSelect($("readerSource"), state.config.sourceLangs || [], true);
+    fillSelect($("readerTarget"), state.config.targetLangs || [], false);
     if (!state.config.browserAI) {
       const option = $("backend").querySelector('option[value="webllm"]');
       if (option) {

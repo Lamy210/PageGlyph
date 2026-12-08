@@ -28,6 +28,29 @@
     </header>
 
     <main>
+      <section id="reader" class="reader" hidden aria-label="Manga chapter reader">
+        <div class="readerBar">
+          <div class="readerInfo">
+            <strong id="readerTitle">Manga chapter</strong>
+            <span id="readerSub"></span>
+          </div>
+          <div class="readerActions">
+            <label>From
+              <select id="readerSource"></select>
+            </label>
+            <label>To
+              <select id="readerTarget"></select>
+            </label>
+            <button id="readerTranslate" type="button" class="primary">Translate visible</button>
+            <button id="readerOriginal" type="button">Original</button>
+            <button id="readerTranslated" type="button">Translated</button>
+            <button id="readerRetranslate" type="button">Re-translate</button>
+            <span id="readerStatus" class="readerStatus" aria-live="polite"></span>
+          </div>
+        </div>
+        <div id="readerPages" class="readerPages"></div>
+      </section>
+
       <iframe
         id="page"
         title="PageGlyph web page"

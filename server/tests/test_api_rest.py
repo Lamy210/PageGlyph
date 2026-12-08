@@ -163,7 +163,7 @@ def test_fetch_image_returns_data_url(client, monkeypatch):
 
     monkeypatch.setattr(rest, "validate_image_url", lambda url, allow_private=False: url)
 
-    async def fake_download(url, settings):
+    async def fake_download(url, settings, *, referer=""):
         return b"\x89PNG\r\n", "image/png"
 
     monkeypatch.setattr(rest, "_download_image", fake_download)

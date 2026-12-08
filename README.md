@@ -151,6 +151,15 @@ be switched back to the original. It needs no extension and handles
 See [`docs/web-ui.md`](docs/web-ui.md). `GET /web/proxy` is HTML-only and blocks
 private addresses unless `web.allow_private_fetch` is enabled.
 
+### MangaDex chapter reader
+
+MangaDex chapter URLs open in a native reader (the site blocks the generic
+proxy with a browser-verification challenge). The reader uses the public
+MangaDex API, shows all pages, and translates visible pages lazily with
+per-page and global original/translated switching, cancel and re-translate.
+Only the chapter ID is sent to MangaDex; OCR and translation stay local. See
+[`docs/manga-reader.md`](docs/manga-reader.md).
+
 ### Browser OCR lab (PoC)
 
 `/web/lab` runs PaddleOCR.js in the browser (WASM SIMD or WebGPU) with locally

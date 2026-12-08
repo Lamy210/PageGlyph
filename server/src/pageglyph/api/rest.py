@@ -36,7 +36,7 @@ from pageglyph.core.netguard import (
 )
 from pageglyph.core.pipeline import Pipeline
 from pageglyph.image.debug import annotate
-from pageglyph.image.io import ImageDecodeError, decode_image
+from pageglyph.image.io import ImageDecodeError, decode_image, sniff_image_type
 from pageglyph.pdf.translate import PdfError, translate_pdf
 from pageglyph.translate.base import TranslationError
 
@@ -84,11 +84,13 @@ def validate_image_url(url: str, *, allow_private: bool = False) -> str:
     return validate_public_url(url, allow_private=allow_private, schemes=("http", "https"))
 
 
-async def _download_image(url: str, settings: Any) -> tuple[bytes, str]:
+async def _download_image(url: str, settings: Any, *, referer: str = "") -> tuple[bytes, str]:
     """Fetch an image with manual redirects, size and content-type checks."""
     limit = max(1, settings.server.max_upload_mb) * 1024 * 1024
     timeout = min(float(settings.server.request_timeout_s), 20.0)
     headers = {"User-Agent": "PageGlyph image fetcher"}
+    if referer and "\r" not in referer and "\n" not in referer:
+        headers["Referer"] = referer
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
         current = url
         for _ in range(4):
@@ -112,7 +114,11 @@ async def _download_image(url: str, settings: Any) -> tuple[bytes, str]:
                     media_type = (
                         response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
                     )
-                    if not media_type.startswith("image/"):
+                    if (
+                        media_type
+                        and not media_type.startswith("image/")
+                        and media_type not in {"application/octet-stream", "binary/octet-stream"}
+                    ):
                         raise ImageFetchError("remote URL is not an image", 415)
                     declared = response.headers.get("content-length")
                     if declared and declared.isdigit() and int(declared) > limit:
@@ -124,6 +130,11 @@ async def _download_image(url: str, settings: Any) -> tuple[bytes, str]:
                             raise ImageFetchError("image is too large", 413)
                     if not buffer:
                         raise ImageFetchError("image response was empty", 502)
+                    if not media_type.startswith("image/"):
+                        sniffed = sniff_image_type(bytes(buffer))
+                        if sniffed is None:
+                            raise ImageFetchError("remote URL is not an image", 415)
+                        media_type = sniffed
                     return bytes(buffer), media_type
             except httpx.TimeoutException as exc:
                 raise ImageFetchError("image fetch timed out", 504) from exc
@@ -182,13 +193,16 @@ async def fetch_image(request: Request, settings: SettingsDep, auth: AuthDep) ->
     url = body.get("url")
     if not isinstance(url, str) or not url.strip():
         return _error("url is required")
+    referer = body.get("referer") or ""
+    if referer and (not isinstance(referer, str) or "\r" in referer or "\n" in referer):
+        return _error("invalid referer")
     try:
         checked = await asyncio.to_thread(
             validate_image_url,
             url.strip(),
             allow_private=settings.server.allow_private_image_fetch,
         )
-        payload, media_type = await _download_image(checked, settings)
+        payload, media_type = await _download_image(checked, settings, referer=referer)
     except ImageFetchError as exc:
         return _error(str(exc), exc.status, "image_fetch_error")
     encoded = base64.b64encode(payload).decode("ascii")

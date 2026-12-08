@@ -85,3 +85,63 @@ def test_web_lab_config(client):
 def test_web_lab_asset_rejects_traversal(client):
     response = client.get("/web/lab/%2e%2e%2fbrowser.js")
     assert response.status_code == 404
+
+
+def test_parse_mangadex_chapter():
+    from pageglyph.api.web import parse_mangadex_chapter
+
+    chapter = "11111111-1111-4111-8111-111111111111"
+    assert parse_mangadex_chapter(chapter) == chapter
+    assert parse_mangadex_chapter(f"https://mangadex.org/chapter/{chapter}") == chapter
+    assert parse_mangadex_chapter(f"https://example.com/chapter/{chapter}") is None
+    assert parse_mangadex_chapter("not a chapter") is None
+
+
+def test_manga_chapter_strips_private_fields(client, monkeypatch):
+    from pageglyph.api import web
+
+    async def fake_chapter(chapter_id, *, force=False):
+        return {
+            "chapterId": chapter_id,
+            "title": "Example",
+            "chapter": "1",
+            "pageCount": 2,
+            "pages": [{"index": 0, "filename": "1.png"}],
+            "_baseUrl": "https://cdn.example",
+            "_hash": "secret",
+        }
+
+    monkeypatch.setattr(web, "fetch_mangadex_chapter", fake_chapter)
+    response = client.get("/web/manga/mangadex/chapter/11111111-1111-4111-8111-111111111111")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["title"] == "Example"
+    assert "_baseUrl" not in body
+    assert "_hash" not in body
+
+
+def test_manga_page_returns_translated_image(client, monkeypatch, sample_image):
+    from pageglyph.api import web
+
+    async def fake_image(chapter_id, page, settings, *, force=False):
+        return sample_image, "image/png"
+
+    monkeypatch.setattr(web, "fetch_mangadex_image", fake_image)
+    response = client.get(
+        "/web/manga/mangadex/page/11111111-1111-4111-8111-111111111111/0",
+        params={"sourceLang": "ja", "targetLang": "en"},
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("image/")
+    assert response.headers["x-pageglyph-meta"]
+    assert response.headers["x-pageglyph-engine"] == "fake"
+
+
+def test_sniff_image_type():
+    from pageglyph.image.io import sniff_image_type
+
+    assert sniff_image_type(b"\x89PNG\r\n\x1a\nrest") == "image/png"
+    assert sniff_image_type(b"\xff\xd8\xffrest") == "image/jpeg"
+    assert sniff_image_type(b"GIF89arest") == "image/gif"
+    assert sniff_image_type(b"RIFF0000WEBPrest") == "image/webp"
+    assert sniff_image_type(b"<html>") is None

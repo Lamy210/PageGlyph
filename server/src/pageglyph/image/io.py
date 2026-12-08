@@ -18,6 +18,25 @@ class ImageDecodeError(ValueError):
     pass
 
 
+def sniff_image_type(data: bytes) -> str | None:
+    """Return an image media type from magic bytes, or None.
+
+    Some CDNs (including MangaDex's) omit Content-Type on image responses, so
+    the fetcher cannot rely on the header alone.
+    """
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    if len(data) >= 12 and data[4:8] == b"ftyp" and data[8:12] in {b"avif", b"avis"}:
+        return "image/avif"
+    return None
+
+
 @dataclass
 class DecodedImage:
     image: Image.Image
