@@ -5,12 +5,16 @@ from __future__ import annotations
 import asyncio
 import base64
 import io
+import ipaddress
 import json
 import logging
+import socket
 import zipfile
 from pathlib import Path
 from typing import Any
+from urllib.parse import urljoin, urlparse
 
+import httpx
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from starlette.datastructures import UploadFile as StarletteUploadFile
@@ -68,6 +72,100 @@ def _error(
     )
 
 
+class ImageFetchError(Exception):
+    """A user-facing failure while fetching a remote image."""
+
+    def __init__(self, message: str, status: int = 400) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+def _blocked_address(address: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(address.split("%", 1)[0])
+    except ValueError:
+        return True
+    return (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
+
+
+def validate_image_url(url: str, *, allow_private: bool = False) -> str:
+    """Reject non-HTTP(S) and private-network image URLs (SSRF guard)."""
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"}:
+        raise ImageFetchError("only http(s) image URLs are allowed")
+    host = parsed.hostname
+    if not host:
+        raise ImageFetchError("image URL has no host")
+    if allow_private:
+        return url
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise ImageFetchError("image host could not be resolved", 502) from exc
+    addresses = {info[4][0] for info in infos}
+    if not addresses:
+        raise ImageFetchError("image host could not be resolved", 502)
+    if any(_blocked_address(address) for address in addresses):
+        raise ImageFetchError("image URL resolves to a private address", 403)
+    return url
+
+
+async def _download_image(url: str, settings: Any) -> tuple[bytes, str]:
+    """Fetch an image with manual redirects, size and content-type checks."""
+    limit = max(1, settings.server.max_upload_mb) * 1024 * 1024
+    timeout = min(float(settings.server.request_timeout_s), 20.0)
+    headers = {"User-Agent": "PageGlyph image fetcher"}
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+        current = url
+        for _ in range(4):
+            await asyncio.to_thread(
+                validate_image_url,
+                current,
+                allow_private=settings.server.allow_private_image_fetch,
+            )
+            try:
+                async with client.stream("GET", current, headers=headers) as response:
+                    if response.is_redirect:
+                        location = response.headers.get("location")
+                        if not location:
+                            raise ImageFetchError("image redirect has no location", 502)
+                        current = urljoin(current, location)
+                        continue
+                    if response.status_code >= 400:
+                        raise ImageFetchError(
+                            f"image fetch returned HTTP {response.status_code}", 502
+                        )
+                    media_type = (
+                        response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                    )
+                    if not media_type.startswith("image/"):
+                        raise ImageFetchError("remote URL is not an image", 415)
+                    declared = response.headers.get("content-length")
+                    if declared and declared.isdigit() and int(declared) > limit:
+                        raise ImageFetchError("image is too large", 413)
+                    buffer = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        buffer.extend(chunk)
+                        if len(buffer) > limit:
+                            raise ImageFetchError("image is too large", 413)
+                    if not buffer:
+                        raise ImageFetchError("image response was empty", 502)
+                    return bytes(buffer), media_type
+            except httpx.TimeoutException as exc:
+                raise ImageFetchError("image fetch timed out", 504) from exc
+            except httpx.HTTPError as exc:
+                raise ImageFetchError("image fetch failed", 502) from exc
+        raise ImageFetchError("too many image redirects", 502)
+
+
 @router.get("/health")
 async def health(pipeline: PipelineDep) -> dict[str, Any]:
     engines = _engines(pipeline)
@@ -100,6 +198,42 @@ async def config(settings: SettingsDep, auth: AuthDep) -> dict[str, Any]:
         "cache": {"enabled": settings.cache.enabled},
         "privacy": {"external_calls": settings.translate.allow_external},
     }
+
+
+@router.post("/fetch-image")
+async def fetch_image(request: Request, settings: SettingsDep, auth: AuthDep) -> JSONResponse:
+    """Fetch a page image server-side when the browser blocks cross-origin.
+
+    The endpoint is deliberately narrow: HTTP(S) only, public addresses only
+    (unless ``server.allow_private_image_fetch`` is set), image content types
+    only, bounded size and redirects.  It never logs the URL.
+    """
+    del auth
+    try:
+        body = await request.json()
+    except Exception:
+        return _error("invalid JSON body")
+    url = body.get("url")
+    if not isinstance(url, str) or not url.strip():
+        return _error("url is required")
+    try:
+        checked = await asyncio.to_thread(
+            validate_image_url,
+            url.strip(),
+            allow_private=settings.server.allow_private_image_fetch,
+        )
+        payload, media_type = await _download_image(checked, settings)
+    except ImageFetchError as exc:
+        return _error(str(exc), exc.status, "image_fetch_error")
+    encoded = base64.b64encode(payload).decode("ascii")
+    return JSONResponse(
+        {
+            "ok": True,
+            "mediaType": media_type,
+            "bytes": len(payload),
+            "dataUrl": f"data:{media_type};base64,{encoded}",
+        }
+    )
 
 
 @router.post("/translate/text")

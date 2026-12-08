@@ -29,7 +29,7 @@ PageGlyph is a local service that processes untrusted images and PDFs.
 |---|---|
 | Malicious image/PDF exploit | Pillow/PDFium limits, 60 MP cap, 40 MB upload cap, no shell execution on input |
 | Decompression bombs | `Image.MAX_IMAGE_PIXELS`, explicit pixel check |
-| SSRF | The server never fetches remote image URLs |
+| SSRF | Translation inputs never trigger server-side fetches. The optional `/api/v1/fetch-image` helper is HTTP(S)-only, re-validates every redirect, rejects loopback/private/link-local/reserved addresses (DNS-resolved) unless `server.allow_private_image_fetch` is explicitly enabled, and caps content type, size and redirect count |
 | Path disclosure | File-path `src` is intended for local clients; public mode requires a token |
 | LAN exposure | Loopback bind by default; public bind requires an API token |
 | Prompt/model abuse | Requests are translation-scoped; no tool execution by models |
