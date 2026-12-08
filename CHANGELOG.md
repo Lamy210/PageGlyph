@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- The extension translates the viewport and a 600 px prefetch band first, then
+  the rest of the page, so the first visible text appears sooner. An optional
+  `lazyTranslate` setting defers off-screen text until it is scrolled into view.
+
 ## [0.1.6] — 2026-12-08
 
 ### Added
