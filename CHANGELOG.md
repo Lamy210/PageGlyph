@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- MangaDex chapter reader in the web UI. Chapter URLs open a native reader
+  backed by the public MangaDex API (the site's browser challenge blocks the
+  proxy), with lazy per-page OCR/translation, page status, per-page and global
+  original/translated switching, cancel and re-translate. Images are fetched by
+  the local server; media type is sniffed when the CDN omits `Content-Type`.
+
 ## [0.1.9] — 2026-12-08
 
 ### Added

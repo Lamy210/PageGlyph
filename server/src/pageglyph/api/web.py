@@ -10,23 +10,27 @@ cookies.  Translation requests travel by postMessage to the shell.
 from __future__ import annotations
 
 import asyncio
+import base64
 import html as html_lib
 import json
 import logging
 import re
 import secrets
+import time
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import httpx
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from pageglyph import __version__
-from pageglyph.api.deps import SettingsDep, WebAuthDep
-from pageglyph.core.lang import NAMES
+from pageglyph.api.deps import PipelineDep, SettingsDep, WebAuthDep
+from pageglyph.core.lang import NAMES, normalize
 from pageglyph.core.netguard import FetchError, validate_public_url
+from pageglyph.image.io import ImageDecodeError, sniff_image_type
+from pageglyph.translate.base import TranslationError
 
 log = logging.getLogger(__name__)
 
@@ -42,10 +46,22 @@ _HEAD_RE = re.compile(r"(<head\b[^>]*>)", re.I)
 _BODY_END_RE = re.compile(r"</body\s*>", re.I)
 _HTML_HINT_RE = re.compile(r"^\s*(?:<!doctype\s+html|<html\b)", re.I)
 
+MANGADEX_API = "https://api.mangadex.org"
+_CHAPTER_RE = re.compile(r"/chapter/([0-9a-fA-F-]{36})")
+_UUID_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+_MANGA_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_MANGA_TTL = 300.0
+
 _DESKTOP_UA = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0 Safari/537.36 PageGlyphWeb"
 )
+#: MangaDex's edge challenges browser-like UAs that lack a full browser
+#: fingerprint, but accepts a plain client UA.  Keep this separate from the
+#: general proxy UA.
+_MANGA_UA = "PageGlyph/0.1 (local manga reader)"
 
 _PROXY_HEADERS = {
     "Content-Security-Policy": (
@@ -162,6 +178,228 @@ def _vendor_bundle(settings: Any) -> Path | None:
         if candidate.is_file():
             return candidate
     return None
+
+
+def parse_mangadex_chapter(value: str) -> str | None:
+    text = value.strip() if isinstance(value, str) else ""
+    if _UUID_RE.match(text):
+        return text.lower()
+    parsed = urlparse(text)
+    if parsed.scheme not in {"http", "https"}:
+        return None
+    host = (parsed.hostname or "").lower()
+    if host != "mangadex.org" and not host.endswith(".mangadex.org"):
+        return None
+    match = _CHAPTER_RE.search(parsed.path)
+    return match.group(1).lower() if match else None
+
+
+async def _mangadex_json(path: str) -> dict[str, Any]:
+    url = f"{MANGADEX_API}{path}"
+    async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
+        try:
+            response = await client.get(
+                url, headers={"User-Agent": _MANGA_UA, "Accept": "application/json"}
+            )
+        except httpx.HTTPError as exc:
+            raise FetchError("MangaDex API request failed", 502) from exc
+    if response.status_code >= 400:
+        raise FetchError(f"MangaDex API returned HTTP {response.status_code}", 502)
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise FetchError("MangaDex API returned invalid JSON", 502) from exc
+
+
+async def fetch_mangadex_chapter(chapter_id: str, *, force: bool = False) -> dict[str, Any]:
+    if not _UUID_RE.match(chapter_id):
+        raise FetchError("invalid chapter id", 400)
+    now = time.time()
+    cached = _MANGA_CACHE.get(chapter_id)
+    if cached and not force and now - cached[0] < _MANGA_TTL:
+        return cached[1]
+    at_home = await _mangadex_json(f"/at-home/server/{chapter_id}")
+    if at_home.get("result") != "ok":
+        raise FetchError("MangaDex did not return page data", 502)
+    base_url = str(at_home.get("baseUrl") or "")
+    chapter = at_home.get("chapter") or {}
+    page_hash = str(chapter.get("hash") or "")
+    names = chapter.get("data") or []
+    if not base_url or not page_hash or not names:
+        raise FetchError("chapter has no pages (external or unavailable)", 404)
+    await asyncio.to_thread(validate_public_url, base_url)
+    title = ""
+    chapter_number = ""
+    volume = ""
+    language = ""
+    original_language = ""
+    try:
+        meta = await _mangadex_json(f"/chapter/{chapter_id}?includes[]=manga")
+        attributes = (meta.get("data") or {}).get("attributes") or {}
+        chapter_number = str(attributes.get("chapter") or "")
+        volume = str(attributes.get("volume") or "")
+        language = str(attributes.get("translatedLanguage") or "")
+        for relation in (meta.get("data") or {}).get("relationships") or []:
+            if relation.get("type") == "manga":
+                attributes = relation.get("attributes") or {}
+                titles = attributes.get("title") or {}
+                title = titles.get("en") or next(iter(titles.values()), "")
+                original_language = str(attributes.get("originalLanguage") or "")
+                break
+    except FetchError:
+        pass
+    data = {
+        "chapterId": chapter_id,
+        "title": title,
+        "chapter": chapter_number,
+        "volume": volume,
+        "translatedLanguage": language,
+        "originalLanguage": original_language,
+        "pageCount": len(names),
+        "pages": [{"index": index, "filename": name} for index, name in enumerate(names)],
+        # Private fields used by the page endpoint; stripped from the public JSON.
+        "_baseUrl": base_url,
+        "_hash": page_hash,
+    }
+    _MANGA_CACHE[chapter_id] = (now, data)
+    return data
+
+
+async def fetch_mangadex_image(
+    chapter_id: str, page: int, settings: Any, *, force: bool = False
+) -> tuple[bytes, str]:
+    limit = max(1, settings.server.max_upload_mb) * 1024 * 1024
+    headers = {"User-Agent": _MANGA_UA, "Referer": "https://mangadex.org/"}
+    last_error: FetchError | None = None
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        for attempt in range(2):
+            chapter = await fetch_mangadex_chapter(chapter_id, force=force or attempt > 0)
+            pages = chapter["pages"]
+            if page < 0 or page >= len(pages):
+                raise FetchError("page is out of range", 404)
+            base_url = str(chapter.get("_baseUrl") or "")
+            page_hash = str(chapter.get("_hash") or "")
+            filename = pages[page]["filename"]
+            if not base_url or not page_hash:
+                last_error = FetchError("chapter page URL is missing", 502)
+                continue
+            url = f"{base_url}/data/{page_hash}/{filename}"
+            await asyncio.to_thread(
+                validate_public_url,
+                url,
+                allow_private=settings.web.allow_private_fetch,
+            )
+            try:
+                async with client.stream("GET", url, headers=headers) as response:
+                    if response.status_code in {403, 404} and attempt == 0:
+                        last_error = FetchError(
+                            f"image CDN returned HTTP {response.status_code}", 502
+                        )
+                        continue
+                    if response.status_code >= 400:
+                        raise FetchError(f"image CDN returned HTTP {response.status_code}", 502)
+                    buffer = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        buffer.extend(chunk)
+                        if len(buffer) > limit:
+                            raise FetchError("page image is too large", 413)
+            except httpx.HTTPError as exc:
+                last_error = FetchError("page image fetch failed", 502)
+                if attempt == 0:
+                    continue
+                raise last_error from exc
+            if not buffer:
+                last_error = FetchError("page image was empty", 502)
+                continue
+            media_type = sniff_image_type(bytes(buffer))
+            if media_type is None:
+                raise FetchError("page did not return an image", 415)
+            return bytes(buffer), media_type
+    raise last_error or FetchError("page image fetch failed", 502)
+
+
+@router.get("/web/manga/mangadex/chapter/{chapter_id}", include_in_schema=False)
+async def manga_chapter(chapter_id: str, _auth: WebAuthDep) -> JSONResponse:
+    try:
+        data = await fetch_mangadex_chapter(chapter_id)
+    except FetchError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=exc.status)
+    public = {key: value for key, value in data.items() if not key.startswith("_")}
+    return JSONResponse(public)
+
+
+@router.get("/web/manga/mangadex/original/{chapter_id}/{page}", include_in_schema=False)
+async def manga_original(
+    chapter_id: str, page: int, settings: SettingsDep, _auth: WebAuthDep
+) -> Response:
+    try:
+        data, media_type = await fetch_mangadex_image(chapter_id, page, settings)
+    except FetchError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=exc.status)
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={"Cache-Control": "private, max-age=86400"},
+    )
+
+
+@router.get("/web/manga/mangadex/page/{chapter_id}/{page}", include_in_schema=False)
+async def manga_page(
+    chapter_id: str,
+    page: int,
+    pipeline: PipelineDep,
+    settings: SettingsDep,
+    _auth: WebAuthDep,
+    sourceLang: str = "",
+    targetLang: str = "",
+    format: str = "jpeg",
+) -> Response:
+    source = normalize(sourceLang or settings.translate.source_lang)
+    target = normalize(targetLang or settings.translate.target_lang)
+    try:
+        data, _media_type = await fetch_mangadex_image(chapter_id, page, settings)
+        result = await asyncio.wait_for(
+            asyncio.to_thread(
+                pipeline.translate_image,
+                data,
+                source_lang=source,
+                target_lang=target,
+                output_format=format if format in {"jpeg", "png", "webp"} else "jpeg",
+            ),
+            timeout=settings.server.request_timeout_s,
+        )
+    except FetchError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=exc.status)
+    except ImageDecodeError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=415)
+    except TranslationError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=502)
+    except TimeoutError:
+        return JSONResponse({"error": "page translation timed out"}, status_code=504)
+    meta = base64.b64encode(
+        json.dumps(
+            {
+                "width": result.width,
+                "height": result.height,
+                "groups": len(result.groups),
+                "engine": result.engine,
+                "model": result.model,
+                "cached": result.cached,
+                "timings": result.timings,
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+    ).decode("ascii")
+    return Response(
+        content=result.image,
+        media_type=result.media_type,
+        headers={
+            "X-PageGlyph-Meta": meta,
+            "X-PageGlyph-Engine": result.engine,
+            "X-PageGlyph-Cached": "1" if result.cached else "0",
+            "Cache-Control": "private, max-age=3600",
+        },
+    )
 
 
 @router.get("/web", response_class=HTMLResponse, include_in_schema=False)

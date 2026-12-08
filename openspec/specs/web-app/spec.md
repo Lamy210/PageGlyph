@@ -109,3 +109,29 @@ adaptively, and fall back to the server when browser OCR is unavailable.
 - **WHEN** browser OCR runs
 - **THEN** the image stays in the browser
 - **AND** only recognized text is sent to the server for translation.
+
+
+### Requirement: MangaDex chapter reader
+
+The web UI SHALL detect MangaDex chapter URLs and open a native reader backed by
+the public MangaDex API instead of the reverse proxy. It SHALL show chapter
+metadata and page count, serve original and translated pages through the local
+server, translate pages lazily as they approach the viewport, show per-page
+status, support per-page and global original/translated switching, cancel and
+re-translate. It SHALL NOT store chapter URLs or page content in the repository.
+
+#### Scenario: chapter URL
+
+- **WHEN** the user enters `https://mangadex.org/chapter/<uuid>`
+- **THEN** the reader loads the chapter and lists its pages.
+
+#### Scenario: translate visible
+
+- **WHEN** the user chooses Translate visible
+- **THEN** pages near the viewport are OCR-translated and replaced
+- **AND** each page can be switched back to the original.
+
+#### Scenario: cancel
+
+- **WHEN** the user cancels
+- **THEN** queued pages stop and in-flight requests are aborted.
