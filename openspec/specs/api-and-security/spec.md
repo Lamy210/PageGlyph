@@ -58,14 +58,36 @@ contain source text, translated text, image bytes or tokens.
 
 ### Requirement: Outbound network policy
 
-Default mode SHALL make no outbound connection. A non-loopback model host SHALL
-require `translate.allow_external=true` or an explicit per-request ImageTrans
-`apis` host.
+Translation and OCR SHALL make no outbound connection in default mode. A
+non-loopback model host SHALL require `translate.allow_external=true` or an
+explicit per-request ImageTrans `apis` host. The user-initiated
+`/api/v1/fetch-image` helper is a separate, guarded exception described below.
 
 #### Scenario: accidental cloud host
 
 - **WHEN** `translate.base_url` points to a public host without opt-in
 - **THEN** startup/request fails with a policy error.
+
+### Requirement: Remote image fetch
+
+`POST /api/v1/fetch-image` SHALL fetch an image for the browser extension when
+cross-origin CORS headers block a direct fetch. It SHALL accept only HTTP(S),
+resolve the host and reject loopback, private, link-local, multicast, reserved
+and unspecified addresses unless `server.allow_private_image_fetch` is enabled,
+re-validate every redirect, cap the redirect count and response size, accept
+only `image/*`, and never log the URL.
+
+#### Scenario: private address
+
+- **WHEN** a client submits `http://127.0.0.1/secret.png`
+- **THEN** the response is 403
+- **AND** no request is made to the address.
+
+#### Scenario: oversize image
+
+- **WHEN** the remote image exceeds `server.max_upload_mb`
+- **THEN** the response is 413
+- **AND** the partial body is discarded.
 
 ### Requirement: Dependency and model licence policy
 
