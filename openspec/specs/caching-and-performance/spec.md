@@ -45,9 +45,24 @@ with bounded parallelism, and never exceed the configured model concurrency.
 #### Scenario: 20-page PDF
 
 - **WHEN** a 20-page PDF is submitted
-- **THEN** pages are rendered in parallel
+- **THEN** PDF pages are rendered sequentially because PDFium objects are not
+  safe to share across threads
 - **AND** translation calls remain serialised for MLX while HTTP backends may
   process independent requests concurrently.
+- **AND** process-based page parallelism is a future optimisation, not a
+  documented guarantee.
+
+### Requirement: Cache capacity
+
+Translation, OCR and rendered-image tables SHALL support an entry cap. When a
+cap is set, the oldest rows SHALL be evicted after an insert so a long-running
+instance cannot fill the disk without bound.
+
+#### Scenario: configured cap reached
+
+- **WHEN** the translation table exceeds `translate.cache_max_entries`
+- **THEN** the oldest rows are deleted
+- **AND** the newest rows remain readable.
 
 ### Requirement: Metrics
 
