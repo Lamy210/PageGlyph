@@ -38,3 +38,5 @@ Thumbs.db
 .vscode/
 *.swp
 extension/vendor/
+server/src/pageglyph/web/lab/vendor/
+extension/.paddleocr-entry.mjs

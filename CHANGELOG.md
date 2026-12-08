@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Browser OCR lab at `/web/lab`: PaddleOCR.js (PP-OCRv6 small) with local
+  models, WASM SIMD and WebGPU backends, capability detection, an adaptive
+  backend router, server-OCR comparison and CER/timing metrics. Images stay in
+  the browser; only recognized text is sent for translation.
+- Optional vendor build (`scripts/vendor-browser-ocr.mjs`) for the SDK, ONNX
+  Runtime Web binaries and model tars (gitignored).
+
 ## [0.1.8] — 2026-12-08
 
 ### Added

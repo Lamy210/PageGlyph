@@ -65,3 +65,23 @@ def test_web_proxy_rejects_private_addresses_by_default(client):
 def test_web_proxy_rejects_non_http_scheme(client):
     response = client.get("/web/proxy", params={"url": "file:///etc/passwd"})
     assert response.status_code == 400
+
+
+def test_web_lab_shell_and_assets(client):
+    response = client.get("/web/lab")
+    assert response.status_code == 200
+    assert "Browser OCR lab" in response.text
+    assert "/web/lab/lab.js" in response.text
+    script = client.get("/web/lab/lab-core.js")
+    assert script.status_code == 200
+    assert "chooseBackend" in script.text
+
+
+def test_web_lab_config(client):
+    body = client.get("/web/lab/config").json()
+    assert isinstance(body["available"], bool)
+
+
+def test_web_lab_asset_rejects_traversal(client):
+    response = client.get("/web/lab/%2e%2e%2fbrowser.js")
+    assert response.status_code == 404

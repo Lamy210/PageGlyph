@@ -83,3 +83,29 @@ images SHALL use the local server. Failure SHALL fall back to the server.
 
 - **WHEN** WebLLM cannot start
 - **THEN** text translation is retried through the local server.
+
+
+### Requirement: Browser OCR lab
+
+The server SHALL serve `/web/lab`, an opt-in PoC that runs PaddleOCR.js in the
+browser with locally served models, compares its output and timing with the
+server OCR endpoint, translates recognized text, and renders it onto a canvas.
+It SHALL detect WASM, SIMD, threads, WebGPU and `shader-f16`, select a backend
+adaptively, and fall back to the server when browser OCR is unavailable.
+
+#### Scenario: WebGPU unavailable
+
+- **WHEN** the browser has no WebGPU adapter
+- **THEN** the lab uses WASM SIMD
+- **AND** the UI reports the detected capabilities.
+
+#### Scenario: no browser backend
+
+- **WHEN** neither WebGPU nor WASM is usable
+- **THEN** the lab reports that server OCR should be used.
+
+#### Scenario: privacy
+
+- **WHEN** browser OCR runs
+- **THEN** the image stays in the browser
+- **AND** only recognized text is sent to the server for translation.

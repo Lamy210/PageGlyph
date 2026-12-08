@@ -173,6 +173,55 @@ async def web_shell(settings: SettingsDep) -> HTMLResponse:
     return HTMLResponse(page, headers={"Cache-Control": "no-store"})
 
 
+LAB_DIR = WEB_DIR / "lab"
+
+
+@router.get("/web/lab", response_class=HTMLResponse, include_in_schema=False)
+async def web_lab(settings: SettingsDep) -> HTMLResponse:
+    if not settings.web.enabled:
+        return HTMLResponse(_error_page("The web UI is disabled."), status_code=404)
+    page = (LAB_DIR / "lab.html").read_text(encoding="utf-8")
+    return HTMLResponse(
+        page.replace("{{VERSION}}", __version__), headers={"Cache-Control": "no-store"}
+    )
+
+
+@router.get("/web/lab/config", include_in_schema=False)
+async def web_lab_config() -> JSONResponse:
+    vendor = LAB_DIR / "vendor"
+    manifest_path = vendor / "manifest.json"
+    manifest = None
+    if manifest_path.is_file():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            manifest = None
+    return JSONResponse(
+        {
+            "available": (vendor / "paddleocr.js").is_file(),
+            "manifest": manifest,
+        }
+    )
+
+
+@router.get("/web/lab/{asset:path}", include_in_schema=False)
+async def web_lab_asset(asset: str) -> FileResponse:
+    base = LAB_DIR.resolve()
+    target = (LAB_DIR / asset).resolve()
+    if not target.is_relative_to(base) or not target.is_file():
+        return JSONResponse({"error": "not found"}, status_code=404)
+    suffix = target.suffix.lower()
+    media = {
+        ".js": "text/javascript",
+        ".mjs": "text/javascript",
+        ".css": "text/css",
+        ".json": "application/json",
+        ".wasm": "application/wasm",
+        ".tar": "application/x-tar",
+    }.get(suffix, "application/octet-stream")
+    return FileResponse(target, media_type=media)
+
+
 @router.get("/web/browser.js", include_in_schema=False)
 async def web_script() -> FileResponse:
     return FileResponse(WEB_DIR / "browser.js", media_type="text/javascript")
