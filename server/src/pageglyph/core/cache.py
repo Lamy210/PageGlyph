@@ -75,10 +75,24 @@ def digest(*parts: object) -> str:
 
 
 class Cache:
-    def __init__(self, path: Path, *, enabled: bool = True, ttl_days: int = 0) -> None:
+    def __init__(
+        self,
+        path: Path,
+        *,
+        enabled: bool = True,
+        ttl_days: int = 0,
+        max_entries: int = 0,
+        max_ocr_entries: int = 0,
+        max_image_entries: int = 0,
+    ) -> None:
         self.path = path
         self.enabled = enabled
         self.ttl_days = ttl_days
+        #: Per-table entry caps; 0 means unlimited.  Oldest rows are evicted
+        #: first so a long-running instance cannot fill the disk without bound.
+        self.max_entries = max_entries
+        self.max_ocr_entries = max_ocr_entries
+        self.max_image_entries = max_image_entries
         self._local = threading.local()
         if enabled:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -158,6 +172,7 @@ class Cache:
             rows,
         )
         conn.commit()
+        self._trim("translations", self.max_entries)
 
     # -- OCR ----------------------------------------------------------
     def get_ocr(self, key: str) -> OcrResult | None:
@@ -211,6 +226,7 @@ class Cache:
             (key, result.engine, payload, time.time()),
         )
         conn.commit()
+        self._trim("ocr", self.max_ocr_entries)
 
     # -- rendered images ---------------------------------------------
     def get_image(self, key: str) -> tuple[bytes, str, str] | None:
@@ -234,6 +250,24 @@ class Cache:
             "INSERT INTO images(key,media_type,payload,meta,created) VALUES(?,?,?,?,?) "
             "ON CONFLICT(key) DO UPDATE SET payload=excluded.payload, media_type=excluded.media_type, meta=excluded.meta, created=excluded.created",
             (key, media_type, payload, meta, time.time()),
+        )
+        conn.commit()
+        self._trim("images", self.max_image_entries)
+
+    # -- capacity -----------------------------------------------------
+    def _trim(self, table: str, limit: int) -> None:
+        """Evict the oldest rows when a table exceeds its configured cap."""
+        if not self.enabled or limit <= 0:
+            return
+        conn = self.connection()
+        count = int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+        excess = count - limit
+        if excess <= 0:
+            return
+        conn.execute(
+            f"DELETE FROM {table} WHERE rowid IN "
+            f"(SELECT rowid FROM {table} ORDER BY created ASC, rowid ASC LIMIT ?)",
+            (excess,),
         )
         conn.commit()
 
