@@ -34,7 +34,6 @@
   area drops by 31–64 % while clean pages stay equivalent, so less artwork is
   erased. Falls back to the previous mask for blank/low-contrast boxes.
 
-
 All notable changes to PageGlyph are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
