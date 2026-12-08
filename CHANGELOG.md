@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- MangaDex API redirects are now validated hop-by-hop, closing an SSRF path
+  where a redirect could reach a loopback/private address.
+- The chapter reader stops auto-translation when showing Original, never
+  attaches a translated blob to a page after a chapter change, and avoids
+  evicting pages that are currently visible.
+- MangaDex chapter/neighbor caches are bounded (256 entries) instead of growing
+  without limit.
+- Neighbor discovery preserves the API feed order, which is correct for titles
+  that mix volumes and volume-less chapters.
+- The proxy bridge tolerates malformed link URLs instead of throwing.
+
 ## [0.1.10] — 2026-12-08
 
 ### Added

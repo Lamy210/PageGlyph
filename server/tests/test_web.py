@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import asyncio
+
+import pytest
+
 
 def test_web_shell_has_browser_chrome(client):
     response = client.get("/web")
@@ -177,3 +181,52 @@ def test_manga_neighbors_skips_external_and_empty_chapters(client, monkeypatch):
     body = response.json()
     assert body["previous"]["id"] == "a"
     assert body["next"] is None
+
+
+def test_manga_cache_is_bounded():
+    from pageglyph.api import web
+
+    web._MANGA_CACHE.clear()
+    for index in range(300):
+        web._cache_store(web._MANGA_CACHE, f"id-{index}", {"index": index})
+    assert len(web._MANGA_CACHE) == 256
+    web._MANGA_CACHE.clear()
+
+
+def test_mangadex_redirects_are_validated(monkeypatch):
+    from pageglyph.api import web
+    from pageglyph.core.netguard import FetchError
+
+    class FakeResponse:
+        status_code = 302
+        is_redirect = True
+
+        def __init__(self):
+            self.headers = {"location": "http://127.0.0.1/secret"}
+
+        def json(self):
+            return {}
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, headers=None):
+            return FakeResponse()
+
+    def fake_validate(url, **kwargs):
+        if "127.0.0.1" in url:
+            raise FetchError("private", 403)
+        return url
+
+    monkeypatch.setattr(web.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(web, "validate_public_url", fake_validate)
+    with pytest.raises(FetchError) as caught:
+        asyncio.run(web._mangadex_json("/at-home/server/example"))
+    assert caught.value.status == 403

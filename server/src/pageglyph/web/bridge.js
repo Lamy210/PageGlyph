@@ -461,7 +461,13 @@
       if (!anchor) return;
       const href = anchor.href;
       if (!href || href.startsWith("javascript:") || href.startsWith("#")) return;
-      if (new URL(href).origin === location.origin && href.includes("/web/proxy")) return;
+      let parsed;
+      try {
+        parsed = new URL(href);
+      } catch (_) {
+        return;
+      }
+      if (parsed.origin === location.origin && href.includes("/web/proxy")) return;
       event.preventDefault();
       send({ type: "pg-navigate", url: href });
     },

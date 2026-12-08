@@ -19,7 +19,7 @@ import secrets
 import time
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import quote, urljoin, urlparse
 
 import httpx
 from fastapi import APIRouter, Request
@@ -195,21 +195,44 @@ def parse_mangadex_chapter(value: str) -> str | None:
     return match.group(1).lower() if match else None
 
 
+def _cache_store(
+    cache: dict[str, tuple[float, dict[str, Any]]], key: str, value: dict[str, Any]
+) -> None:
+    """Store a value and keep the small cache bounded."""
+    cache[key] = (time.time(), value)
+    if len(cache) > 256:
+        oldest = min(cache, key=lambda item: cache[item][0])
+        cache.pop(oldest, None)
+
+
 async def _mangadex_json(path: str) -> dict[str, Any]:
     url = f"{MANGADEX_API}{path}"
-    async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
-        try:
-            response = await client.get(
-                url, headers={"User-Agent": _MANGA_UA, "Accept": "application/json"}
-            )
-        except httpx.HTTPError as exc:
-            raise FetchError("MangaDex API request failed", 502) from exc
-    if response.status_code >= 400:
-        raise FetchError(f"MangaDex API returned HTTP {response.status_code}", 502)
-    try:
-        return response.json()
-    except ValueError as exc:
-        raise FetchError("MangaDex API returned invalid JSON", 502) from exc
+    async with httpx.AsyncClient(timeout=20.0, follow_redirects=False) as client:
+        current = url
+        for _ in range(4):
+            # Validate every hop so a compromised API/DNS response cannot
+            # redirect the server to a loopback or private address.
+            await asyncio.to_thread(validate_public_url, current)
+            try:
+                response = await client.get(
+                    current,
+                    headers={"User-Agent": _MANGA_UA, "Accept": "application/json"},
+                )
+            except httpx.HTTPError as exc:
+                raise FetchError("MangaDex API request failed", 502) from exc
+            if response.is_redirect:
+                location = response.headers.get("location")
+                if not location:
+                    raise FetchError("MangaDex redirect has no location", 502)
+                current = urljoin(current, location)
+                continue
+            if response.status_code >= 400:
+                raise FetchError(f"MangaDex API returned HTTP {response.status_code}", 502)
+            try:
+                return response.json()
+            except ValueError as exc:
+                raise FetchError("MangaDex API returned invalid JSON", 502) from exc
+        raise FetchError("too many MangaDex redirects", 502)
 
 
 async def fetch_mangadex_chapter(chapter_id: str, *, force: bool = False) -> dict[str, Any]:
@@ -265,18 +288,8 @@ async def fetch_mangadex_chapter(chapter_id: str, *, force: bool = False) -> dic
         "_hash": page_hash,
         "_mangaId": manga_id,
     }
-    _MANGA_CACHE[chapter_id] = (now, data)
+    _cache_store(_MANGA_CACHE, chapter_id, data)
     return data
-
-
-def _chapter_sort_key(entry: dict[str, Any]) -> tuple[float, float, str]:
-    def number(value: Any) -> float:
-        try:
-            return float(str(value))
-        except (TypeError, ValueError):
-            return float("inf")
-
-    return (number(entry.get("volume")), number(entry.get("chapter")), str(entry.get("id")))
 
 
 async def fetch_mangadex_neighbors(chapter_id: str) -> dict[str, Any]:
@@ -289,10 +302,11 @@ async def fetch_mangadex_neighbors(chapter_id: str) -> dict[str, Any]:
     language = str(chapter.get("translatedLanguage") or "en")
     if not manga_id:
         result = {"previous": None, "next": None}
-        _NEIGHBOR_CACHE[chapter_id] = (now, result)
+        _cache_store(_NEIGHBOR_CACHE, chapter_id, result)
         return result
     feed = await _mangadex_json(
-        f"/manga/{manga_id}/feed?translatedLanguage[]={language}"
+        f"/manga/{quote(manga_id, safe='')}/feed"
+        f"?translatedLanguage[]={quote(language, safe='')}"
         "&order[volume]=asc&order[chapter]=asc&limit=500"
     )
     entries: list[dict[str, Any]] = []
@@ -315,12 +329,13 @@ async def fetch_mangadex_neighbors(chapter_id: str) -> dict[str, Any]:
                 "pages": pages,
             }
         )
-    entries.sort(key=_chapter_sort_key)
+    # The feed is already ordered by volume/chapter; preserve that order rather
+    # than re-sorting entries that mix volumes and volume-less chapters.
     index = next((i for i, entry in enumerate(entries) if entry["id"] == chapter_id), -1)
     previous = entries[index - 1] if index > 0 else None
     following = entries[index + 1] if 0 <= index < len(entries) - 1 else None
     result = {"previous": previous, "next": following}
-    _NEIGHBOR_CACHE[chapter_id] = (now, result)
+    _cache_store(_NEIGHBOR_CACHE, chapter_id, result)
     return result
 
 
