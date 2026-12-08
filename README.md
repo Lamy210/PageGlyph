@@ -151,6 +151,23 @@ be switched back to the original. It needs no extension and handles
 See [`docs/web-ui.md`](docs/web-ui.md). `GET /web/proxy` is HTML-only and blocks
 private addresses unless `web.allow_private_fetch` is enabled.
 
+### Browser OCR lab (PoC)
+
+`/web/lab` runs PaddleOCR.js in the browser (WASM SIMD or WebGPU) with locally
+served PP-OCRv6 models, compares it with the server OCR, and renders translated
+text onto a canvas. Build the optional vendor bundle once:
+
+```bash
+cd extension
+npm install --no-save @paddleocr/paddleocr-js
+node scripts/vendor-browser-ocr.mjs
+```
+
+Measured on `fixtures/manga-ja.png` (900×1300): server 949 ms / 21.9% CER,
+browser WASM 3,445 ms / 13.1% CER, browser WebGPU 5,785 ms / 13.1% CER. WASM
+beat WebGPU on this small image. See [`docs/browser-ocr.md`](docs/browser-ocr.md)
+and [`docs/benchmarks/2026-12-08-browser-ocr.md`](docs/benchmarks/2026-12-08-browser-ocr.md).
+
 ## Browser extension (P2)
 
 The extension lives in [`extension/`](extension/). Features:

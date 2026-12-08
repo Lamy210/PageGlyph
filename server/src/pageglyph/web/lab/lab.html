@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PageGlyph — Browser OCR lab</title>
+    <link rel="stylesheet" href="/web/lab/lab.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <a href="/web">← PageGlyph</a>
+      <strong>Browser OCR lab</strong>
+      <span class="version">v{{VERSION}}</span>
+      <span id="status" class="status" aria-live="polite">Ready</span>
+    </header>
+
+    <main>
+      <section class="card controls">
+        <label class="file">Image
+          <input id="file" type="file" accept="image/*" />
+        </label>
+        <label>Backend
+          <select id="backend">
+            <option value="auto">Auto (detected)</option>
+            <option value="wasm">WASM SIMD</option>
+            <option value="webgpu">WebGPU</option>
+          </select>
+        </label>
+        <label>Source
+          <select id="sourceLang">
+            <option value="auto">Detect</option>
+            <option value="ja" selected>Japanese</option>
+            <option value="en">English</option>
+            <option value="zh">Chinese</option>
+            <option value="ko">Korean</option>
+          </select>
+        </label>
+        <label>Target
+          <select id="targetLang">
+            <option value="en" selected>English</option>
+            <option value="ja">Japanese</option>
+            <option value="zh">Chinese</option>
+            <option value="ko">Korean</option>
+          </select>
+        </label>
+        <button id="run" type="button" class="primary">Run browser OCR</button>
+        <button id="server" type="button">Run server OCR</button>
+        <button id="render" type="button" class="primary">Translate &amp; render</button>
+        <button id="unload" type="button">Unload</button>
+      </section>
+
+      <section id="caps" class="caps"></section>
+      <section id="notice" class="notice" hidden></section>
+
+      <section class="grid">
+        <figure>
+          <figcaption>Original</figcaption>
+          <canvas id="original"></canvas>
+        </figure>
+        <figure>
+          <figcaption>Browser result</figcaption>
+          <canvas id="result"></canvas>
+        </figure>
+      </section>
+
+      <section class="grid texts">
+        <div class="card">
+          <h3>Browser OCR</h3>
+          <pre id="browserOut">No run yet.</pre>
+        </div>
+        <div class="card">
+          <h3>Server OCR</h3>
+          <pre id="serverOut">No run yet.</pre>
+        </div>
+      </section>
+
+      <section class="card compare">
+        <h3>Quality and timing</h3>
+        <div id="metrics" class="metrics"></div>
+        <label>Reference text (optional)
+          <textarea id="reference" rows="3" placeholder="Paste the expected text to compute CER."></textarea>
+        </label>
+        <p class="hint">CER is computed after removing whitespace. “Agreement” compares browser
+          OCR with server OCR, so it works without a reference.</p>
+      </section>
+
+      <details class="card">
+        <summary>Log</summary>
+        <pre id="log"></pre>
+      </details>
+    </main>
+
+    <script src="/web/lab/lab-core.js"></script>
+    <script src="/web/lab/lab.js"></script>
+  </body>
+</html>
