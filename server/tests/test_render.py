@@ -64,3 +64,41 @@ def test_horizontal_translation_of_vertical_column_gets_bubble_width():
     group = make_group("あ" * 6, "It is vertical writing", Rect(150, 80, 30, 200))
     target = _expand_to_bubble(image, group.rect)
     assert target.width > group.rect.width * 3
+
+
+def test_glyph_mask_keeps_dark_text_and_drops_background():
+    import numpy as np
+
+    from pageglyph.image.inpaint import _glyph_mask
+
+    region = np.full((60, 120, 3), 255, dtype=np.uint8)
+    region[20:40, 50:70] = 0
+    mask = _glyph_mask(region)
+    assert mask[30, 60] == 255
+    assert mask[2, 2] == 0
+
+
+def test_glyph_mask_keeps_light_text_on_dark_bubble():
+    import numpy as np
+
+    from pageglyph.image.inpaint import _glyph_mask
+
+    region = np.zeros((60, 120, 3), dtype=np.uint8)
+    region[20:40, 50:70] = 255
+    mask = _glyph_mask(region)
+    assert mask[30, 60] == 255
+    assert mask[2, 2] == 0
+
+
+def test_build_mask_does_not_erase_uniform_bubble_background():
+    import cv2
+    import numpy as np
+
+    from pageglyph.image.inpaint import build_mask
+
+    image = np.full((80, 160, 3), 255, dtype=np.uint8)
+    cv2.rectangle(image, (60, 30), (80, 50), (0, 0, 0), -1)
+    line = TextLine(text="x", rect=Rect(20, 20, 100, 40))
+    mask = build_mask(image.shape[:2], [line], 0, image=image)
+    assert mask[40, 70] == 255
+    assert mask[22, 22] == 0

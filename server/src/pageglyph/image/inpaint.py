@@ -13,6 +13,57 @@ from pageglyph.core.types import TextGroup, TextLine
 log = logging.getLogger(__name__)
 
 
+def _contrast_mask(region: np.ndarray) -> np.ndarray:
+    """Legacy fallback: keep pixels that differ from the local median colour."""
+    local = region.astype(np.int16)
+    median = np.median(local.reshape(-1, local.shape[-1]), axis=0).astype(np.int16)
+    distance = np.max(np.abs(local - median), axis=2)
+    return (distance > 55).astype(np.uint8) * 255
+
+
+def _glyph_mask(region: np.ndarray) -> np.ndarray:
+    """Isolate glyph pixels with Otsu + connected-component filtering.
+
+    The old mask kept every pixel far from the local median, which also kept
+    artwork and background texture inside a loose OCR box.  This reimplementation
+    of the technique used by comic-translate and koharu thresholds both
+    polarities, drops the large background component and tiny noise, and keeps
+    only compact components.  The crop is padded with its median colour so
+    background that fills the box is clearly connected to the border.
+    """
+    if region.size == 0 or region.ndim != 3:
+        return np.zeros(region.shape[:2], dtype=np.uint8)
+    gray = cv2.cvtColor(region, cv2.COLOR_RGB2GRAY)
+    if int(gray.max()) - int(gray.min()) < 24:
+        return np.zeros_like(gray, dtype=np.uint8)
+    height, width = gray.shape
+    pad = max(2, min(6, min(height, width) // 6))
+    median = np.median(region.reshape(-1, 3), axis=0).astype(int)
+    padded = cv2.copyMakeBorder(
+        gray,
+        pad,
+        pad,
+        pad,
+        pad,
+        cv2.BORDER_CONSTANT,
+        value=int(median.mean()),
+    )
+    ph, pw = padded.shape
+    _, binary = cv2.threshold(padded, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    out = np.zeros((ph, pw), dtype=np.uint8)
+    max_area = ph * pw * 0.5
+    for candidate in (binary, cv2.bitwise_not(binary)):
+        count, labels, stats, _ = cv2.connectedComponentsWithStats(candidate, connectivity=8)
+        for index in range(1, count):
+            x, y, cw, ch, area = stats[index]
+            if area < 4 or area > max_area:
+                continue
+            if x <= 0 or y <= 0 or x + cw >= pw or y + ch >= ph:
+                continue
+            out[labels == index] = 255
+    return out[pad : pad + height, pad : pad + width]
+
+
 def build_mask(
     shape: tuple[int, int],
     lines: list[TextLine],
@@ -29,13 +80,12 @@ def build_mask(
         if x2 <= x1 or y2 <= y1:
             continue
         if image is not None:
-            # Only erase pixels that actually differ from the local background
-            # (antialiased glyph pixels), not the whole OCR box.  This keeps
-            # the mask from spilling past a speech-bubble border.
-            region = image[y1:y2, x1:x2].astype(np.int16)
-            median = np.median(region.reshape(-1, 3), axis=0).astype(np.int16)
-            distance = np.max(np.abs(region - median), axis=2)
-            local = (distance > 55).astype(np.uint8) * 255
+            # Only erase glyph pixels, not the whole OCR box.  This keeps the
+            # mask from spilling past a speech-bubble border or a panel edge.
+            region = image[y1:y2, x1:x2]
+            local = _glyph_mask(region)
+            if not local.any():
+                local = _contrast_mask(region)
             if local.any():
                 mask[y1:y2, x1:x2] = np.maximum(mask[y1:y2, x1:x2], local)
                 continue
