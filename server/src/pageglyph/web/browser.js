@@ -16,6 +16,7 @@
     translateSvg: true,
     autoDynamic: true,
     autoTranslate: false,
+    selectionTranslate: true,
     minImageSize: 100,
     backend: "server",
     webllmModel: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
@@ -198,6 +199,7 @@
       targetLang: state.settings.targetLang,
       minImageSize: state.settings.minImageSize,
       autoDynamic: state.settings.autoDynamic,
+      selectionTranslate: state.settings.selectionTranslate,
     };
   }
 
@@ -626,6 +628,7 @@
     $("translateSvg").checked = settings.translateSvg;
     $("autoDynamic").checked = settings.autoDynamic;
     $("autoTranslate").checked = settings.autoTranslate;
+    $("selectionTranslate").checked = settings.selectionTranslate;
     $("minImageSize").value = settings.minImageSize;
     $("backend").value = settings.backend;
     $("webllmModel").value = settings.webllmModel;
@@ -645,6 +648,7 @@
       translateSvg: $("translateSvg").checked,
       autoDynamic: $("autoDynamic").checked,
       autoTranslate: $("autoTranslate").checked,
+      selectionTranslate: $("selectionTranslate").checked,
       minImageSize: Math.max(16, Number($("minImageSize").value) || 100),
       backend: $("backend").value,
       webllmModel: $("webllmModel").value.trim() || DEFAULTS.webllmModel,

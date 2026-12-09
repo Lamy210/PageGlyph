@@ -147,6 +147,8 @@ be switched back to the original. It needs no extension and handles
   Translate/Original/Cancel, settings.
 - Generic text pages: source language detection, visible-first translation,
   English→Japanese and other language pairs.
+- Select text to translate just that passage in a popup without touching the
+  rest of the page.
 - Text, images, CSS backgrounds, canvas and SVG; dynamic content; link routing.
 - Optional in-browser WebLLM (WebGPU) translation.
 - Sandboxed iframe, SSRF guard, private fetch off by default.
