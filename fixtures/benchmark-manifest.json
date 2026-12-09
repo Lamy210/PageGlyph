@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "generator": "scripts/make_fixtures.py",
+  "seed": 20261210,
+  "splits": {
+    "tuning": [
+      "manga-ja.png",
+      "vertical-ja.png",
+      "screenshot-mixed.png",
+      "ocr-eval.jsonl",
+      "eval-ja-en.jsonl",
+      "eval-en-ja.jsonl"
+    ],
+    "evaluation": []
+  },
+  "notes": "All current fixtures are synthetic tuning data. Add held-out documents under fixtures/eval/ before using the gate to claim generalisation."
+}

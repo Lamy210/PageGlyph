@@ -2,26 +2,32 @@
 
 ## Fixtures
 
-- [ ] Generate synthetic horizontal JA/EN, vertical JA, mixed and low-resolution
-  fixtures with a fixed seed.
-- [ ] Add layout fixtures (two columns, panels, ruby-like annotations).
-- [ ] Split tuning and evaluation fixtures by source document.
+- [x] Reuse the synthetic horizontal JA/EN, vertical JA and mixed-language
+  fixtures with a fixed generator and document digests.
+- [ ] Add low-resolution and dedicated two-column/ruby layout fixtures.
+- [x] Split tuning and evaluation fixtures by source document in
+  `fixtures/benchmark-manifest.json` (evaluation set starts empty and is
+  documented as such).
 
 ## Measurement
 
-- [ ] Extend `scripts/benchmark.py` with the full condition record.
-- [ ] Record stage timings and memory per stage.
-- [ ] Distinguish cold, warm, partial-cache and full-cache runs.
-- [ ] Write raw per-item results alongside aggregates.
+- [x] Extend `scripts/benchmark.py` with the full condition record.
+- [x] Record stage timings separately (OCR, translation, render).
+- [ ] Record memory per stage; current report records process peak RSS only.
+- [x] Distinguish cold and warm runs via an explicit cache mode.
+- [x] Write raw per-item results and failures alongside aggregates.
 
 ## Gates
 
-- [ ] Add a deterministic OCR/render golden test for CI.
-- [ ] Add a local real-model quality script with a recorded report.
-- [ ] Fail the release checklist when a claimed improvement has no record.
-- [ ] Document how to add fixtures without copyrighted content.
+- [x] Add a deterministic model-free quality gate for CI.
+- [x] Keep the local real-model scripts (`benchmark.py`, `eval_translation.py`)
+  for recorded reports.
+- [x] Record a dated baseline with the condition record.
+- [ ] Add a release checklist item that rejects a claimed improvement without a
+  recorded condition.
+- [x] Document how to add fixtures without copyrighted content.
 
 ## Verification
 
-- [ ] Run the benchmark and commit a dated baseline.
-- [ ] Existing pytest and extension tests pass.
+- [x] Run the benchmark and commit the dated baseline.
+- [x] Existing pytest and extension tests pass.

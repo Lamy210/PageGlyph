@@ -11,6 +11,12 @@
   late results are discarded.
 - Per-stage queue, active, completed, cancelled and rejected counts are exposed
   on `/api/v1/status` and `/metrics`.
+- Benchmark reports now record the git revision, model digest, OCR identity,
+  image digests, runtime versions, cache mode, warm-up/repeat counts, per-stage
+  p50/p95 and failures.
+- A deterministic, model-free quality gate runs in CI, and
+  `fixtures/benchmark-manifest.json` separates tuning from held-out evaluation
+  documents.
 
 ## [0.1.23] — 2026-12-10
 

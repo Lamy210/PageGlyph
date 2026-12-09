@@ -1,20 +1,35 @@
 #!/usr/bin/env python3
-"""Benchmark the local pipeline and write a repeatable report."""
+"""Benchmark the local pipeline and write a reproducible condition record.
+
+Every report records the git revision, model identity, image digests, runtime
+versions, cache state and warm-up/repeat counts, so a result can be reproduced
+and compared instead of being an unexplained number.
+"""
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import platform
 import resource
 import statistics
+import subprocess
 import sys
 import time
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as package_version
 from pathlib import Path
+from urllib.parse import urlparse
+from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "server" / "src"))
 
+from PIL import Image  # noqa: E402
+
+from pageglyph import __version__  # noqa: E402
 from pageglyph.config import load_settings  # noqa: E402
 from pageglyph.core.pipeline import Pipeline  # noqa: E402
 
@@ -24,6 +39,74 @@ def max_rss_mb() -> float:
     if sys.platform == "darwin":
         return usage / (1024 * 1024)
     return usage / 1024
+
+
+def package(name: str) -> str:
+    try:
+        return package_version(name)
+    except PackageNotFoundError:
+        return ""
+
+
+def git_sha() -> str:
+    try:
+        return subprocess.check_output(
+            ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except Exception:
+        return ""
+
+
+def image_record(path: Path) -> dict[str, object]:
+    data = path.read_bytes()
+    with Image.open(path) as image:
+        width, height = image.size
+    return {
+        "name": path.name,
+        "bytes": len(data),
+        "width": width,
+        "height": height,
+        "sha256": hashlib.sha256(data).hexdigest(),
+    }
+
+
+def ollama_digest(settings: object, provider: str, model: str) -> str:
+    """Best-effort local Ollama manifest digest; never contacts the internet."""
+    if provider != "ollama" or not model:
+        return ""
+    base = getattr(getattr(settings, "translate", None), "base_url", "") or ""
+    root = "http://127.0.0.1:11434"
+    if base:
+        parsed = urlparse(base)
+        if parsed.scheme and parsed.netloc:
+            root = f"{parsed.scheme}://{parsed.netloc}"
+    try:
+        with urlopen(root.rstrip("/") + "/api/tags", timeout=2) as response:
+            payload = json.load(response)
+        for item in payload.get("models", []):
+            if model in {item.get("name"), item.get("model")}:
+                return str(item.get("digest") or "")
+    except Exception:
+        return ""
+    return ""
+
+
+def summarize(values: list[float]) -> dict[str, float]:
+    if not values:
+        return {}
+    ordered = sorted(values)
+    return {
+        "p50_ms": round(statistics.median(ordered), 1),
+        "p95_ms": round(ordered[math_index(0.95, len(ordered))], 1),
+        "mean_ms": round(statistics.mean(ordered), 1),
+        "max_ms": round(ordered[-1], 1),
+    }
+
+
+def math_index(quantile: float, length: int) -> int:
+    return max(0, min(length - 1, round(quantile * (length - 1))))
 
 
 def main() -> int:
@@ -56,22 +139,37 @@ def main() -> int:
         print("no images found", file=sys.stderr)
         return 2
     pipeline = Pipeline(settings)
-    timings: list[float] = []
-    rows: list[dict[str, object]] = []
+    translator = pipeline.translator
+    images = [image_record(path) for path in files]
+    cache_before = pipeline.cache.stats()
+
     for _ in range(args.warmup):
         for file in files:
             pipeline.translate_image(
                 file.read_bytes(), source_lang=args.source, target_lang=args.target
             )
+
+    timings: list[float] = []
+    stage_values: dict[str, list[float]] = {"ocr": [], "translate": [], "render": []}
+    rows: list[dict[str, object]] = []
+    failures: list[dict[str, object]] = []
     started = time.perf_counter()
     for run in range(args.repeat):
         for file in files:
             t0 = time.perf_counter()
-            result = pipeline.translate_image(
-                file.read_bytes(), source_lang=args.source, target_lang=args.target
-            )
+            try:
+                result = pipeline.translate_image(
+                    file.read_bytes(), source_lang=args.source, target_lang=args.target
+                )
+            except Exception as exc:
+                failures.append({"run": run, "file": file.name, "error": str(exc)})
+                continue
             elapsed = (time.perf_counter() - t0) * 1000
             timings.append(elapsed)
+            for stage in stage_values:
+                value = result.timings.get(f"{stage}_ms")
+                if value is not None:
+                    stage_values[stage].append(float(value))
             rows.append(
                 {
                     "run": run,
@@ -85,27 +183,56 @@ def main() -> int:
                 }
             )
     total = time.perf_counter() - started
-    durations = sorted(timings)
-    p50 = statistics.median(durations)
-    p95 = durations[min(len(durations) - 1, math_index(0.95, len(durations)))]
-    summary = {
-        "date": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+
+    condition = {
+        "git_sha": git_sha(),
+        "pageglyph_version": __version__,
         "platform": platform.platform(),
         "machine": platform.machine(),
         "python": platform.python_version(),
-        "provider": pipeline.translator.name,
-        "model": pipeline.translator.model,
+        "cpu_count": os.cpu_count(),
+        "source": args.source,
+        "target": args.target,
+        "provider": translator.name,
+        "model": translator.model,
+        "model_digest": ollama_digest(settings, translator.name, translator.model),
+        "prompt_profile": getattr(translator, "prompt_profile", ""),
+        "ocr_engine": pipeline.ocr.name,
+        "ocr_identity": pipeline.ocr.cache_identity,
+        "cache_enabled": pipeline.cache.enabled,
+        "cache_mode": "cold" if args.no_cache else "warm",
+        "warmup": args.warmup,
+        "repeat": args.repeat,
+        "images": images,
+        "runtime": {
+            "rapidocr": package("rapidocr"),
+            "onnxruntime": package("onnxruntime"),
+            "pillow": package("pillow"),
+            "numpy": package("numpy"),
+            "opencv": package("opencv-python-headless"),
+            "pypdfium2": package("pypdfium2"),
+        },
+    }
+    durations = sorted(timings)
+    summary = {
+        "date": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "condition": condition,
+        "provider": translator.name,
+        "model": translator.model,
         "ocr": pipeline.ocr.name,
         "images": len(files),
         "repeat": args.repeat,
         "requests": len(timings),
-        "p50_ms": round(p50, 1),
-        "p95_ms": round(p95, 1),
-        "mean_ms": round(statistics.mean(timings), 1),
-        "pages_per_minute": round(len(timings) / total * 60, 1),
+        "errors": len(failures),
+        "p50_ms": round(statistics.median(durations), 1) if durations else 0.0,
+        "p95_ms": round(durations[math_index(0.95, len(durations))], 1) if durations else 0.0,
+        "mean_ms": round(statistics.mean(durations), 1) if durations else 0.0,
+        "pages_per_minute": round(len(timings) / total * 60, 1) if total else 0.0,
         "max_rss_mb": round(max_rss_mb(), 1),
-        "cache": pipeline.cache.stats(),
+        "stages": {stage: summarize(values) for stage, values in stage_values.items()},
+        "cache": {"before": cache_before, "after": pipeline.cache.stats()},
         "results": rows,
+        "failures": failures,
     }
     text = json.dumps(summary, ensure_ascii=False, indent=2)
     if args.out:
@@ -114,11 +241,7 @@ def main() -> int:
         out.write_text(text + "\n", encoding="utf-8")
         print(f"wrote {out}")
     print(text)
-    return 0
-
-
-def math_index(quantile: float, length: int) -> int:
-    return max(0, min(length - 1, round(quantile * (length - 1))))
+    return 0 if timings else 2
 
 
 if __name__ == "__main__":

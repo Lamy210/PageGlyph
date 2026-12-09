@@ -1,0 +1,139 @@
+{
+  "date": "2026-12-10T06:16:41+0900",
+  "condition": {
+    "git_sha": "94529de575a129d6114cebbf5429cdc884d500d6",
+    "pageglyph_version": "0.1.23",
+    "platform": "macOS-26.5.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "python": "3.12.16",
+    "cpu_count": 10,
+    "source": "ja",
+    "target": "en",
+    "provider": "ollama",
+    "model": "hf.co/tencent/Hy-MT3-1.8B-GGUF:Q4_K_M",
+    "model_digest": "7a7d65a16b386818dea081ac262f16a960c048772b3ced6fd9e8b5c94d8c2845",
+    "prompt_profile": "hymt",
+    "ocr_engine": "hybrid",
+    "ocr_identity": "hybrid-v1|fast=vision|26.5.2|robust=rapidocr|3.10.0|lang=ch",
+    "cache_enabled": false,
+    "cache_mode": "cold",
+    "warmup": 1,
+    "repeat": 1,
+    "images": [
+      {
+        "name": "manga-ja.png",
+        "bytes": 77913,
+        "width": 900,
+        "height": 1300,
+        "sha256": "3a7605bf7a2ac28cb8ce6c9e894d98c433b2a7a181fccec8c2750496d9b59056"
+      },
+      {
+        "name": "screenshot-mixed.png",
+        "bytes": 59190,
+        "width": 1000,
+        "height": 700,
+        "sha256": "cd8219f9dcc850c66a2290fba559aea7a697eed04b9898f30b1e02cabb59413c"
+      },
+      {
+        "name": "vertical-ja.png",
+        "bytes": 27531,
+        "width": 700,
+        "height": 1000,
+        "sha256": "a0ce3ff8528d576d5368f96538ec6913d23fef4d7467fdd28a66ca4376472139"
+      }
+    ],
+    "runtime": {
+      "rapidocr": "3.10.0",
+      "onnxruntime": "1.32.0",
+      "pillow": "12.3.0",
+      "numpy": "2.5.5",
+      "opencv": "4.14.0.94",
+      "pypdfium2": "4.30.0"
+    }
+  },
+  "provider": "ollama",
+  "model": "hf.co/tencent/Hy-MT3-1.8B-GGUF:Q4_K_M",
+  "ocr": "hybrid",
+  "images": 3,
+  "repeat": 1,
+  "requests": 3,
+  "errors": 0,
+  "p50_ms": 7878.3,
+  "p95_ms": 9055.4,
+  "mean_ms": 7221.1,
+  "pages_per_minute": 8.3,
+  "max_rss_mb": 626.9,
+  "stages": {
+    "ocr": {
+      "p50_ms": 860.7,
+      "p95_ms": 1429.0,
+      "mean_ms": 888.3,
+      "max_ms": 1429.0
+    },
+    "translate": {
+      "p50_ms": 6530.5,
+      "p95_ms": 6978.8,
+      "mean_ms": 5878.5,
+      "max_ms": 6978.8
+    },
+    "render": {
+      "p50_ms": 481.8,
+      "p95_ms": 637.6,
+      "mean_ms": 447.4,
+      "max_ms": 637.6
+    }
+  },
+  "cache": {
+    "before": {
+      "enabled": false
+    },
+    "after": {
+      "enabled": false
+    }
+  },
+  "results": [
+    {
+      "run": 0,
+      "file": "manga-ja.png",
+      "elapsed_ms": 9055.4,
+      "groups": 7,
+      "engine": "ollama",
+      "model": "hf.co/tencent/Hy-MT3-1.8B-GGUF:Q4_K_M",
+      "bytes": 96787,
+      "timings": {
+        "ocr_ms": 1429.0,
+        "translate_ms": 6978.8,
+        "render_ms": 637.6
+      }
+    },
+    {
+      "run": 0,
+      "file": "screenshot-mixed.png",
+      "elapsed_ms": 7878.3,
+      "groups": 6,
+      "engine": "ollama",
+      "model": "hf.co/tencent/Hy-MT3-1.8B-GGUF:Q4_K_M",
+      "bytes": 44621,
+      "timings": {
+        "ocr_ms": 860.7,
+        "translate_ms": 6530.5,
+        "render_ms": 481.8
+      }
+    },
+    {
+      "run": 0,
+      "file": "vertical-ja.png",
+      "elapsed_ms": 4729.7,
+      "groups": 3,
+      "engine": "ollama",
+      "model": "hf.co/tencent/Hy-MT3-1.8B-GGUF:Q4_K_M",
+      "bytes": 51500,
+      "timings": {
+        "ocr_ms": 375.3,
+        "translate_ms": 4126.3,
+        "render_ms": 222.9
+      }
+    }
+  ],
+  "failures": []
+}

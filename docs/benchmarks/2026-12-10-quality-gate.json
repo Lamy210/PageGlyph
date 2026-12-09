@@ -1,0 +1,59 @@
+{
+  "ok": true,
+  "checks": [
+    {
+      "name": "grouping",
+      "ok": true,
+      "detail": {
+        "groups": 2,
+        "texts": [
+          "hello world",
+          "other bubble"
+        ]
+      }
+    },
+    {
+      "name": "latin_wrap",
+      "ok": true,
+      "detail": {
+        "lines": 8
+      }
+    },
+    {
+      "name": "cjk_wrap",
+      "ok": true,
+      "detail": {
+        "lines": 9
+      }
+    },
+    {
+      "name": "glyph_mask",
+      "ok": true,
+      "detail": {
+        "glyph_pixels": 400
+      }
+    },
+    {
+      "name": "content_identity",
+      "ok": true,
+      "detail": {
+        "digest": "f0d1888c70ab"
+      }
+    },
+    {
+      "name": "segment_contract",
+      "ok": true,
+      "detail": {
+        "extra_segments": "rejected"
+      }
+    },
+    {
+      "name": "manifest",
+      "ok": true,
+      "detail": {
+        "tuning": 6,
+        "evaluation": 0
+      }
+    }
+  ]
+}

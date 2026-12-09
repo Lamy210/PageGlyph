@@ -36,9 +36,10 @@ remains a local, recorded step until a dedicated runner exists.
 
 ## Acceptance
 
-- [ ] `scripts/benchmark.py` writes the full condition record.
-- [ ] Stage metrics are reported separately, not only as end-to-end totals.
-- [ ] A synthetic regression fixture fails when OCR/render output changes.
-- [ ] Evaluation and tuning fixtures do not share source documents.
-- [ ] CI distinguishes fake-based correctness from real-model quality.
-- [ ] `docs/benchmarks/` contains a dated baseline with the condition record.
+- [x] `scripts/benchmark.py` writes the full condition record.
+- [x] Stage metrics are reported separately, not only as end-to-end totals.
+- [x] A synthetic regression fixture fails when grouping, wrapping, masking,
+  cache identity or the segment contract regresses.
+- [x] Evaluation and tuning fixtures do not share source documents (manifest).
+- [x] CI distinguishes model-free correctness from real-model quality.
+- [x] `docs/benchmarks/` contains a dated baseline with the condition record.

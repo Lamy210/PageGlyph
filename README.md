@@ -285,7 +285,12 @@ python scripts/make_fixtures.py
 python scripts/benchmark.py --images fixtures/ --repeat 3 --provider ollama
 python scripts/eval_translation.py --provider ollama
 python scripts/compare_models.py --image page.png --models gemma4:e4b,gemma4:12b
+python scripts/quality_gate.py
 ```
+
+Every benchmark report records the full condition (git SHA, model digest, OCR
+identity, image digests, cache mode and stage timings); see
+[`docs/benchmarks/README.md`](docs/benchmarks/README.md).
 
 Measured on an Apple M4 / 24 GB with Hy-MT3-1.8B Q4_K_M: **3.6 s p50 cold** (4.5 s for a 7-bubble manga page; OCR + translation +
 typesetting), **~5 ms warm** from cache, **0.877 token F1**
