@@ -282,6 +282,7 @@
     button.type = "button";
     button.className = "pg-select-button";
     button.textContent = "Translate";
+    button.setAttribute("aria-label", "Translate selection");
     button.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -301,6 +302,8 @@
     const bubble = document.createElement("div");
     bubble.className = "pg-select-bubble";
     bubble.dataset.pgIgnore = "1";
+    bubble.setAttribute("role", "status");
+    bubble.setAttribute("aria-live", "polite");
     const content = document.createElement("div");
     content.className = "pg-select-text";
     content.textContent = "Translating…";
@@ -308,6 +311,7 @@
     close.type = "button";
     close.className = "pg-select-close";
     close.textContent = "×";
+    close.setAttribute("aria-label", "Close translation");
     close.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -542,6 +546,7 @@
   }
 
   async function translatePage() {
+    removeSelectionUi();
     const runId = ++state.runId;
     state.running = true;
     state.cancelled = false;
@@ -732,6 +737,13 @@
   });
 
   document.addEventListener("mouseup", () => window.setTimeout(showSelectionUi, 10), true);
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Escape") removeSelectionUi();
+    },
+    true
+  );
   document.addEventListener(
     "keyup",
     (event) => {
