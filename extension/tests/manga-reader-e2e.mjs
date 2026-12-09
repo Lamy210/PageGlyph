@@ -112,6 +112,48 @@ try {
     { timeout: 60000 }
   );
 
+  // Title page chapter list.
+  const chapterId = new URL(mangaURL).pathname.split("/").filter(Boolean).pop();
+  const chapterData = await fetch(
+    `${serverURL}/web/manga/mangadex/chapter/${chapterId}`
+  ).then((response) => response.json());
+  if (!chapterData.mangaId) throw new Error("chapter has no mangaId");
+  await page.fill("#url", `https://mangadex.org/title/${chapterData.mangaId}`);
+  await page.click("#go");
+  await page.waitForFunction(
+    () => document.querySelector("#reader").dataset.mode === "list",
+    null,
+    { timeout: 60000 }
+  );
+  await page.waitForFunction(
+    () => document.querySelectorAll(".chapterRow").length > 0,
+    null,
+    { timeout: 60000 }
+  );
+  const chapterRows = await page.locator(".chapterRow").count();
+  if (chapterRows < 1) throw new Error("chapter list is empty");
+  const listTitle = await page.locator("#readerTitle").innerText();
+
+  await page.locator(".chapterRow").first().click();
+  await page.waitForFunction(
+    () => document.querySelector("#reader").dataset.mode === "chapter",
+    null,
+    { timeout: 60000 }
+  );
+  await page.waitForFunction(
+    () => document.querySelectorAll(".mangaPage").length > 0,
+    null,
+    { timeout: 60000 }
+  );
+  const listedChapterTitle = await page.locator("#readerTitle").innerText();
+
+  await page.click("#readerChaptersButton");
+  await page.waitForFunction(
+    () => document.querySelector("#reader").dataset.mode === "list",
+    null,
+    { timeout: 60000 }
+  );
+
   console.log(
     JSON.stringify({
       title,
@@ -122,6 +164,10 @@ try {
       pageJump: true,
       nextChapter: true,
       previousChapter: true,
+      chapterList: true,
+      listTitle,
+      chapterRows,
+      listedChapterTitle,
     })
   );
 } finally {

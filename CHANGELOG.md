@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- MangaDex title pages (`/title/<uuid>`) open a chapter list with a language
+  selector; the chapter reader has a Chapters button to return to it.
+- Manga feeds are paginated 500 chapters at a time (up to 3000), so large
+  titles and neighbor discovery no longer stop at the first page.
+
+### Fixed
+
+- Page translation cancellation and timeouts now set a cooperative cancel event;
+  the pipeline checks it between OCR, translation, render and cache write.
+
 ## [0.1.13] — 2026-12-09
 
 ### Fixed

@@ -16,7 +16,9 @@ import json
 import logging
 import re
 import secrets
+import threading
 import time
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urljoin, urlparse
@@ -30,7 +32,7 @@ from pageglyph.api.deps import PipelineDep, SettingsDep, WebAuthDep
 from pageglyph.core.lang import NAMES, normalize
 from pageglyph.core.netguard import FetchError, validate_public_url
 from pageglyph.image.io import ImageDecodeError, sniff_image_type
-from pageglyph.translate.base import TranslationError
+from pageglyph.translate.base import TranslationCancelled, TranslationError
 
 log = logging.getLogger(__name__)
 
@@ -55,6 +57,7 @@ _UUID_RE = re.compile(
 _MANGA_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 _MANGA_TTL = 300.0
 _NEIGHBOR_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_FEED_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 
 _DESKTOP_UA = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -201,6 +204,18 @@ def _vendor_bundle(settings: Any) -> Path | None:
     return None
 
 
+def parse_mangadex_manga(value: str) -> str | None:
+    text = value.strip() if isinstance(value, str) else ""
+    parsed = urlparse(text)
+    if parsed.scheme not in {"http", "https"}:
+        return None
+    host = (parsed.hostname or "").lower()
+    if host != "mangadex.org" and not host.endswith(".mangadex.org"):
+        return None
+    match = re.search(r"/title/([0-9a-fA-F-]{36})", parsed.path)
+    return match.group(1).lower() if match else None
+
+
 def parse_mangadex_chapter(value: str) -> str | None:
     text = value.strip() if isinstance(value, str) else ""
     if _UUID_RE.match(text):
@@ -302,6 +317,7 @@ async def fetch_mangadex_chapter(chapter_id: str, *, force: bool = False) -> dic
         "volume": volume,
         "translatedLanguage": language,
         "originalLanguage": original_language,
+        "mangaId": manga_id,
         "pageCount": len(names),
         "pages": [{"index": index, "filename": name} for index, name in enumerate(names)],
         # Private fields used by the page endpoint; stripped from the public JSON.
@@ -311,6 +327,76 @@ async def fetch_mangadex_chapter(chapter_id: str, *, force: bool = False) -> dic
     }
     _cache_store(_MANGA_CACHE, chapter_id, data)
     return data
+
+
+async def fetch_mangadex_feed(manga_id: str, language: str) -> list[dict[str, Any]]:
+    """Fetch every available chapter page of a manga feed (500 at a time)."""
+    if not _UUID_RE.match(manga_id):
+        raise FetchError("invalid manga id", 400)
+    key = f"{manga_id}:{language}"
+    now = time.time()
+    cached = _FEED_CACHE.get(key)
+    if cached and now - cached[0] < _MANGA_TTL:
+        return cached[1]["entries"]
+    entries: list[dict[str, Any]] = []
+    offset = 0
+    for _ in range(6):
+        feed = await _mangadex_json(
+            f"/manga/{quote(manga_id, safe='')}/feed"
+            f"?translatedLanguage[]={quote(language, safe='')}"
+            "&order[volume]=asc&order[chapter]=asc"
+            f"&limit=500&offset={offset}"
+        )
+        data = feed.get("data") or []
+        for item in data:
+            attributes = item.get("attributes") or {}
+            if attributes.get("externalUrl"):
+                continue
+            try:
+                pages = int(attributes.get("pages") or 0)
+            except (TypeError, ValueError):
+                pages = 0
+            if pages <= 0:
+                continue
+            entries.append(
+                {
+                    "id": str(item.get("id") or ""),
+                    "chapter": str(attributes.get("chapter") or ""),
+                    "volume": str(attributes.get("volume") or ""),
+                    "title": str(attributes.get("title") or ""),
+                    "pages": pages,
+                }
+            )
+        if len(data) < 500:
+            break
+        offset += 500
+    _cache_store(_FEED_CACHE, key, {"entries": entries})
+    return entries
+
+
+async def fetch_mangadex_manga(manga_id: str, language: str = "en") -> dict[str, Any]:
+    if not _UUID_RE.match(manga_id):
+        raise FetchError("invalid manga id", 400)
+    meta = await _mangadex_json(f"/manga/{quote(manga_id, safe='')}?includes[]=cover_art")
+    data = meta.get("data") or {}
+    attributes = data.get("attributes") or {}
+    titles = attributes.get("title")
+    title = ""
+    if isinstance(titles, dict):
+        title = titles.get("en") or next(iter(titles.values()), "")
+    available = attributes.get("availableTranslatedLanguages") or []
+    languages = [str(item) for item in available if isinstance(item, str)] or [language]
+    selected = language if language in languages else languages[0]
+    chapters = await fetch_mangadex_feed(manga_id, selected)
+    return {
+        "mangaId": manga_id,
+        "title": title,
+        "originalLanguage": str(attributes.get("originalLanguage") or ""),
+        "languages": languages,
+        "language": selected,
+        "chapterCount": len(chapters),
+        "chapters": chapters,
+    }
 
 
 async def fetch_mangadex_neighbors(chapter_id: str) -> dict[str, Any]:
@@ -325,31 +411,7 @@ async def fetch_mangadex_neighbors(chapter_id: str) -> dict[str, Any]:
         result = {"previous": None, "next": None}
         _cache_store(_NEIGHBOR_CACHE, chapter_id, result)
         return result
-    feed = await _mangadex_json(
-        f"/manga/{quote(manga_id, safe='')}/feed"
-        f"?translatedLanguage[]={quote(language, safe='')}"
-        "&order[volume]=asc&order[chapter]=asc&limit=500"
-    )
-    entries: list[dict[str, Any]] = []
-    for item in feed.get("data") or []:
-        attributes = item.get("attributes") or {}
-        if attributes.get("externalUrl"):
-            continue
-        try:
-            pages = int(attributes.get("pages") or 0)
-        except (TypeError, ValueError):
-            pages = 0
-        if pages <= 0:
-            continue
-        entries.append(
-            {
-                "id": str(item.get("id") or ""),
-                "chapter": str(attributes.get("chapter") or ""),
-                "volume": str(attributes.get("volume") or ""),
-                "title": str(attributes.get("title") or ""),
-                "pages": pages,
-            }
-        )
+    entries = await fetch_mangadex_feed(manga_id, language)
     # The feed is already ordered by volume/chapter; preserve that order rather
     # than re-sorting entries that mix volumes and volume-less chapters.
     index = next((i for i, entry in enumerate(entries) if entry["id"] == chapter_id), -1)
@@ -432,6 +494,15 @@ async def manga_neighbors(chapter_id: str, _auth: WebAuthDep) -> JSONResponse:
     return JSONResponse(data)
 
 
+@router.get("/web/manga/mangadex/manga/{manga_id}", include_in_schema=False)
+async def manga_title(manga_id: str, _auth: WebAuthDep, lang: str = "en") -> JSONResponse:
+    try:
+        data = await fetch_mangadex_manga(manga_id, (lang or "en").strip().lower())
+    except FetchError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=exc.status)
+    return JSONResponse(data)
+
+
 @router.get("/web/manga/mangadex/original/{chapter_id}/{page}", include_in_schema=False)
 async def manga_original(
     chapter_id: str, page: int, settings: SettingsDep, _auth: WebAuthDep
@@ -449,6 +520,7 @@ async def manga_original(
 
 @router.get("/web/manga/mangadex/page/{chapter_id}/{page}", include_in_schema=False)
 async def manga_page(
+    request: Request,
     chapter_id: str,
     page: int,
     pipeline: PipelineDep,
@@ -460,6 +532,16 @@ async def manga_page(
 ) -> Response:
     source = normalize(sourceLang or settings.translate.source_lang)
     target = normalize(targetLang or settings.translate.target_lang)
+    cancel = threading.Event()
+
+    async def watch_disconnect() -> None:
+        while True:
+            if await request.is_disconnected():
+                cancel.set()
+                return
+            await asyncio.sleep(1)
+
+    watcher = asyncio.create_task(watch_disconnect())
     try:
         data, _media_type = await fetch_mangadex_image(chapter_id, page, settings)
         result = await asyncio.wait_for(
@@ -469,6 +551,7 @@ async def manga_page(
                 source_lang=source,
                 target_lang=target,
                 output_format=format if format in {"jpeg", "png", "webp"} else "jpeg",
+                cancel_event=cancel,
             ),
             timeout=settings.server.request_timeout_s,
         )
@@ -476,10 +559,18 @@ async def manga_page(
         return JSONResponse({"error": str(exc)}, status_code=exc.status)
     except ImageDecodeError as exc:
         return JSONResponse({"error": str(exc)}, status_code=415)
+    except TranslationCancelled:
+        cancel.set()
+        return JSONResponse({"error": "page translation cancelled"}, status_code=504)
     except TranslationError as exc:
         return JSONResponse({"error": str(exc)}, status_code=502)
     except TimeoutError:
-        return JSONResponse({"error": "page translation timed out"}, status_code=504)
+        cancel.set()
+        return JSONResponse({"error": "page translation cancelled"}, status_code=504)
+    finally:
+        watcher.cancel()
+        with suppress(asyncio.CancelledError):
+            await watcher
     meta = base64.b64encode(
         json.dumps(
             {

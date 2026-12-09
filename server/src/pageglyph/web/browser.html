@@ -35,6 +35,7 @@
             <span id="readerSub"></span>
           </div>
           <div class="readerNav">
+            <button id="readerChaptersButton" type="button" title="Chapter list" hidden>Chapters</button>
             <button id="readerPrev" type="button" title="Previous chapter" disabled>← Prev</button>
             <button id="readerNext" type="button" title="Next chapter" disabled>Next →</button>
           </div>
@@ -57,6 +58,16 @@
           </div>
         </div>
         <div id="readerPages" class="readerPages"></div>
+        <div id="readerList" class="readerList" hidden>
+          <div class="readerListBar">
+            <strong id="readerListTitle"></strong>
+            <label>Language
+              <select id="readerListLang"></select>
+            </label>
+            <span id="readerListStatus" class="readerStatus" aria-live="polite"></span>
+          </div>
+          <div id="readerChapters" class="readerChapters"></div>
+        </div>
       </section>
 
       <iframe

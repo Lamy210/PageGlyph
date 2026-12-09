@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import io
+import threading
 
+import pytest
 from PIL import Image
 
 from pageglyph.image.io import decode_image, encode_image
@@ -192,3 +194,17 @@ def test_tiled_ocr_can_refine_latin_lines():
     result = RefiningEngine().recognize(Image.new("RGB", (690, 8785)), ["en"], max_side=3000)
     assert result.engine.startswith("tiled:")
     assert result.lines[0].text == "RIGHT"
+
+
+def test_translate_image_can_be_cancelled(pipeline, sample_image):
+    from pageglyph.translate.base import TranslationCancelled
+
+    event = threading.Event()
+    event.set()
+    with pytest.raises(TranslationCancelled):
+        pipeline.translate_image(
+            sample_image,
+            source_lang="ja",
+            target_lang="en",
+            cancel_event=event,
+        )
