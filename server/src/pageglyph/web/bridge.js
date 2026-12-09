@@ -15,6 +15,8 @@
     "CODE", "PRE", "KBD", "SAMP", "SVG", "CANVAS", "IFRAME", "VIDEO", "AUDIO",
     "HEAD", "TITLE", "META", "LINK",
   ]);
+  injectStyles();
+
   const state = {
     settings: {
       translateText: true,
@@ -42,6 +44,26 @@
     pending: new Map(),
     translating: false,
   };
+
+  function injectStyles() {
+    const style = document.createElement("style");
+    style.dataset.pgIgnore = "1";
+    style.textContent = `
+      .pg-bilingual { color: inherit; opacity: 0.92; }
+      .pg-bilingual-block {
+        display: block;
+        margin-top: 0.25em;
+        padding-left: 0.55em;
+        border-left: 3px solid rgba(47, 111, 94, 0.6);
+      }
+      .pg-bilingual-inline {
+        display: inline;
+        margin-left: 0.35em;
+        font-style: italic;
+      }
+    `;
+    document.head.appendChild(style);
+  }
 
   function send(message) {
     try {
@@ -175,9 +197,13 @@
     state.originals.set(entry.node, entry.node.nodeValue);
     if (state.settings.displayMode === "bilingual") {
       const span = document.createElement("span");
-      span.className = "pg-bilingual";
+      const display = window.getComputedStyle(entry.node.parentElement).display;
+      const block = /^(block|list-item|table-cell|flow-root|flex|grid)$/.test(display);
+      span.className = block
+        ? "pg-bilingual pg-bilingual-block"
+        : "pg-bilingual pg-bilingual-inline";
       span.dataset.pgIgnore = "1";
-      span.textContent = ` ${translation}`;
+      span.textContent = translation;
       entry.node.parentNode.insertBefore(span, entry.node.nextSibling);
       state.injected.add(span);
     } else {
@@ -189,6 +215,7 @@
     let done = 0;
     for (const batch of chunk(entries, 24)) {
       if (stale(runId)) break;
+      status("translate", done, entries.length);
       const translations = await request("pg-request-text", {
         texts: batch.map((entry) => entry.text),
         sourceLang: state.settings.sourceLang,
@@ -354,6 +381,7 @@
     let done = 0;
     for (const batch of chunk(entries, 24)) {
       if (stale(runId)) break;
+      status("translate", done, entries.length);
       const translations = await request("pg-request-text", {
         texts: batch.map((entry) => entry.text),
         sourceLang: state.settings.sourceLang,

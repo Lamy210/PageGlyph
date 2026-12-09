@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Bilingual translations are rendered as a block with an accent border so they
+  are visually distinct from the original text.
+
+### Fixed
+
+- Text translation reports `0/N` progress as soon as a batch starts instead of
+  waiting for the first batch to finish.
+
+
 ## [0.1.18] — 2026-12-09
 
 ### Added
