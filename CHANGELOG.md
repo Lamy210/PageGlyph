@@ -1,5 +1,32 @@
 # Changelog
 
+## [Unreleased]
+
+### Security
+
+- Administration endpoints (`/api/v1/config`, `/status`, `/cache/*`,
+  `/diagnostics/*`) now require a trusted `Host` and reject cross-origin or
+  `null` origins, so a web page cannot read configuration, clear the cache or
+  use a DNS-rebinding host against a loopback server.
+- A public server now requires the API token for every request, including
+  loopback-looking requests through a same-host reverse proxy.
+- Outbound page and image fetches validate the connected peer address before
+  reading the body, closing the DNS-rebinding window left by pre-connect
+  resolution. Add `server.allowed_hosts` for additional administration hosts.
+
+### Fixed
+
+- PDF and other in-memory pages no longer share OCR or rendered-image cache
+  entries. Cache keys use a content digest that falls back to decoded pixels
+  when no source bytes exist.
+- Batch translation rejects an over-long model response instead of silently
+  truncating it, so translations cannot be assigned to the wrong segment.
+- A per-request `output_format` is part of the render cache key, so a PNG
+  request cannot receive a cached JPEG.
+- OCR cache keys include the backend model/runtime identity, an operator
+  revision and the preprocessing version, so replacing weights or preprocessing
+  cannot reuse stale OCR lines.
+
 ## [0.1.22] — 2026-12-09
 
 ### Fixed

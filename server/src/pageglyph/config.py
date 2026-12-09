@@ -40,6 +40,9 @@ class ServerSettings(BaseModel):
     #: form ``password`` field instead).
     api_token: SecretStr | None = None
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])
+    #: Extra Host header names allowed to reach administration when the server
+    #: is not public.  Loopback names and ``server.host`` are always allowed.
+    allowed_hosts: list[str] = Field(default_factory=list)
     max_upload_mb: int = 40
     request_timeout_s: float = 240.0
     tls_cert: str = ""
@@ -81,6 +84,9 @@ class OcrSettings(BaseModel):
     rapidocr_det_model: str = ""
     rapidocr_rec_model: str = ""
     rapidocr_lang: str = "ch"
+    #: Operator-managed model revision.  Bump it when swapping weights for a
+    #: backend that cannot report its own revision.  Included in the OCR key.
+    model_revision: str = ""
     #: Reuse OCR for identical image bytes.
     cache: bool = True
 

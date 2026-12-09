@@ -9,6 +9,7 @@ chooser prefers RapidOCR for vertical manga sources.
 from __future__ import annotations
 
 import logging
+import platform
 
 from PIL import Image
 
@@ -42,6 +43,12 @@ class VisionOcrEngine(OcrEngine):
 
     def __init__(self, *, min_score: float = 0.3) -> None:
         self.min_score = min_score
+        # Vision ships with the OS, so the OS version is the model revision.
+        self._cache_identity = f"vision|{platform.mac_ver()[0] or platform.platform()}"
+
+    @property
+    def cache_identity(self) -> str:
+        return self._cache_identity
 
     @property
     def available(self) -> bool:

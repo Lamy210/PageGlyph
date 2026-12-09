@@ -15,8 +15,9 @@ def test_parse_fenced_array():
     assert parse_json_translations('```json\n["a","b"]\n```', 2) == ["a", "b"]
 
 
-def test_parse_object_and_truncate():
-    assert parse_json_translations('{"translations":["a","b","c"]}', 2) == ["a", "b"]
+def test_parse_object_extra_segments_raise():
+    with pytest.raises(ValueError):
+        parse_json_translations('{"translations":["a","b","c"]}', 2)
 
 
 def test_parse_numbered_lines():

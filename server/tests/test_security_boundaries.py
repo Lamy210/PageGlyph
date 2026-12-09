@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+import pytest
+from pydantic import SecretStr
+
+from pageglyph.core.netguard import FetchError, validate_peer
+
+
+class FakeStream:
+    def __init__(self, address: tuple[str, int]) -> None:
+        self.address = address
+
+    def get_extra_info(self, name: str):
+        return self.address if name == "server_addr" else None
+
+
+def test_admin_rejects_untrusted_host(client):
+    response = client.get("/api/v1/config", headers={"host": "rebind.example"})
+
+    assert response.status_code == 403
+
+
+def test_admin_rejects_cross_origin_browser_request(client):
+    response = client.get("/api/v1/config", headers={"origin": "https://evil.example"})
+
+    assert response.status_code == 403
+
+
+def test_admin_rejects_null_origin(client):
+    response = client.get("/api/v1/config", headers={"origin": "null"})
+
+    assert response.status_code == 403
+
+
+def test_admin_allows_loopback_origin(client):
+    response = client.get("/api/v1/config", headers={"origin": "http://127.0.0.1:51042"})
+
+    assert response.status_code == 200
+
+
+def test_admin_allows_configured_host(client, settings):
+    settings.server.allowed_hosts = ["app.local"]
+
+    response = client.get("/api/v1/config", headers={"host": "app.local"})
+
+    assert response.status_code == 200
+
+
+def test_admin_allows_configured_origin(client, settings):
+    settings.server.cors_origins = ["https://app.local"]
+
+    response = client.get("/api/v1/config", headers={"origin": "https://app.local"})
+
+    assert response.status_code == 200
+
+
+def test_cache_clear_cross_origin_is_rejected(client, pipeline):
+    before = pipeline.cache.stats()
+
+    response = client.post("/api/v1/cache/clear", headers={"origin": "https://evil.example"})
+
+    assert response.status_code == 403
+    assert pipeline.cache.stats() == before
+
+
+def test_compatibility_endpoint_keeps_extension_origin(client):
+    response = client.post(
+        "/api/v1/translate/text",
+        headers={"origin": "chrome-extension://abcdefghijklmnop"},
+        json={"texts": ["hello"], "sourceLang": "en", "targetLang": "ja"},
+    )
+
+    assert response.status_code == 200
+
+
+def test_token_set_keeps_loopback_admin_working(client, settings):
+    settings.server.api_token = SecretStr("local-token")
+
+    assert client.get("/api/v1/config").status_code == 200
+
+
+def test_public_server_requires_token_even_from_loopback(client, settings):
+    settings.server.public = True
+    settings.server.api_token = SecretStr("public-token")
+
+    assert client.get("/api/v1/config").status_code == 401
+    assert (
+        client.get("/api/v1/config", headers={"authorization": "Bearer public-token"}).status_code
+        == 200
+    )
+    # Compatibility endpoints follow the same public-mode rule.
+    assert (
+        client.post(
+            "/api/v1/translate/text",
+            json={"texts": ["hello"], "sourceLang": "en", "targetLang": "ja"},
+        ).status_code
+        == 401
+    )
+
+
+def test_peer_validation_blocks_private_address():
+    with pytest.raises(FetchError):
+        validate_peer({"network_stream": FakeStream(("127.0.0.1", 80))})
+
+
+def test_peer_validation_blocks_private_ipv6():
+    with pytest.raises(FetchError):
+        validate_peer({"network_stream": FakeStream(("::1", 443))})
+
+
+def test_peer_validation_allows_public_address():
+    validate_peer({"network_stream": FakeStream(("93.184.216.34", 443))})
+
+
+def test_peer_validation_allows_private_when_opted_in():
+    validate_peer({"network_stream": FakeStream(("127.0.0.1", 80))}, allow_private=True)
+
+
+def test_peer_validation_tolerates_missing_transport_info():
+    validate_peer({})

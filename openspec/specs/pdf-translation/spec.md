@@ -38,6 +38,12 @@ result SHALL be assembled into a PDF preserving page order and aspect ratio.
 - **THEN** the response is a PDF with 20 pages
 - **AND** headers report page and box counts.
 
+#### Scenario: pages share an empty source buffer
+
+- **WHEN** pages are rendered in memory and therefore have no source image bytes
+- **THEN** each page is keyed by its decoded pixels
+- **AND** no page returns another page's translated image.
+
 ### Requirement: Progress and jobs (P1)
 
 Long PDFs SHALL be runnable as background jobs with status, progress and a

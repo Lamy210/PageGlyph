@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import ipaddress
+import logging
 import socket
+from collections.abc import Mapping
+from typing import Any
 from urllib.parse import urlparse
+
+log = logging.getLogger(__name__)
 
 DEFAULT_SCHEMES = ("http", "https")
 BLOCKED_MESSAGE = "URL resolves to a private address"
@@ -42,8 +47,9 @@ def validate_public_url(
     """Reject unsupported schemes and private-network hosts (SSRF guard).
 
     DNS is resolved for validation; the HTTP client resolves again when it
-    connects, so a narrow rebinding window remains.  Private addresses are
-    blocked by default and only reachable with an explicit opt-in.
+    connects.  ``validate_peer`` closes that rebinding window by checking the
+    address actually connected to before any body is read.  Private addresses
+    are blocked by default and only reachable with an explicit opt-in.
     """
     parsed = urlparse(url)
     if parsed.scheme not in schemes:
@@ -64,3 +70,26 @@ def validate_public_url(
     if any(blocked_address(address) for address in addresses):
         raise FetchError(BLOCKED_MESSAGE, 403)
     return url
+
+
+def validate_peer(extensions: Mapping[str, Any], *, allow_private: bool = False) -> None:
+    """Check the address actually connected to, before reading the body.
+
+    ``httpx`` exposes the underlying network stream in the response
+    extensions.  Validating its peer closes the DNS-rebinding window between
+    ``validate_public_url`` and the real connection.  Transports that do not
+    report a peer are left to the pre-connect check.
+    """
+    if allow_private:
+        return
+    stream = extensions.get("network_stream")
+    get_extra_info = getattr(stream, "get_extra_info", None)
+    if get_extra_info is None:
+        return
+    try:
+        info = get_extra_info("server_addr")
+    except Exception:  # transport-specific; never turn this into a crash
+        return
+    address = info[0] if isinstance(info, tuple) and info else info
+    if isinstance(address, str) and address and blocked_address(address):
+        raise FetchError(BLOCKED_MESSAGE, 403)

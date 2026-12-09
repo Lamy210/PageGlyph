@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
 import io
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -48,6 +50,35 @@ class DecodedImage:
     media_type: str
     width: int
     height: int
+
+    @cached_property
+    def content_digest(self) -> str:
+        """Stable identity for cache keys.
+
+        Source bytes are used when available.  In-memory images (rendered PDF
+        pages, decoded frames) have no source bytes, so their pixels are hashed
+        instead; otherwise every page would share the empty ``raw`` buffer and
+        collide in the OCR and rendered-image caches.
+        """
+        hasher = hashlib.sha256()
+        if self.raw:
+            hasher.update(b"raw\0")
+            hasher.update(self.raw)
+        else:
+            hasher.update(b"pixels\0")
+            hasher.update(f"{self.width}x{self.height}:{self.image.mode}".encode())
+            hasher.update(b"\0")
+            if self.image.mode == "P":
+                palette = self.image.getpalette()
+                if palette:
+                    hasher.update(bytes(palette))
+                    hasher.update(b"\0")
+            transparency = self.image.info.get("transparency")
+            if transparency is not None:
+                hasher.update(repr(transparency).encode())
+                hasher.update(b"\0")
+            hasher.update(self.image.tobytes())
+        return hasher.hexdigest()
 
 
 def decode_image(data: str | bytes, *, max_bytes: int = 40 * 1024 * 1024) -> DecodedImage:

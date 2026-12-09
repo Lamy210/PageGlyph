@@ -8,8 +8,12 @@ Linux.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import threading
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as package_version
+from pathlib import Path
 from typing import Any
 
 from PIL import Image
@@ -38,6 +42,28 @@ class RapidOcrEngine(OcrEngine):
         self.min_score = min_score
         self._engine: Any = None
         self._lock = threading.Lock()
+        self._cache_identity: str | None = None
+
+    @property
+    def cache_identity(self) -> str:
+        """RapidOCR package revision, language and any custom weight digests.
+
+        The bundled/default weights are versioned with the package, so the
+        package version and ``lang`` identify them.  Explicit model paths are
+        hashed so replacing a file is a cache miss even at the same version.
+        """
+        if self._cache_identity is None:
+            try:
+                package = package_version("rapidocr")
+            except PackageNotFoundError:  # pragma: no cover - installed in prod
+                package = "unknown"
+            parts = [f"rapidocr|{package}|lang={self.lang}"]
+            if self.det_model:
+                parts.append(f"det={_file_digest(self.det_model)}")
+            if self.rec_model:
+                parts.append(f"rec={_file_digest(self.rec_model)}")
+            self._cache_identity = "|".join(parts)
+        return self._cache_identity
 
     def _get_engine(self) -> Any:
         if self._engine is not None:
@@ -97,3 +123,16 @@ class RapidOcrEngine(OcrEngine):
         except Exception:  # pragma: no cover - depends on optional install
             return False
         return True
+
+
+def _file_digest(path: str) -> str:
+    """Content digest of an explicit model file; falls back to its name."""
+    model = Path(path)
+    try:
+        hasher = hashlib.sha256()
+        with model.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                hasher.update(chunk)
+        return f"{model.name}:{hasher.hexdigest()}"
+    except OSError:
+        return f"{model.name}:missing"

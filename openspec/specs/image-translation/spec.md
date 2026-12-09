@@ -68,6 +68,7 @@ the model SHALL return the same number of segments.
 - **WHEN** a model returns the wrong number of segments
 - **THEN** the pipeline retries each segment individually
 - **AND** never silently shifts translations between boxes.
+- **AND** an over-long response is never truncated to fit the request.
 
 ### Requirement: Text removal
 
