@@ -22,10 +22,20 @@ log = logging.getLogger(__name__)
 
 class HybridOcrEngine(OcrEngine):
     name = "hybrid"
+    #: Bump when the routing rule changes.
+    routing_version = 1
 
     def __init__(self, *, fast: OcrEngine, robust: OcrEngine) -> None:
         self.fast = fast
         self.robust = robust
+
+    @property
+    def cache_identity(self) -> str:
+        return (
+            f"hybrid-v{self.routing_version}"
+            f"|fast={self.fast.cache_identity}"
+            f"|robust={self.robust.cache_identity}"
+        )
 
     def _recognize(self, image: Image.Image, languages: list[str]) -> OcrResult:
         landscape = image.width > image.height * 1.05

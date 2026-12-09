@@ -13,9 +13,22 @@ from PIL import Image, ImageOps
 from pageglyph.core.lang import is_cjk_language
 from pageglyph.core.types import OcrResult, Rect, TextLine
 
+#: Bump when preprocessing that changes OCR output (tiling, filtering,
+#: orientation) changes.  It is part of the OCR cache key.
+OCR_PREPROCESS_VERSION = 1
+
 
 class OcrEngine(ABC):
     name: str = "unknown"
+
+    @property
+    def cache_identity(self) -> str:
+        """Stable model/runtime revision for cache keys.
+
+        Backends with an identifiable model or runtime override this.  An empty
+        value means the engine name and settings are the only identity.
+        """
+        return ""
 
     @property
     def available(self) -> bool:

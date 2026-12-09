@@ -4,6 +4,8 @@
 
 - [x] Add `DecodedImage.content_digest` (source bytes or decoded pixels).
 - [x] Use it in `Pipeline.ocr_image` under the `ocr2` namespace.
+- [x] Include backend identity, operator revision and preprocessing version in
+  the OCR key (`ocr3`).
 - [x] Use it in `Pipeline.translate_image` under the `render2` namespace.
 
 ## Regression coverage
@@ -30,9 +32,6 @@
 
 ## Follow-ups (not in this slice)
 
-- [ ] Add the OCR model/preprocessing fingerprint to the OCR key once the model
-  registry exposes a stable revision. Until then, swapping model files without
-  changing settings can reuse OCR from the previous model.
 - [ ] Add an ADR for content-addressed cache identity.
 - [ ] Add a regression assertion that changing `image.quality` misses the
   render cache.

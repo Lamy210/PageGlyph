@@ -250,6 +250,42 @@ def test_ocr_cache_distinguishes_raw_less_images(pipeline, fake_ocr):
     assert fake_ocr.calls == 2
 
 
+def test_ocr_cache_key_includes_model_revision(pipeline, fake_ocr):
+    page = _raw_less_image("white")
+
+    pipeline.settings.ocr.model_revision = "revision-a"
+    pipeline.ocr_image(page, source_lang="ja")
+    pipeline.settings.ocr.model_revision = "revision-b"
+    pipeline.ocr_image(page, source_lang="ja")
+
+    assert fake_ocr.calls == 2
+
+
+def test_ocr_cache_key_includes_engine_identity(pipeline, fake_ocr, monkeypatch):
+    page = _raw_less_image("white")
+
+    monkeypatch.setattr(
+        type(fake_ocr), "cache_identity", property(lambda self: "engine-a"), raising=False
+    )
+    pipeline.ocr_image(page, source_lang="ja")
+    monkeypatch.setattr(
+        type(fake_ocr), "cache_identity", property(lambda self: "engine-b"), raising=False
+    )
+    pipeline.ocr_image(page, source_lang="ja")
+
+    assert fake_ocr.calls == 2
+
+
+def test_ocr_cache_key_includes_preprocess_version(pipeline, fake_ocr, monkeypatch):
+    page = _raw_less_image("white")
+
+    pipeline.ocr_image(page, source_lang="ja")
+    monkeypatch.setattr("pageglyph.core.pipeline.OCR_PREPROCESS_VERSION", 999)
+    pipeline.ocr_image(page, source_lang="ja")
+
+    assert fake_ocr.calls == 2
+
+
 def test_render_cache_distinguishes_raw_less_images(pipeline):
     first = pipeline.translate_image(_raw_less_image("white"), source_lang="ja", target_lang="en")
     second = pipeline.translate_image(_raw_less_image("black"), source_lang="ja", target_lang="en")

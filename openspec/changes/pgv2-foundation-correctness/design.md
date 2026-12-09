@@ -25,6 +25,21 @@ render2  = digest("render2", __version__, content_digest, source, target,
 The `2` suffix forces a clean namespace. Old rows stay readable by nothing and
 are removed by the configured caps or TTL; no destructive migration is needed.
 
+## OCR model identity
+
+`OcrEngine.cache_identity` reports a stable revision without loading the model:
+
+- RapidOCR: package version, `lang`, and the SHA-256 of an explicitly configured
+  detector/recogniser file.
+- Vision: the macOS version that ships the recogniser.
+- Tesseract: resolved binary path, size and modification time.
+- Hybrid: routing version plus both children.
+
+`ocr.model_revision` is an operator override for custom or remote backends, and
+`OCR_PREPROCESS_VERSION` is bumped whenever tiling or filtering changes OCR
+output. All three enter the `ocr3` key, so replacing weights or preprocessing
+cannot reuse lines from the previous model.
+
 ## Why pixels for PDF pages
 
 Rendered PDF pages have no source image bytes. Hashing decoded pixels is the

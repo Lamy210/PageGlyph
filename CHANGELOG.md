@@ -11,6 +11,9 @@
   truncating it, so translations cannot be assigned to the wrong segment.
 - A per-request `output_format` is part of the render cache key, so a PNG
   request cannot receive a cached JPEG.
+- OCR cache keys include the backend model/runtime identity, an operator
+  revision and the preprocessing version, so replacing weights or preprocessing
+  cannot reuse stale OCR lines.
 
 ## [0.1.22] — 2026-12-09
 

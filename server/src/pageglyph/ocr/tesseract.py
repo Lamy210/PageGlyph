@@ -44,6 +44,19 @@ class TesseractEngine(OcrEngine):
     def __init__(self, *, cmd: str = "tesseract", min_score: float = 0.3) -> None:
         self.cmd = cmd
         self.min_score = min_score
+        self._cache_identity: str | None = None
+
+    @property
+    def cache_identity(self) -> str:
+        """Tesseract binary identity; languages are already in the cache key."""
+        if self._cache_identity is None:
+            binary = shutil.which(self.cmd) or self.cmd
+            try:
+                stat = Path(binary).stat()
+                self._cache_identity = f"tesseract|{binary}|{stat.st_size}|{stat.st_mtime_ns}"
+            except OSError:
+                self._cache_identity = f"tesseract|{binary}"
+        return self._cache_identity
 
     @property
     def available(self) -> bool:

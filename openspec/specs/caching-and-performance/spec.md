@@ -19,9 +19,11 @@ model, source language, target language, glossary version and source text.
 
 ### Requirement: OCR cache
 
-The server SHALL cache OCR lines for identical input content and OCR settings.
-Input content is the source image bytes when they exist, or a digest of the
-decoded pixels for in-memory pages such as rendered PDF pages.
+The server SHALL cache OCR lines for identical input content, OCR settings, and
+model/runtime revision. Input content is the source image bytes when they exist,
+or a digest of the decoded pixels for in-memory pages such as rendered PDF
+pages. The revision includes the backend identity, any operator-managed model
+revision and the OCR preprocessing version.
 
 #### Scenario: re-render with a different target language
 
@@ -35,6 +37,13 @@ decoded pixels for in-memory pages such as rendered PDF pages.
   bytes
 - **THEN** their OCR results are cached separately
 - **AND** one page never receives another page's OCR lines.
+
+#### Scenario: OCR model or preprocessing replaced
+
+- **WHEN** the backend revision, an explicit model file, the operator revision
+  or the preprocessing version changes
+- **THEN** OCR is recomputed
+- **AND** lines produced by the previous model are not reused.
 
 ### Requirement: Rendered-image cache
 

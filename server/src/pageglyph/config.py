@@ -81,6 +81,9 @@ class OcrSettings(BaseModel):
     rapidocr_det_model: str = ""
     rapidocr_rec_model: str = ""
     rapidocr_lang: str = "ch"
+    #: Operator-managed model revision.  Bump it when swapping weights for a
+    #: backend that cannot report its own revision.  Included in the OCR key.
+    model_revision: str = ""
     #: Reuse OCR for identical image bytes.
     cache: bool = True
 

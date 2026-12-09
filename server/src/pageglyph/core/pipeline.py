@@ -25,7 +25,7 @@ from pageglyph.image.inpaint import remove_text
 from pageglyph.image.io import DecodedImage, decode_image, encode_image
 from pageglyph.image.render import draw_groups
 from pageglyph.ocr import build_ocr
-from pageglyph.ocr.base import OcrEngine
+from pageglyph.ocr.base import OCR_PREPROCESS_VERSION, OcrEngine
 from pageglyph.translate import build_translator, translator_from_imagetrans_apis
 from pageglyph.translate.base import TranslationCancelled, Translator
 
@@ -122,9 +122,12 @@ class Pipeline:
         key: str | None = None
         if use_cache and self.cache.enabled:
             key = digest(
-                "ocr2",
+                "ocr3",
                 decoded.content_digest,
                 self.ocr.name,
+                self.ocr.cache_identity,
+                self.settings.ocr.model_revision,
+                OCR_PREPROCESS_VERSION,
                 ",".join(languages),
                 self.settings.ocr.max_side,
                 self.settings.ocr.min_score,

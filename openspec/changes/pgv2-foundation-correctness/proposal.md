@@ -21,6 +21,8 @@ segment-correspondence contract.
   pixels otherwise.
 - Key OCR and rendered-image cache entries by that digest, and bump their key
   namespace so entries written under the old scheme are never reused.
+- Record the OCR model/runtime identity, an operator-managed revision and the
+  preprocessing version in the OCR key.
 - Reject over-long and under-long translation batches; never truncate or pad.
   Keep per-segment retry/fallback explicit and observable.
 - Never cache a translation batch that failed validation.
@@ -32,8 +34,8 @@ segment-correspondence contract.
 ## Non-goals
 
 - Changing the public API, cache tables, or provider interfaces.
-- Model-revision fingerprints; those belong to the model/runtime lane and stay
-  tracked as an explicit follow-up below.
+- A full model registry, download manager and licence catalogue; those stay in
+  the model/runtime lane.
 - Reworking grouping, reading order or rendering.
 
 ## Already satisfied and corrected
@@ -57,4 +59,6 @@ the previous key namespace version.
 - [ ] A two-page PDF never returns page 1's image for page 2.
 - [ ] A model response with more or fewer segments than requested raises, and
   no pair from that batch is cached.
+- [ ] Changing the OCR backend identity, an explicit model file, the operator
+  revision or the preprocessing version misses the OCR cache.
 - [ ] The existing suite passes and fixtures contain only synthetic content.
