@@ -188,7 +188,11 @@ main {
   flex: 1 1 auto;
   overflow-y: auto;
   padding: 16px;
+  color: #e6ece9;
 }
+.readerListBar label,
+.readerListBar .readerStatus { color: #9aa8a2; }
+.readerListBar strong { color: #e6ece9; }
 .readerListBar {
   display: flex;
   align-items: center;
