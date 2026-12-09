@@ -148,6 +148,8 @@ def test_sniff_image_type():
     assert sniff_image_type(b"\xff\xd8\xffrest") == "image/jpeg"
     assert sniff_image_type(b"GIF89arest") == "image/gif"
     assert sniff_image_type(b"RIFF0000WEBPrest") == "image/webp"
+    assert sniff_image_type(b"BMrest") == "image/bmp"
+    assert sniff_image_type(b"II*\x00rest") == "image/tiff"
     assert sniff_image_type(b"<html>") is None
 
 
@@ -230,3 +232,23 @@ def test_mangadex_redirects_are_validated(monkeypatch):
     with pytest.raises(FetchError) as caught:
         asyncio.run(web._mangadex_json("/at-home/server/example"))
     assert caught.value.status == 403
+
+
+def test_decode_html_prefers_meta_charset():
+    from pageglyph.api.web import _decode_html
+
+    raw = '<meta charset="shift_jis"><p>日本語</p>'.encode("shift_jis")
+    assert "日本語" in _decode_html(raw)
+    assert "日本語" in _decode_html(raw, "utf-8")
+
+
+def test_web_session_sets_httponly_cookie(client, settings):
+    from pydantic import SecretStr
+
+    settings.server.api_token = SecretStr("secret-token")
+    response = client.post("/web/session", json={"token": "secret-token"})
+    assert response.status_code == 200
+    cookie = response.headers.get("set-cookie", "").lower()
+    assert "pageglyph_web=" in cookie
+    assert "httponly" in cookie
+    assert client.post("/web/session", json={"token": "wrong"}).status_code == 401

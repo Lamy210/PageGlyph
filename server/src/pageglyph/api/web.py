@@ -45,6 +45,7 @@ _META_CSP_RE = re.compile(
 _HEAD_RE = re.compile(r"(<head\b[^>]*>)", re.I)
 _BODY_END_RE = re.compile(r"</body\s*>", re.I)
 _HTML_HINT_RE = re.compile(r"^\s*(?:<!doctype\s+html|<html\b)", re.I)
+_CHARSET_RE = re.compile(rb"charset\s*=\s*[\"']?([a-zA-Z0-9_.:-]+)", re.I)
 
 MANGADEX_API = "https://api.mangadex.org"
 _CHAPTER_RE = re.compile(r"/chapter/([0-9a-fA-F-]{36})")
@@ -97,6 +98,26 @@ h1{{font-size:18px;margin:0 0 12px}} p{{margin:0 0 8px}} code{{word-break:break-
 <main><h1>This page could not be loaded</h1><p>{safe_message}</p>
 {("<p><code>" + safe_url + "</code></p>") if safe_url else ""}
 <p>Try another URL, or open the site directly if it blocks proxying.</p></main>"""
+
+
+def _decode_html(raw: bytes, header_encoding: str | None = None) -> str:
+    """Decode HTML using the meta charset, then the header, then UTF-8.
+
+    Many Japanese sites omit a charset header and rely on
+    ``<meta charset="shift_jis">``; decoding those as UTF-8 produces mojibake.
+    """
+    match = _CHARSET_RE.search(raw[:4096])
+    if match:
+        try:
+            return raw.decode(match.group(1).decode("ascii", "ignore"), errors="replace")
+        except LookupError:
+            pass
+    if header_encoding:
+        try:
+            return raw.decode(header_encoding, errors="replace")
+        except LookupError:
+            pass
+    return raw.decode("utf-8", errors="replace")
 
 
 def _inject(html: str, final_url: str, nonce: str) -> str:
@@ -154,8 +175,7 @@ async def fetch_html(url: str, settings: Any) -> tuple[str, str]:
                         body.extend(chunk)
                         if len(body) > limit:
                             raise FetchError("page is too large", 413)
-                    encoding = response.charset_encoding or "utf-8"
-                    text = bytes(body).decode(encoding, errors="replace")
+                    text = _decode_html(bytes(body), response.charset_encoding)
                     if content_type not in {
                         "text/html",
                         "application/xhtml+xml",
@@ -267,8 +287,9 @@ async def fetch_mangadex_chapter(chapter_id: str, *, force: bool = False) -> dic
         for relation in (meta.get("data") or {}).get("relationships") or []:
             if relation.get("type") == "manga":
                 attributes = relation.get("attributes") or {}
-                titles = attributes.get("title") or {}
-                title = titles.get("en") or next(iter(titles.values()), "")
+                titles = attributes.get("title")
+                if isinstance(titles, dict):
+                    title = titles.get("en") or next(iter(titles.values()), "")
                 original_language = str(attributes.get("originalLanguage") or "")
                 manga_id = str(relation.get("id") or "")
                 break
