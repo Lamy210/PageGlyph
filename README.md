@@ -262,8 +262,9 @@ pageglyph config
   text stays in the browser. Without consent nothing is downloaded.
 - API keys are never logged; `/api/v1/config` redacts them.
 - Request logs contain metadata only, not document text or images.
-- `server.public = true` requires an API token and non-loopback clients must
-  send it.
+- `server.public = true` requires an API token for every request, including
+  loopback connections through a reverse proxy. Administration endpoints also
+  reject untrusted `Host` headers and cross-origin browser requests.
 
 See [`SECURITY.md`](SECURITY.md) for reporting vulnerabilities.
 

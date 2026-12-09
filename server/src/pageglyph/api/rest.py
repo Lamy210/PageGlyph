@@ -19,6 +19,7 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from pageglyph import __version__
 from pageglyph.api.deps import (
+    AdminDep,
     AuthDep,
     PipelineDep,
     SettingsDep,
@@ -32,6 +33,7 @@ from pageglyph.core.lang import normalize
 from pageglyph.core.netguard import (
     FetchError,
     blocked_address,
+    validate_peer,
     validate_public_url,
 )
 from pageglyph.core.pipeline import Pipeline
@@ -101,6 +103,10 @@ async def _download_image(url: str, settings: Any, *, referer: str = "") -> tupl
             )
             try:
                 async with client.stream("GET", current, headers=headers) as response:
+                    validate_peer(
+                        response.extensions,
+                        allow_private=settings.server.allow_private_image_fetch,
+                    )
                     if response.is_redirect:
                         location = response.headers.get("location")
                         if not location:
@@ -155,7 +161,7 @@ async def health(pipeline: PipelineDep) -> dict[str, Any]:
 
 
 @router.get("/config")
-async def config(settings: SettingsDep, auth: AuthDep) -> dict[str, Any]:
+async def config(settings: SettingsDep, auth: AdminDep) -> dict[str, Any]:
     del auth
     return {
         "version": __version__,
@@ -370,7 +376,7 @@ async def diagnostics_image(
     request: Request,
     pipeline: PipelineDep,
     settings: SettingsDep,
-    auth: AuthDep,
+    auth: AdminDep,
 ) -> JSONResponse:
     """Inspect OCR, groups, translation and stage timings for one image.
 
@@ -646,7 +652,7 @@ async def translate_batch(
 
 
 @router.get("/status")
-async def status(request: Request, pipeline: PipelineDep, auth: AuthDep) -> JSONResponse:
+async def status(request: Request, pipeline: PipelineDep, auth: AdminDep) -> JSONResponse:
     del auth
     monitor = request.app.state.monitor
     data = monitor.snapshot()
@@ -668,13 +674,13 @@ async def status(request: Request, pipeline: PipelineDep, auth: AuthDep) -> JSON
 
 
 @router.get("/cache/stats")
-async def cache_stats(pipeline: PipelineDep, auth: AuthDep) -> dict[str, Any]:
+async def cache_stats(pipeline: PipelineDep, auth: AdminDep) -> dict[str, Any]:
     del auth
     return pipeline.cache.stats()
 
 
 @router.post("/cache/clear")
-async def cache_clear(pipeline: PipelineDep, auth: AuthDep) -> dict[str, Any]:
+async def cache_clear(pipeline: PipelineDep, auth: AdminDep) -> dict[str, Any]:
     del auth
     pipeline.cache.clear()
     return {"success": True, "stats": pipeline.cache.stats()}

@@ -40,6 +40,9 @@ class ServerSettings(BaseModel):
     #: form ``password`` field instead).
     api_token: SecretStr | None = None
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])
+    #: Extra Host header names allowed to reach administration when the server
+    #: is not public.  Loopback names and ``server.host`` are always allowed.
+    allowed_hosts: list[str] = Field(default_factory=list)
     max_upload_mb: int = 40
     request_timeout_s: float = 240.0
     tls_cert: str = ""

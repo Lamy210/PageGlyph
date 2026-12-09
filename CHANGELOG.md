@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Security
+
+- Administration endpoints (`/api/v1/config`, `/status`, `/cache/*`,
+  `/diagnostics/*`) now require a trusted `Host` and reject cross-origin or
+  `null` origins, so a web page cannot read configuration, clear the cache or
+  use a DNS-rebinding host against a loopback server.
+- A public server now requires the API token for every request, including
+  loopback-looking requests through a same-host reverse proxy.
+- Outbound page and image fetches validate the connected peer address before
+  reading the body, closing the DNS-rebinding window left by pre-connect
+  resolution. Add `server.allowed_hosts` for additional administration hosts.
+
 ### Fixed
 
 - PDF and other in-memory pages no longer share OCR or rendered-image cache

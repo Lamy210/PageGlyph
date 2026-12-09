@@ -26,7 +26,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pageglyph import __version__
 from pageglyph.api.deps import SettingsDep, WebAuthDep
 from pageglyph.core.lang import NAMES
-from pageglyph.core.netguard import FetchError, validate_public_url
+from pageglyph.core.netguard import FetchError, validate_peer, validate_public_url
 
 log = logging.getLogger(__name__)
 
@@ -138,6 +138,10 @@ async def fetch_html(url: str, settings: Any) -> tuple[str, str]:
             )
             try:
                 async with client.stream("GET", current, headers=headers) as response:
+                    validate_peer(
+                        response.extensions,
+                        allow_private=settings.web.allow_private_fetch,
+                    )
                     if response.is_redirect:
                         location = response.headers.get("location")
                         if not location:

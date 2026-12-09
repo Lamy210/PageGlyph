@@ -23,17 +23,52 @@ The server SHALL implement `GET /v1/models`, `POST /v1/chat/completions`
 - **WHEN** `stream: true` is requested
 - **THEN** the server returns `text/event-stream` chunks and `[DONE]`.
 
-### Requirement: Authentication
+### Requirement: Authentication and administration boundary
 
-Loopback requests SHALL work without a token. Non-loopback requests SHALL
-require a bearer token or `X-PageGlyph-Token` when `server.api_token` is set.
-Public binding without a token SHALL be refused at startup.
+Loopback requests SHALL work without a token only when `server.public` is false.
+A public server SHALL require a bearer token or `X-PageGlyph-Token` for every
+API request, including loopback-looking requests that arrive through a
+same-host reverse proxy. Public binding without a token SHALL be refused at
+startup.
+
+Administration endpoints (`/api/v1/config`, `/api/v1/status`, `/api/v1/cache/*`
+and `/api/v1/diagnostics/*`) SHALL additionally reject requests whose `Host` is
+not a loopback name, `server.host`, or an entry in `server.allowed_hosts` when
+the server is not public. They SHALL reject cross-origin browser requests,
+including `null` origins, unless the origin is loopback, listed in
+`server.cors_origins`, or same-origin. Compatibility endpoints SHALL keep
+accepting extension origins so ImageTrans and the browser extension continue to
+work.
 
 #### Scenario: LAN attacker
 
 - **WHEN** a non-loopback client calls `/v1/translate` without the token
 - **THEN** the response is 401
 - **AND** no OCR or model work is performed.
+
+#### Scenario: public server behind a proxy
+
+- **WHEN** `server.public=true` and the request reaches the server from a
+  loopback proxy address
+- **THEN** the token is still required.
+
+#### Scenario: cross-origin administration
+
+- **WHEN** a page on `https://evil.example` requests `/api/v1/config` or
+  `/api/v1/cache/clear`
+- **THEN** the response is 403
+- **AND** configuration is not disclosed and the cache is not cleared.
+
+#### Scenario: DNS rebinding
+
+- **WHEN** a browser reaches the loopback server with an untrusted `Host`
+- **THEN** administration is rejected even if the peer address is loopback.
+
+#### Scenario: extension compatibility
+
+- **WHEN** the browser extension calls `/api/v1/translate/text` from its
+  `chrome-extension://` origin on a non-public server
+- **THEN** the request is accepted without a token.
 
 ### Requirement: Secret handling
 
@@ -74,14 +109,22 @@ explicit per-request ImageTrans `apis` host. The user-initiated
 cross-origin CORS headers block a direct fetch. It SHALL accept only HTTP(S),
 resolve the host and reject loopback, private, link-local, multicast, reserved
 and unspecified addresses unless `server.allow_private_image_fetch` is enabled,
-re-validate every redirect, cap the redirect count and response size, accept
-only `image/*`, and never log the URL.
+re-validate every redirect, validate the actual connected peer before reading
+the body, cap the redirect count and response size, accept only `image/*`, and
+never log the URL.
 
 #### Scenario: private address
 
 - **WHEN** a client submits `http://127.0.0.1/secret.png`
 - **THEN** the response is 403
 - **AND** no request is made to the address.
+
+#### Scenario: DNS rebinding during fetch
+
+- **WHEN** a host passes the pre-connect check but the connected peer is a
+  private address
+- **THEN** the fetch is aborted before the response body is read
+- **AND** the response is 403.
 
 #### Scenario: oversize image
 
