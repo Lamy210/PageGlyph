@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Visible progress for long operations: a toolbar spinner with elapsed seconds
+  and a progress bar, a reader progress bar with an activity line and compact
+  event log, a per-page "OCR + translation Ns" overlay, and image/background/
+  canvas/SVG stage labels.
+
+### Fixed
+
+- Translate visible no longer queues every page before lazy images have layout;
+  it prefetches only the first few pages until the page heights are known.
+- Reader completion logging no longer fails on an undefined formatter (the page
+  was translated but marked as failed).
+
 ## [0.1.15] — 2026-12-09
 
 ### Fixed

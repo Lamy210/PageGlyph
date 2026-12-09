@@ -22,10 +22,14 @@
         <button id="translate" type="button" class="primary">Translate</button>
         <button id="original" type="button">Original</button>
         <button id="cancel" type="button" class="danger" hidden>Cancel</button>
-        <span id="status" class="status" aria-live="polite">Ready</span>
+        <span class="statusWrap">
+          <span id="statusSpinner" class="spinner" hidden></span>
+          <span id="status" class="status" aria-live="polite">Ready</span>
+        </span>
         <button id="panelToggle" type="button" title="Settings" aria-label="Settings">⚙</button>
       </div>
     </header>
+    <div id="toolbarProgress" class="toolbarTrack" hidden><div id="toolbarProgressBar" class="progressBar"></div></div>
 
     <main>
       <section id="reader" class="reader" hidden aria-label="Manga chapter reader">
@@ -57,6 +61,15 @@
             <span id="readerStatus" class="readerStatus" aria-live="polite"></span>
           </div>
         </div>
+        <div class="readerProgressRow">
+          <div class="progressTrack"><div id="readerProgressBar" class="progressBar"></div></div>
+          <span class="readerActivity">
+            <span id="readerSpinner" class="spinner" hidden></span>
+            <span id="readerActivityText">Idle</span>
+          </span>
+          <button id="readerLogToggle" type="button">Activity</button>
+        </div>
+        <div id="readerLog" class="readerLog" hidden><pre id="readerLogLines"></pre></div>
         <div id="readerPages" class="readerPages"></div>
         <div id="readerList" class="readerList" hidden>
           <div class="readerListBar">

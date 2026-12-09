@@ -37,6 +37,7 @@
     engine: null,
     engineLoading: null,
     toastTimer: null,
+    busy: { timer: null, started: 0, done: 0, total: 0, label: "" },
     reader: {
       active: false,
       chapterId: "",
@@ -52,6 +53,8 @@
       order: [],
       currentIndex: 0,
       scrollBound: false,
+      progress: { timer: null, started: 0, activeIndex: -1 },
+      log: [],
       mode: "chapter",
       mangaId: "",
       list: null,
@@ -103,10 +106,48 @@
     state.toastTimer = setTimeout(() => (element.hidden = true), 5000);
   }
 
-  function setStatus(text, kind) {
-    const element = $("status");
-    element.textContent = text;
-    element.dataset.kind = kind || "";
+  function setStatus(text, kind, busy) {
+    $("status").textContent = text;
+    $("status").dataset.kind = kind || "";
+    $("statusSpinner").hidden = !busy;
+  }
+
+  function startBusy(label) {
+    if (state.busy.timer) clearInterval(state.busy.timer);
+    state.busy.started = Date.now();
+    state.busy.label = label;
+    state.busy.done = 0;
+    state.busy.total = 0;
+    $("toolbarProgress").hidden = false;
+    $("toolbarProgressBar").style.width = "4%";
+    setStatus(`${label}… 0s`, "", true);
+    state.busy.timer = setInterval(() => {
+      const elapsed = Math.round((Date.now() - state.busy.started) / 1000);
+      const progress = state.busy.total ? ` (${state.busy.done}/${state.busy.total})` : "";
+      setStatus(`${state.busy.label}… ${elapsed}s${progress}`, "", true);
+    }, 1000);
+  }
+
+  function updateBusy(done, total, label) {
+    if (label) state.busy.label = label;
+    state.busy.done = done || 0;
+    state.busy.total = total || 0;
+    $("toolbarProgressBar").style.width = state.busy.total
+      ? `${Math.max(4, Math.min(100, Math.round((state.busy.done / state.busy.total) * 100)))}%`
+      : "35%";
+    const elapsed = Math.round((Date.now() - state.busy.started) / 1000);
+    const progress = state.busy.total ? ` (${state.busy.done}/${state.busy.total})` : "";
+    setStatus(`${state.busy.label}… ${elapsed}s${progress}`, "", true);
+  }
+
+  function stopBusy(text, kind) {
+    if (state.busy.timer) {
+      clearInterval(state.busy.timer);
+      state.busy.timer = null;
+    }
+    $("toolbarProgress").hidden = true;
+    $("toolbarProgressBar").style.width = "0%";
+    setStatus(text || "Ready", kind || "", false);
   }
 
   function normalizeUrl(value) {
@@ -151,6 +192,10 @@
     }
   }
 
+  function formatMs(value) {
+    return value == null ? "—" : `${Math.round(Number(value))} ms`;
+  }
+
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, (character) => ({
       "&": "&amp;",
@@ -186,6 +231,7 @@
     $("cancel").hidden = true;
     const chapterId = parseMangaDexChapter(normalized);
     if (chapterId) {
+      stopBusy("Loading…");
       frame.removeAttribute("src");
       frame.hidden = true;
       openReader(chapterId);
@@ -194,6 +240,7 @@
     }
     const mangaId = parseMangaDexManga(normalized);
     if (mangaId) {
+      stopBusy("Loading…");
       frame.removeAttribute("src");
       frame.hidden = true;
       openManga(mangaId);
@@ -202,7 +249,7 @@
     }
     closeReader();
     frame.hidden = false;
-    setStatus("Loading…");
+    stopBusy("Loading…");
     const loadId = ++state.loadId;
     ensureSession().finally(() => {
       if (state.loadId === loadId) {
@@ -240,7 +287,8 @@
       state.reader.auto = true;
       if (!state.reader.controller) state.reader.controller = new AbortController();
       queueVisiblePages();
-      setStatus("Translating…");
+      readerLog("Translate visible requested");
+      setReaderActivity("Queued…", true);
       $("cancel").hidden = false;
       return;
     }
@@ -250,7 +298,7 @@
     }
     state.cancelled = false;
     send("pg-translate");
-    setStatus("Translating…");
+    startBusy("Translating");
     $("cancel").hidden = false;
   }
 
@@ -264,7 +312,7 @@
       return;
     }
     send("pg-revert");
-    setStatus("Original");
+    stopBusy("Original");
     $("cancel").hidden = true;
   }
 
@@ -279,7 +327,7 @@
     }
     state.cancelled = true;
     send("pg-cancel");
-    setStatus("Cancelled");
+    stopBusy("Cancelled");
     $("cancel").hidden = true;
   }
 
@@ -492,6 +540,61 @@
     return `/web/manga/mangadex/${kind}/${state.reader.chapterId}/${index}`;
   }
 
+  function readerLog(message) {
+    const line = `[${new Date().toLocaleTimeString()}] ${message}`;
+    state.reader.log.push(line);
+    if (state.reader.log.length > 80) state.reader.log.shift();
+    $("readerLogLines").textContent = state.reader.log.join("\n");
+    $("readerLog").scrollTop = $("readerLog").scrollHeight;
+  }
+
+  function setReaderActivity(text, busy) {
+    $("readerActivityText").textContent = text;
+    $("readerSpinner").hidden = !busy;
+    setStatus(text, "", busy);
+  }
+
+  function setReaderProgress(done, total, busy) {
+    const bar = $("readerProgressBar");
+    if (total > 0) {
+      bar.classList.remove("indeterminate");
+      const percent = Math.round((done / total) * 100);
+      bar.style.width = `${Math.max(busy ? 4 : 0, Math.min(100, percent))}%`;
+      bar.classList.toggle("working", Boolean(busy));
+    } else if (busy) {
+      bar.classList.add("indeterminate");
+    } else {
+      bar.classList.remove("indeterminate");
+      bar.classList.remove("working");
+      bar.style.width = "0";
+    }
+  }
+
+  function startReaderTimer() {
+    stopReaderTimer();
+    state.reader.progress.started = Date.now();
+    state.reader.progress.timer = setInterval(() => {
+      if (!state.reader.active) return;
+      const elapsed = Math.round((Date.now() - state.reader.progress.started) / 1000);
+      const index = state.reader.progress.activeIndex;
+      const page = state.reader.pages[index];
+      const queued = state.reader.queue.length;
+      const label = page
+        ? `Page ${index + 1} · OCR + translation · ${elapsed}s${queued ? ` · ${queued} queued` : ""}`
+        : `Working · ${elapsed}s`;
+      setReaderActivity(label, true);
+      const elapsedEl = page && page.figure.querySelector(".pageLoading .elapsed");
+      if (elapsedEl) elapsedEl.textContent = `${elapsed}s`;
+    }, 1000);
+  }
+
+  function stopReaderTimer() {
+    if (state.reader.progress.timer) {
+      clearInterval(state.reader.progress.timer);
+      state.reader.progress.timer = null;
+    }
+  }
+
   async function openReader(chapterId) {
     closeReader();
     state.reader.active = true;
@@ -510,6 +613,12 @@
     $("readerStatus").textContent = "";
     $("readerPageCount").textContent = "";
     $("readerPage").value = "1";
+    state.reader.log = [];
+    $("readerLogLines").textContent = "";
+    $("readerLog").hidden = true;
+    setReaderProgress(0, 0, true);
+    setReaderActivity("Loading chapter…", true);
+    readerLog("Loading chapter…");
     state.reader.neighbors = { previous: null, next: null };
     $("readerPrev").disabled = true;
     $("readerNext").disabled = true;
@@ -535,13 +644,21 @@
       }
       setStatus(`${data.pageCount} pages`);
       updateReaderProgress();
+      setReaderProgress(0, data.pageCount, false);
+      setReaderActivity(
+        `${data.pageCount} pages · ${data.originalLanguage || "auto"}`,
+        false
+      );
+      readerLog(`Loaded "${data.title || "chapter"}" (${data.pageCount} pages)`);
       loadNeighbors(chapterId).catch(() => {});
       if (state.settings.autoTranslate) {
         state.reader.auto = true;
         setTimeout(queueVisiblePages, 150);
       }
     } catch (error) {
-      setStatus("Chapter failed", "error");
+      setReaderActivity("Chapter failed", false);
+      setReaderProgress(0, 0, false);
+      readerLog(`Chapter failed: ${error.message || error}`);
       $("readerPages").innerHTML = `<p class="readerError">${escapeHtml(
         String(error.message || error)
       )}</p>`;
@@ -564,7 +681,12 @@
     $("readerSub").textContent = "";
     $("readerListStatus").textContent = "";
     $("readerChapters").innerHTML = "";
-    setStatus("Loading chapters…");
+    state.reader.log = [];
+    $("readerLogLines").textContent = "";
+    $("readerLog").hidden = true;
+    setReaderProgress(0, 0, true);
+    setReaderActivity("Loading chapters…", true);
+    readerLog("Loading chapter list…");
     try {
       const response = await fetch(
         `/web/manga/mangadex/manga/${mangaId}?lang=${encodeURIComponent(state.reader.listLang)}`,
@@ -578,7 +700,9 @@
       state.reader.list = data;
       renderChapterList(data);
     } catch (error) {
-      setStatus("Chapter list failed", "error");
+      setReaderActivity("Chapter list failed", false);
+      setReaderProgress(0, 0, false);
+      readerLog(`Chapter list failed: ${error.message || error}`);
       $("readerChapters").innerHTML = `<p class="readerError">${escapeHtml(
         String(error.message || error)
       )}</p>`;
@@ -620,7 +744,9 @@
       );
       container.appendChild(button);
     }
-    setStatus(`${data.chapterCount} chapters`);
+    setReaderProgress(0, data.chapterCount, false);
+    setReaderActivity(`${data.chapterCount} chapters · ${language}`, false);
+    readerLog(`Loaded "${data.title || "MangaDex"}" (${data.chapterCount} chapters, ${language})`);
   }
 
   function renderReader(data) {
@@ -640,6 +766,7 @@
     state.reader.translated = 0;
     state.reader.order = [];
     state.reader.currentIndex = 0;
+    state.reader.progress.activeIndex = -1;
     $("readerPageCount").textContent = `/ ${data.pageCount}`;
     $("readerPage").max = String(data.pageCount);
     $("readerPage").value = "1";
@@ -647,7 +774,7 @@
       (entries) => {
         for (const entry of entries) {
           const index = Number(entry.target.dataset.index);
-          if (entry.isIntersecting) {
+          if (entry.isIntersecting && entry.boundingClientRect.height > 20) {
             entry.target.dataset.visible = "1";
             if (state.reader.auto) {
               enqueuePage(index);
@@ -681,7 +808,11 @@
       toggle.textContent = "Translate";
       toggle.title = "Translate this page or toggle original / translation";
       toggle.addEventListener("click", () => togglePage(state.reader.pages[index]));
-      figure.append(img, badge, toggle);
+      const loader = document.createElement("div");
+      loader.className = "pageLoading";
+      loader.innerHTML =
+        '<span class="spinner"></span><span>OCR + translation <b class="elapsed">0s</b></span>';
+      figure.append(img, loader, badge, toggle);
       container.appendChild(figure);
       const page = {
         index,
@@ -793,6 +924,10 @@
       state.reader.running += 1;
       translatePage(page).finally(() => {
         state.reader.running -= 1;
+        if (state.reader.running === 0 && state.reader.queue.length === 0) {
+          stopReaderTimer();
+          updateReaderProgress();
+        }
         pumpReader();
       });
     }
@@ -801,9 +936,16 @@
   async function translatePage(page) {
     if (!state.reader.active) return;
     const chapterId = state.reader.chapterId;
+    const started = Date.now();
+    state.reader.progress.activeIndex = page.index;
     page.state = "loading";
     page.figure.dataset.state = "loading";
     page.badge.textContent = "…";
+    const elapsedEl = page.figure.querySelector(".pageLoading .elapsed");
+    if (elapsedEl) elapsedEl.textContent = "0s";
+    startReaderTimer();
+    setReaderActivity(`Page ${page.index + 1} · OCR + translation…`, true);
+    readerLog(`Page ${page.index + 1}: translating`);
     if (!state.reader.controller) state.reader.controller = new AbortController();
     const params = new URLSearchParams({
       sourceLang: state.settings.sourceLang,
@@ -849,17 +991,41 @@
       state.reader.translated += 1;
       state.reader.order.push(page.index);
       evictOldTranslations();
+      stopReaderTimer();
+      const elapsed = Math.round((Date.now() - started) / 1000);
+      const timings = (meta && meta.timings) || {};
+      setReaderActivity(
+        `Page ${page.index + 1}: translated in ${elapsed}s`,
+        false
+      );
+      readerLog(
+        `Page ${page.index + 1}: done in ${elapsed}s ` +
+          `(OCR ${formatMs(timings.ocr_ms)} / translate ${formatMs(timings.translate_ms)} / ` +
+          `render ${formatMs(timings.render_ms)}), groups ${(meta && meta.groups) ?? "?"}`
+      );
+      setReaderProgress(
+        state.reader.translated,
+        state.reader.pages.length,
+        false
+      );
     } catch (error) {
       if (error.name === "AbortError") {
         page.state = "idle";
         page.figure.dataset.state = "idle";
         page.badge.textContent = String(page.index + 1);
         page.toggle.textContent = "Translate";
+        stopReaderTimer();
+        setReaderActivity("Cancelled", false);
+        readerLog(`Page ${page.index + 1}: cancelled`);
       } else {
         page.state = "error";
         page.figure.dataset.state = "error";
         page.badge.textContent = "!";
         page.toggle.textContent = "Retry";
+        stopReaderTimer();
+        setReaderActivity(`Page ${page.index + 1} failed`, false);
+        readerLog(`Page ${page.index + 1}: failed — ${error.message}`);
+        $("readerLog").hidden = false;
         toast(`Page ${page.index + 1}: ${error.message}`, true);
       }
     }
@@ -868,9 +1034,8 @@
   function updateReaderProgress() {
     const total = state.reader.pages.length;
     if (!total) return;
-    const text = `${state.reader.translated} / ${total} translated`;
-    $("readerStatus").textContent = text;
-    setStatus(text);
+    $("readerStatus").textContent = `${state.reader.translated} / ${total} translated`;
+    setReaderProgress(state.reader.translated, total, false);
   }
 
   function togglePage(page) {
@@ -901,7 +1066,9 @@
       page.img.src = page.original;
       page.toggle.textContent = "Original";
     }
-    setStatus("Original");
+    stopReaderTimer();
+    setReaderActivity("Original", false);
+    readerLog("Showing original");
   }
 
   function showAllTranslated() {
@@ -911,6 +1078,8 @@
       page.img.src = page.translated;
       page.toggle.textContent = "Translated";
     }
+    setReaderActivity("Showing translations", false);
+    readerLog("Showing translations");
   }
 
   function cancelReader() {
@@ -927,7 +1096,10 @@
         page.badge.textContent = String(page.index + 1);
       }
     }
-    setStatus("Cancelled");
+    stopReaderTimer();
+    setReaderActivity("Cancelled", false);
+    readerLog("Cancelled");
+    setReaderProgress(state.reader.translated, state.reader.pages.length, false);
   }
 
   function retranslateReader() {
@@ -947,6 +1119,9 @@
     state.reader.translated = 0;
     state.reader.order = [];
     updateReaderProgress();
+    readerLog("Re-translate requested");
+    setReaderProgress(0, state.reader.pages.length, true);
+    setReaderActivity("Re-translating…", true);
     state.reader.auto = true;
     state.reader.controller = new AbortController();
     queueVisiblePages();
@@ -959,6 +1134,7 @@
     let first = -1;
     state.reader.pages.forEach((page, index) => {
       const rect = page.figure.getBoundingClientRect();
+      if (rect.height < 20) return;
       if (rect.bottom > container.top - 1200 && rect.top < container.bottom + 1200) {
         if (first < 0) first = index;
         enqueuePage(index);
@@ -967,6 +1143,11 @@
     if (first >= 0) {
       enqueuePage(first + 1);
       enqueuePage(first + 2);
+    } else {
+      // Before lazy images have layout, prefetch only the first few pages.
+      for (let index = 0; index < Math.min(3, state.reader.pages.length); index += 1) {
+        enqueuePage(index);
+      }
     }
   }
 
@@ -997,6 +1178,12 @@
     state.reader.mangaId = "";
     state.reader.list = null;
     state.reader.listLang = "en";
+    stopReaderTimer();
+    state.reader.log = [];
+    $("readerLogLines").textContent = "";
+    $("readerLog").hidden = true;
+    setReaderProgress(0, 0, false);
+    setReaderActivity("Idle", false);
     $("readerPrev").disabled = true;
     $("readerNext").disabled = true;
     $("readerChaptersButton").hidden = true;
@@ -1025,24 +1212,34 @@
           }
         }
         send("pg-configure", { settings: bridgeSettings() });
-        setStatus("Ready");
+        stopBusy("Ready");
         if (state.settings.autoTranslate) translate();
         break;
-      case "pg-status":
-        if (data.stage === "translate" && data.total) {
-          setStatus(`Translating ${data.done}/${data.total}`);
-        } else if (data.stage === "starting") {
-          setStatus("Translating…");
+      case "pg-status": {
+        const labels = {
+          translate: "Translating text",
+          images: "Translating images",
+          backgrounds: "Translating backgrounds",
+          canvas: "Translating canvas",
+          svg: "Translating SVG",
+        };
+        if (data.stage === "starting") {
+          if (!state.busy.timer) startBusy("Translating");
+          else updateBusy(0, 0, "Translating");
+        } else if (labels[data.stage]) {
+          if (!state.busy.timer) startBusy(labels[data.stage]);
+          else updateBusy(data.done, data.total, labels[data.stage]);
         } else if (data.stage === "done") {
-          setStatus("Translated");
+          stopBusy("Translated");
         } else if (data.stage === "cancelled") {
-          setStatus("Cancelled");
+          stopBusy("Cancelled");
         } else if (data.stage === "error") {
-          setStatus(data.text || "Translation failed", "error");
+          stopBusy(data.text || "Translation failed", "error");
         } else if (data.stage === "original") {
-          setStatus("Original");
+          stopBusy("Original");
         }
         break;
+      }
       case "pg-request-text":
         handleTextRequest(data);
         break;
@@ -1056,13 +1253,11 @@
         $("url").value = data.url;
         break;
       case "pg-finished":
-        setStatus(
-          `Translated ${data.texts || 0} text, ${data.images || 0} images`
-        );
+        stopBusy(`Translated ${data.texts || 0} text, ${data.images || 0} images`);
         $("cancel").hidden = true;
         break;
       case "pg-reverted":
-        setStatus("Original");
+        stopBusy("Original");
         break;
       default:
         break;
@@ -1106,6 +1301,10 @@
   $("readerTranslate").addEventListener("click", translate);
   $("readerOriginal").addEventListener("click", revert);
   $("readerTranslated").addEventListener("click", showAllTranslated);
+  $("readerLogToggle").addEventListener("click", () => {
+    $("readerLog").hidden = !$("readerLog").hidden;
+    if (!$("readerLog").hidden) $("readerLog").scrollTop = $("readerLog").scrollHeight;
+  });
   $("readerChaptersButton").addEventListener("click", () => {
     if (state.reader.mode !== "chapter" || !state.reader.mangaId) return;
     openManga(
