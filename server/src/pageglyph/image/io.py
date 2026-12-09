@@ -68,6 +68,15 @@ class DecodedImage:
             hasher.update(b"pixels\0")
             hasher.update(f"{self.width}x{self.height}:{self.image.mode}".encode())
             hasher.update(b"\0")
+            if self.image.mode == "P":
+                palette = self.image.getpalette()
+                if palette:
+                    hasher.update(bytes(palette))
+                    hasher.update(b"\0")
+            transparency = self.image.info.get("transparency")
+            if transparency is not None:
+                hasher.update(repr(transparency).encode())
+                hasher.update(b"\0")
             hasher.update(self.image.tobytes())
         return hasher.hexdigest()
 

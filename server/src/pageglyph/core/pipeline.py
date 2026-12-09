@@ -119,21 +119,22 @@ class Pipeline:
     ) -> OcrResult:
         languages = ocr_languages_for(source_lang, self.settings.ocr.languages)
         use_cache = self.settings.ocr.cache if cache is None else cache
-        key = digest(
-            "ocr2",
-            decoded.content_digest,
-            self.ocr.name,
-            ",".join(languages),
-            self.settings.ocr.max_side,
-            self.settings.ocr.min_score,
-            self.settings.ocr.rapidocr_lang,
-        )
+        key: str | None = None
         if use_cache and self.cache.enabled:
+            key = digest(
+                "ocr2",
+                decoded.content_digest,
+                self.ocr.name,
+                ",".join(languages),
+                self.settings.ocr.max_side,
+                self.settings.ocr.min_score,
+                self.settings.ocr.rapidocr_lang,
+            )
             cached = self.cache.get_ocr(key)
             if cached is not None:
                 return cached
         result = self.ocr.recognize(decoded.image, languages, max_side=self.settings.ocr.max_side)
-        if use_cache and self.cache.enabled:
+        if key is not None:
             self.cache.put_ocr(key, result)
         return result
 
@@ -183,7 +184,7 @@ class Pipeline:
                     glossary=self._glossary,
                 )
             )
-            produced = dict(zip(missing, result.texts, strict=False))
+            produced = dict(zip(missing, result.texts, strict=True))
             if use_cache and self.cache.enabled:
                 self.cache.put_translations(
                     translator.name,
@@ -242,22 +243,23 @@ class Pipeline:
             active_translator = translator or self.translator
         except Exception:
             active_translator = None
-        render_key = digest(
-            "render2",
-            __version__,
-            decoded.content_digest,
-            source,
-            target,
-            active_translator.name if active_translator else "",
-            active_translator.model if active_translator else "",
-            template,
-            digest("context", context_note),
-            self._glossary_variant,
-            json.dumps(self.settings.image.model_dump(), sort_keys=True),
-            json.dumps(self.settings.ocr.model_dump(), sort_keys=True),
-        )
+        render_key: str | None = None
         report("cache")
         if self.cache.enabled and not no_cache:
+            render_key = digest(
+                "render2",
+                __version__,
+                decoded.content_digest,
+                source,
+                target,
+                active_translator.name if active_translator else "",
+                active_translator.model if active_translator else "",
+                template,
+                digest("context", context_note),
+                self._glossary_variant,
+                json.dumps(self.settings.image.model_dump(), sort_keys=True),
+                json.dumps(self.settings.ocr.model_dump(), sort_keys=True),
+            )
             cached = self.cache.get_image(render_key)
             if cached is not None and cached[2]:
                 image_bytes, media_type, meta_raw = cached
@@ -383,7 +385,7 @@ class Pipeline:
                 "render_ms": round(render_ms, 1),
             },
         )
-        if image_bytes and self.cache.enabled and not no_cache:
+        if image_bytes and render_key is not None:
             self.cache.put_image(
                 render_key,
                 image_bytes,

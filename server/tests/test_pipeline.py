@@ -260,13 +260,25 @@ def test_render_cache_distinguishes_raw_less_images(pipeline):
 
 
 def test_render_cache_hits_for_identical_pixels(pipeline):
-    page = _raw_less_image("white")
-
-    first = pipeline.translate_image(page, source_lang="ja", target_lang="en")
-    second = pipeline.translate_image(page, source_lang="ja", target_lang="en")
+    first = pipeline.translate_image(_raw_less_image("white"), source_lang="ja", target_lang="en")
+    second = pipeline.translate_image(_raw_less_image("white"), source_lang="ja", target_lang="en")
 
     assert first.cached is False
     assert second.cached is True
+
+
+def test_content_digest_includes_palette():
+    first = Image.new("P", (16, 16), 0)
+    first.putpalette([0, 0, 0] * 256)
+    second = Image.new("P", (16, 16), 0)
+    second.putpalette([255, 0, 0] * 256)
+
+    def wrap(image: Image.Image) -> DecodedImage:
+        return DecodedImage(image=image, raw=b"", media_type="image/png", width=16, height=16)
+
+    # Palette indices alone are not enough identity: two palettes can differ
+    # while the index buffer is identical.
+    assert wrap(first).content_digest != wrap(second).content_digest
 
 
 def test_translate_texts_does_not_cache_invalid_batch(pipeline):
