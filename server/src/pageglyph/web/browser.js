@@ -28,6 +28,7 @@
     token: sessionStorage.getItem("pageglyph.web.token") || "",
     history: [],
     index: -1,
+    loadId: 0,
     current: "",
     nonce: "",
     ready: false,
@@ -67,6 +68,19 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.settings));
     } catch (_) {
       /* private mode */
+    }
+  }
+
+  async function ensureSession() {
+    if (!state.token) return;
+    try {
+      await fetch("/web/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: state.token }),
+      });
+    } catch (_) {
+      /* the proxy request will report an auth failure */
     }
   }
 
@@ -166,7 +180,12 @@
     closeReader();
     frame.hidden = false;
     setStatus("Loading…");
-    frame.src = `/web/proxy?url=${encodeURIComponent(normalized)}`;
+    const loadId = ++state.loadId;
+    ensureSession().finally(() => {
+      if (state.loadId === loadId) {
+        frame.src = `/web/proxy?url=${encodeURIComponent(normalized)}`;
+      }
+    });
     updateNav();
   }
 
@@ -443,6 +462,7 @@
     closeReader();
     state.reader.active = true;
     state.reader.chapterId = chapterId;
+    await ensureSession();
     frame.hidden = true;
     $("reader").hidden = false;
     $("readerPages").innerHTML = "";
@@ -872,6 +892,13 @@
       case "pg-ready":
         state.nonce = String(data.nonce || "");
         state.ready = true;
+        if (data.url) {
+          state.current = data.url;
+          $("url").value = data.url;
+          if (state.index >= 0 && state.history[state.index] !== data.url) {
+            state.history[state.index] = data.url;
+          }
+        }
         send("pg-configure", { settings: bridgeSettings() });
         setStatus("Ready");
         if (state.settings.autoTranslate) translate();

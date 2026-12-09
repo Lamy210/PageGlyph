@@ -34,6 +34,10 @@ def sniff_image_type(data: bytes) -> str | None:
         return "image/webp"
     if len(data) >= 12 and data[4:8] == b"ftyp" and data[8:12] in {b"avif", b"avis"}:
         return "image/avif"
+    if data.startswith(b"BM"):
+        return "image/bmp"
+    if data.startswith((b"II*\x00", b"MM\x00*")):
+        return "image/tiff"
     return None
 
 

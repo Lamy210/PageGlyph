@@ -85,8 +85,11 @@ server (RapidOCR / Apple Vision).
 - Sandbox without same-origin; nonce-validated `postMessage`.
 - The proxy response carries `Cache-Control: no-store` and `Referrer-Policy:
   no-referrer`.
-- API token: the shell can set an HttpOnly `pageglyph_web` cookie via
-  `POST /web/session`; the token is not placed in the iframe URL.
+- API token: the shell sets an HttpOnly `pageglyph_web` cookie via
+  `POST /web/session` before loading a page or chapter, so iframe images and
+  proxy requests work without putting the token in the iframe URL.
+- Legacy encodings: the proxy prefers the page's `<meta charset>` (for example
+  Shift-JIS) before the HTTP header, then UTF-8.
 - No telemetry and no external API calls for translation by default.
 
 ## Limitations

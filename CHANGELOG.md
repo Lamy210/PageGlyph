@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- The web proxy decodes HTML with the page's `<meta charset>` before the HTTP
+  header, so Shift-JIS and other legacy Japanese pages no longer turn into
+  mojibake.
+- The shell creates the `/web` session cookie before loading the proxy or a
+  chapter, so token-protected deployments can load iframe pages and original
+  images.
+- The URL bar and current history entry update to the final URL after a proxy
+  redirect.
+- MangaDex metadata parsing tolerates a missing or non-object title map.
+- Image type sniffing also recognises BMP and TIFF when the CDN omits
+  `Content-Type`.
+
 ## [0.1.12] — 2026-12-09
 
 ### Fixed
