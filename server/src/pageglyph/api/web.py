@@ -128,7 +128,9 @@ async def fetch_html(url: str, settings: Any) -> tuple[str, str]:
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.8",
     }
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+    async with httpx.AsyncClient(
+        timeout=timeout, follow_redirects=False, trust_env=False
+    ) as client:
         current = url
         for _ in range(max(1, settings.web.max_redirects) + 1):
             await asyncio.to_thread(

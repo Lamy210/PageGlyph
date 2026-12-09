@@ -136,6 +136,8 @@ class Pipeline:
                 self.settings.ocr.max_side,
                 self.settings.ocr.min_score,
                 self.settings.ocr.rapidocr_lang,
+                self.settings.ocr.line_reocr,
+                self.settings.ocr.vertical,
             )
             cached = self.cache.get_ocr(key)
             if cached is not None:
@@ -159,12 +161,15 @@ class Pipeline:
         context: str = "",
         use_cache: bool = True,
         cancel_event: threading.Event | None = None,
+        glossary: dict[str, str] | None = None,
     ) -> tuple[list[str], Translator, bool]:
         translator = translator or self.translator
         source = normalize(source_lang) if source_lang else "auto"
         target = normalize(target_lang or self.settings.translate.target_lang)
         if not texts:
             return [], translator, False
+        effective_glossary = glossary if glossary is not None else self._glossary
+        variant = self._cache_variant(context, effective_glossary)
         if source == "auto":
             guessed = detect(" ".join(texts))
             if guessed not in {"auto", "unknown"}:
@@ -177,7 +182,7 @@ class Pipeline:
                 source,
                 target,
                 texts,
-                variant=self._cache_variant(context),
+                variant=variant,
             )
         missing: list[str] = []
         seen: set[str] = set()
@@ -193,7 +198,7 @@ class Pipeline:
                         source_lang=source,
                         target_lang=target,
                         context=context,
-                        glossary=self._glossary,
+                        glossary=effective_glossary,
                     )
                 )
             produced = dict(zip(missing, result.texts, strict=True))
@@ -204,7 +209,7 @@ class Pipeline:
                     source,
                     target,
                     produced,
-                    variant=self._cache_variant(context),
+                    variant=variant,
                 )
             cached.update(produced)
         return [cached.get(text, text) for text in texts], translator, bool(missing)
@@ -258,7 +263,7 @@ class Pipeline:
         fmt = output_format or self.settings.image.output_format
         render_key: str | None = None
         report("cache")
-        if self.cache.enabled and not no_cache:
+        if self.cache.enabled and self.settings.cache.store_images and not no_cache:
             render_key = digest(
                 "render2",
                 __version__,
@@ -270,6 +275,7 @@ class Pipeline:
                 template,
                 digest("context", context_note),
                 self._glossary_variant,
+                self._translation_variant(),
                 fmt,
                 json.dumps(self.settings.image.model_dump(), sort_keys=True),
                 json.dumps(self.settings.ocr.model_dump(), sort_keys=True),
@@ -481,8 +487,29 @@ class Pipeline:
             "targetLang": target,
         }
 
-    def _cache_variant(self, context: str) -> str:
-        return self._glossary_variant + ":" + digest("context", context)[:16]
+    def _translation_variant(self) -> str:
+        settings = self.settings.translate
+        return digest(
+            "translate",
+            settings.model_revision,
+            settings.temperature,
+            settings.max_tokens,
+            settings.batch_size,
+            settings.strategy,
+            settings.json_mode,
+            settings.page_context,
+        )
+
+    def _cache_variant(self, context: str, glossary: dict[str, str] | None = None) -> str:
+        glossary_variant = digest(
+            "glossary",
+            json.dumps(
+                glossary if glossary is not None else self._glossary,
+                sort_keys=True,
+                ensure_ascii=False,
+            ),
+        )
+        return glossary_variant + ":" + digest("context", context, self._translation_variant())[:16]
 
     def _context_note(self, template: str, explicit: str) -> str:
         notes: list[str] = []
@@ -511,7 +538,11 @@ class Pipeline:
 
     # -- ImageTrans per-request config ---------------------------------
     def translator_for_request(self, apis: str | None) -> Translator | None:
-        return translator_from_imagetrans_apis(apis, self.settings.translate)
+        return translator_from_imagetrans_apis(
+            apis,
+            self.settings.translate,
+            allow_private=not self.settings.server.public,
+        )
 
     def close(self) -> None:
         self.cache.close()

@@ -70,6 +70,37 @@ work.
   `chrome-extension://` origin on a non-public server
 - **THEN** the request is accepted without a token.
 
+#### Scenario: public ImageTrans through a proxy
+
+- **WHEN** `server.public=true` and `/translate` arrives from a loopback proxy
+  address without the token
+- **THEN** the response is unauthorized.
+
+#### Scenario: local file path on a public server
+
+- **WHEN** a public server receives `src=/path/on/server` or `/v1/ocr` with a
+  local file path
+- **THEN** the request is rejected without reading the file.
+
+### Requirement: Request body limits
+
+The server SHALL reject request bodies larger than `server.max_upload_mb` plus a
+small multipart overhead before a route reads or decodes them. It SHALL check
+`Content-Length` and also count streamed bytes so omitting the header does not
+bypass the limit.
+
+#### Scenario: chunked oversize upload
+
+- **WHEN** a client streams a body above the limit without `Content-Length`
+- **THEN** the response is 413
+- **AND** no route receives the complete body.
+
+#### Scenario: oversize JSON image
+
+- **WHEN** a base64 image body exceeds the limit
+- **THEN** the response is 413
+- **AND** no image decode is attempted.
+
 ### Requirement: Secret handling
 
 API keys SHALL be read from environment or config, SHALL be redacted from
@@ -107,11 +138,12 @@ explicit per-request ImageTrans `apis` host. The user-initiated
 
 `POST /api/v1/fetch-image` SHALL fetch an image for the browser extension when
 cross-origin CORS headers block a direct fetch. It SHALL accept only HTTP(S),
-resolve the host and reject loopback, private, link-local, multicast, reserved
-and unspecified addresses unless `server.allow_private_image_fetch` is enabled,
-re-validate every redirect, validate the actual connected peer before reading
-the body, cap the redirect count and response size, accept only `image/*`, and
-never log the URL.
+resolve the host and reject loopback, private, link-local, multicast, reserved,
+CGNAT (including `100.64.0.0/10`) and unspecified addresses unless
+`server.allow_private_image_fetch` is enabled, re-validate every redirect,
+validate the actual connected peer before reading the body, cap the redirect
+count and response size, accept only `image/*`, and never log the URL. Outbound
+clients SHALL NOT inherit `HTTP(S)_PROXY` from the environment.
 
 #### Scenario: private address
 

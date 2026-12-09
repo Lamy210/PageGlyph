@@ -28,14 +28,9 @@ def blocked_address(address: str) -> bool:
         ip = ipaddress.ip_address(address.split("%", 1)[0])
     except ValueError:
         return True
-    return (
-        ip.is_private
-        or ip.is_loopback
-        or ip.is_link_local
-        or ip.is_multicast
-        or ip.is_reserved
-        or ip.is_unspecified
-    )
+    # ``is_global`` covers CGNAT (100.64.0.0/10, including cloud metadata
+    # 100.100.100.200), documentation, reserved and other non-public ranges.
+    return not ip.is_global
 
 
 def validate_public_url(

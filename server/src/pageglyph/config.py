@@ -97,6 +97,9 @@ class TranslateSettings(BaseModel):
     base_url: str = ""
     api_key: SecretStr | None = None
     model: str = ""
+    #: Operator-managed revision.  Bump it when replacing weights behind the
+    #: same model name; it invalidates translation and render cache entries.
+    model_revision: str = ""
     #: Local-only by default. Setting an external base URL requires opt-in.
     allow_external: bool = False
     timeout_s: float = 120.0
@@ -155,8 +158,8 @@ class CacheSettings(BaseModel):
     #: Cache translated text and OCR; rendered images are cached separately.
     store_images: bool = True
     #: Per-table entry caps; 0 means unlimited.  Oldest entries are evicted.
-    max_ocr_entries: int = 0
-    max_image_entries: int = 0
+    max_ocr_entries: int = 20_000
+    max_image_entries: int = 2_000
 
 
 class PdfSettings(BaseModel):
@@ -164,6 +167,15 @@ class PdfSettings(BaseModel):
     max_pages: int = 100
     #: Longest output side per rendered page.
     max_side: int = 3000
+    #: Reject a page whose rendered pixel count would exceed this before
+    #: allocating the bitmap (decompression-bomb guard).
+    max_pixels: int = 40_000_000
+    #: Background job admission and retention.
+    job_max_active: int = Field(default=2, ge=1)
+    job_max_queued: int = Field(default=6, ge=0)
+    job_max_jobs: int = Field(default=20, ge=1)
+    job_ttl_days: float = Field(default=7.0, ge=0)
+    job_queue_timeout_s: float = Field(default=300.0, gt=0)
 
 
 class WebSettings(BaseModel):

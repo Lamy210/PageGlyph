@@ -3,7 +3,52 @@ from __future__ import annotations
 import pytest
 from pydantic import SecretStr
 
-from pageglyph.core.netguard import FetchError, validate_peer
+from pageglyph.core.netguard import FetchError, validate_peer, validate_public_url
+
+
+def _resolver(address: str):
+    def resolve(*args, **kwargs):
+        return [(2, 1, 6, "", (address, 443))]
+
+    return resolve
+
+
+def test_public_url_rejects_private_resolution(monkeypatch):
+    import pageglyph.core.netguard as netguard
+
+    monkeypatch.setattr(netguard.socket, "getaddrinfo", _resolver("10.0.0.5"))
+
+    try:
+        validate_public_url("https://example.test/image.png")
+    except FetchError as exc:
+        assert exc.status == 403
+    else:
+        raise AssertionError("private resolution was accepted")
+
+
+def test_public_url_accepts_public_resolution(monkeypatch):
+    import pageglyph.core.netguard as netguard
+
+    monkeypatch.setattr(netguard.socket, "getaddrinfo", _resolver("93.184.216.34"))
+
+    assert validate_public_url("https://example.test/image.png")
+
+
+def test_public_url_rejects_non_http_scheme():
+    try:
+        validate_public_url("file:///etc/passwd")
+    except FetchError:
+        pass
+    else:
+        raise AssertionError("file scheme was accepted")
+
+
+def test_public_url_private_opt_in(monkeypatch):
+    import pageglyph.core.netguard as netguard
+
+    monkeypatch.setattr(netguard.socket, "getaddrinfo", _resolver("127.0.0.1"))
+
+    assert validate_public_url("http://127.0.0.1/a.png", allow_private=True)
 
 
 class FakeStream:
@@ -101,6 +146,14 @@ def test_public_server_requires_token_even_from_loopback(client, settings):
 def test_peer_validation_blocks_private_address():
     with pytest.raises(FetchError):
         validate_peer({"network_stream": FakeStream(("127.0.0.1", 80))})
+
+
+def test_blocked_address_includes_cgnat_and_metadata():
+    from pageglyph.core.netguard import blocked_address
+
+    assert blocked_address("100.64.0.1") is True
+    assert blocked_address("100.100.100.200") is True
+    assert blocked_address("93.184.216.34") is False
 
 
 def test_peer_validation_blocks_private_ipv6():

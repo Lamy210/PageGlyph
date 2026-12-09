@@ -54,6 +54,11 @@ def main(argv: list[str] | None = None) -> int:
     models.add_argument("action", nargs="?", default="list", choices=["list", "install"])
     models.add_argument("alias", nargs="?")
     models.add_argument("--backend", choices=["ollama", "mlx"], default=None)
+    models.add_argument(
+        "--accept-licence",
+        action="store_true",
+        help="allow installing a gated, non-Apache-2.0 model after accepting its terms",
+    )
 
     sub.add_parser("doctor", help="check local OCR/translation backends")
     sub.add_parser("config", help="print the effective configuration (secrets redacted)")
@@ -207,19 +212,23 @@ def _models(args) -> int:
     except KeyError as exc:
         print(str(exc), file=sys.stderr)
         return 2
-    if "gated" in spec.licence.lower() or "terms" in spec.licence.lower():
+    if models.is_gated(spec) and not args.accept_licence:
         print(
-            f"warning: {spec.name} is not Apache-2.0 ({spec.licence}). "
-            "You must accept the upstream terms before use.",
+            f"{spec.name} is gated ({spec.licence}). Re-run with "
+            "--accept-licence after accepting the upstream terms.",
             file=sys.stderr,
         )
+        return 2
     try:
-        location = models.install(spec, settings, backend=args.backend)
+        location = models.install(spec, settings, backend=args.backend, allow_gated=True)
     except Exception as exc:
         print(f"install failed: {exc}", file=sys.stderr)
         return 1
     print(f"installed {spec.alias}: {location}")
-    print(f"set translate.model = {location} (or use auto-detection)")
+    if spec.backend == "mlx":
+        print(f"set translate.model = {json.dumps(location)}")
+    else:
+        print(f"set translate.model = {json.dumps(location)} (or use auto-detection)")
     return 0
 
 

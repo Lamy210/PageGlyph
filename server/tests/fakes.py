@@ -35,10 +35,12 @@ class FakeTranslator(Translator):
         }
         self.calls: list[list[str]] = []
         self.contexts: list[str] = []
+        self.glossaries: list[dict[str, str]] = []
 
     def _translate(self, request: TranslationRequest) -> TranslationResult:
         self.calls.append(list(request.texts))
         self.contexts.append(request.context)
+        self.glossaries.append(dict(request.glossary))
         return TranslationResult(
             texts=[
                 self.mapping.get(text, f"[{request.target_lang}] {text}") for text in request.texts

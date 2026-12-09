@@ -27,3 +27,77 @@ def test_unknown_model_raises():
 def test_gated_model_is_flagged():
     spec = models.find("translategemma-4b")
     assert "gated" in spec.licence.lower() or "terms" in spec.licence.lower()
+    assert spec.status == "gated"
+
+
+def test_registry_reports_profiles():
+    entries = {item["alias"]: item for item in models.registry()}
+    assert entries["hymt3-1.8b"]["status"] == "approved"
+    assert entries["hymt3-1.8b"]["languages"]
+    assert entries["translategemma-4b"]["status"] == "gated"
+
+
+def test_mlx_install_replaces_incomplete_directory(settings, monkeypatch):
+    spec = models.find("qwen3-1.7b")
+    target = settings.home / "models" / "qwen3_1_7b-4bit"
+    target.mkdir(parents=True)
+    (target / "partial.bin").write_text("broken", encoding="utf-8")
+
+    def fake_download(model_spec, destination):
+        destination.mkdir(parents=True)
+        (destination / "config.json").write_text("{}", encoding="utf-8")
+        (destination / "model.safetensors").write_text("weights", encoding="utf-8")
+        (destination / "tokenizer.json").write_text("{}", encoding="utf-8")
+
+    monkeypatch.setattr(models, "_download_mlx_repo", fake_download)
+
+    location = models.install(spec, settings, backend="mlx")
+
+    assert location == str(target)
+    assert (target / "config.json").is_file()
+    assert not (target / "partial.bin").exists()
+
+
+def test_mlx_install_rejects_incomplete_download(settings, monkeypatch):
+    spec = models.find("qwen3-1.7b")
+    target = settings.home / "models" / "qwen3_1_7b-4bit"
+
+    def fake_download(model_spec, destination):
+        destination.mkdir(parents=True)
+        (destination / "config.json").write_text("{}", encoding="utf-8")
+
+    monkeypatch.setattr(models, "_download_mlx_repo", fake_download)
+
+    try:
+        models.install(spec, settings, backend="mlx")
+    except RuntimeError as exc:
+        assert "complete" in str(exc)
+    else:
+        raise AssertionError("expected RuntimeError")
+    assert not target.exists()
+
+
+def test_mlx_install_rejects_gated_model(settings):
+    spec = models.find("translategemma-4b")
+
+    try:
+        models.install(spec, settings, backend="mlx")
+    except ValueError as exc:
+        assert "gated" in str(exc)
+    else:
+        raise AssertionError("expected gated model to be refused")
+
+
+def test_recommendation_skips_webllm_and_partial_dirs(settings, monkeypatch):
+    models_dir = settings.home / "models"
+    webllm = models_dir / "webllm"
+    webllm.mkdir(parents=True)
+    (webllm / "webllm.js").write_text("bundle", encoding="utf-8")
+    partial = models_dir / "qwen3_4b-4bit"
+    partial.mkdir()
+    (partial / "config.json").write_text("{}", encoding="utf-8")
+
+    monkeypatch.setattr(models, "installed_ollama_models", lambda host=None: [])
+
+    assert models.installed_mlx_models(settings) == []
+    assert models.recommendation(settings) == ""

@@ -9,13 +9,22 @@ Translate scanned documents locally and return a readable translated PDF.
 ### Requirement: Safe rendering
 
 The server SHALL render PDF pages with PDFium at a configurable DPI (default
-180) without invoking Ghostscript, Poppler or PyMuPDF.
+180) without invoking Ghostscript, Poppler or PyMuPDF. It SHALL validate the DPI
+range (36–600) and the rendered pixel count against `pdf.max_pixels` before
+allocating the bitmap, serialise PDFium access across jobs, and render pages one
+at a time instead of holding every full-resolution bitmap.
 
 #### Scenario: encrypted or corrupt PDF
 
 - **WHEN** a PDF cannot be opened
 - **THEN** the API returns a 4xx JSON error
 - **AND** no partial file remains in the cache.
+
+#### Scenario: excessive render size
+
+- **WHEN** a page would render above `pdf.max_pixels` or the DPI is outside the
+  allowed range
+- **THEN** the request fails before the bitmap is allocated.
 
 ### Requirement: Page limits
 
@@ -51,14 +60,27 @@ Long PDFs SHALL be runnable as background jobs through
 downloadable result and cancellation through `/api/v1/translate/pdf/jobs/{id}`,
 `/result` and `DELETE`. Job metadata and results SHALL persist under the
 PageGlyph home directory. An unfinished job found after a restart SHALL be
-marked failed, never completed. The store SHALL keep a bounded number of recent
-jobs.
+marked failed, never completed. The store SHALL bound active and queued jobs,
+apply a retention age, keep a bounded number of recent jobs, and allow a
+terminal job to be deleted. A cancel that races with completion SHALL end as
+`cancelled` and SHALL NOT publish a result.
 
 #### Scenario: browser disconnect
 
 - **WHEN** the client closes the tab during a job
 - **THEN** the job continues
 - **AND** the result can be fetched by job ID.
+
+#### Scenario: admission limit
+
+- **WHEN** active plus queued jobs reach `pdf.job_max_active +
+  pdf.job_max_queued`
+- **THEN** a new job is rejected with 429 and `Retry-After`.
+
+#### Scenario: delete a terminal job
+
+- **WHEN** the client deletes a completed, failed or cancelled job
+- **THEN** its metadata, source and result are removed.
 
 #### Scenario: cancel a running job
 

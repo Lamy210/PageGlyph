@@ -21,6 +21,7 @@ from pageglyph import __version__
 from pageglyph.api.deps import (
     AdminDep,
     AuthDep,
+    JobAuthDep,
     PipelineDep,
     SettingsDep,
     details_callback,
@@ -42,6 +43,7 @@ from pageglyph.core.netguard import (
 from pageglyph.core.pipeline import Pipeline
 from pageglyph.image.debug import annotate
 from pageglyph.image.io import ImageDecodeError, decode_image, sniff_image_type
+from pageglyph.pdf.jobs import TERMINAL
 from pageglyph.pdf.translate import PdfError, translate_pdf
 from pageglyph.translate.base import TranslationCancelled, TranslationError
 
@@ -66,9 +68,15 @@ def _remote_path(data: str | bytes | None, request: Request) -> bool:
     if not isinstance(data, str) or data.startswith(("data:", "http://", "https://")):
         return False
     try:
-        return Path(data).is_file() and not _loopback(request)
+        if not Path(data).is_file():
+            return False
     except OSError:
         return False
+    settings = request.app.state.settings
+    if settings.server.public:
+        # Behind a loopback reverse proxy every remote request looks local.
+        return True
+    return not _loopback(request)
 
 
 def _error(
@@ -96,7 +104,9 @@ async def _download_image(url: str, settings: Any, *, referer: str = "") -> tupl
     headers = {"User-Agent": "PageGlyph image fetcher"}
     if referer and "\r" not in referer and "\n" not in referer:
         headers["Referer"] = referer
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+    async with httpx.AsyncClient(
+        timeout=timeout, follow_redirects=False, trust_env=False
+    ) as client:
         current = url
         for _ in range(4):
             await asyncio.to_thread(
@@ -330,6 +340,8 @@ async def translate_image(
         context = str(body.get("context") or "")
     if data is None:
         return _error("image is required")
+    if output_format and str(output_format).lower() not in {"jpeg", "jpg", "png", "webp"}:
+        return _error("unsupported output format", 400, "invalid_request_error")
     if _remote_path(data, request):
         return _error("file paths are disabled for remote clients", 403, "forbidden")
     try:
@@ -633,7 +645,7 @@ async def pdf_job_create(
     request: Request,
     pipeline: PipelineDep,
     settings: SettingsDep,
-    auth: AuthDep,
+    auth: JobAuthDep,
     file: UploadFile = File(...),
     source_lang: str = Form(default="auto", alias="sourceLang"),
     target_lang: str = Form(default="", alias="targetLang"),
@@ -645,7 +657,8 @@ async def pdf_job_create(
         return _error("not a PDF file")
     if len(data) > settings.server.max_upload_mb * 1024 * 1024:
         return _error("PDF is too large", 413)
-    job = request.app.state.pdf_jobs.create(
+    job = await asyncio.to_thread(
+        request.app.state.pdf_jobs.create,
         data,
         pipeline,
         settings,
@@ -658,13 +671,13 @@ async def pdf_job_create(
 
 
 @router.get("/translate/pdf/jobs")
-async def pdf_job_list(request: Request, auth: AuthDep) -> dict[str, Any]:
+async def pdf_job_list(request: Request, auth: JobAuthDep) -> dict[str, Any]:
     del auth
     return {"jobs": [_pdf_job_payload(job) for job in request.app.state.pdf_jobs.list()]}
 
 
 @router.get("/translate/pdf/jobs/{job_id}")
-async def pdf_job_status(request: Request, job_id: str, auth: AuthDep) -> JSONResponse:
+async def pdf_job_status(request: Request, job_id: str, auth: JobAuthDep) -> JSONResponse:
     del auth
     job = request.app.state.pdf_jobs.get(job_id)
     if job is None:
@@ -673,7 +686,7 @@ async def pdf_job_status(request: Request, job_id: str, auth: AuthDep) -> JSONRe
 
 
 @router.get("/translate/pdf/jobs/{job_id}/result")
-async def pdf_job_result(request: Request, job_id: str, auth: AuthDep) -> Response:
+async def pdf_job_result(request: Request, job_id: str, auth: JobAuthDep) -> Response:
     del auth
     path = request.app.state.pdf_jobs.result_path(job_id)
     if path is None:
@@ -689,11 +702,16 @@ async def pdf_job_result(request: Request, job_id: str, auth: AuthDep) -> Respon
 
 
 @router.delete("/translate/pdf/jobs/{job_id}")
-async def pdf_job_cancel(request: Request, job_id: str, auth: AuthDep) -> JSONResponse:
+async def pdf_job_cancel(request: Request, job_id: str, auth: JobAuthDep) -> JSONResponse:
     del auth
-    job = request.app.state.pdf_jobs.cancel(job_id)
+    store = request.app.state.pdf_jobs
+    job = store.get(job_id)
     if job is None:
         return _error("job not found", 404, "not_found")
+    if job.status in TERMINAL:
+        store.remove(job_id)
+        return JSONResponse({"id": job_id, "deleted": True})
+    job = store.cancel(job_id)
     return JSONResponse(_pdf_job_payload(job))
 
 

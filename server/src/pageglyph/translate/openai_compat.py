@@ -229,7 +229,7 @@ class OpenAICompatibleTranslator(Translator):
         last_error: Exception | None = None
         for attempt in range(3):
             try:
-                with httpx.Client(timeout=self.timeout_s) as client:
+                with httpx.Client(timeout=self.timeout_s, trust_env=False) as client:
                     response = client.post(url, headers=headers, json=payload)
                 if response.status_code in {429, 500, 502, 503, 504} and attempt < 2:
                     delay = float(response.headers.get("Retry-After", "1") or 1)

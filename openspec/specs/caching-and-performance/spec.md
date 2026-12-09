@@ -9,7 +9,8 @@ Make repeated and batch translation fast without hiding correctness problems.
 ### Requirement: Text cache
 
 The server SHALL cache translations in a local SQLite database keyed by engine,
-model, source language, target language, glossary version and source text.
+model, source language, target language, model revision, decoding settings,
+glossary version and source text.
 
 #### Scenario: repeat request
 
@@ -17,13 +18,19 @@ model, source language, target language, glossary version and source text.
 - **THEN** the second request does not call the model
 - **AND** reports `cached: true` on the native API.
 
+#### Scenario: model revision changes
+
+- **WHEN** `translate.model_revision`, temperature, batch settings or the
+  glossary change
+- **THEN** previously cached translations are not reused.
+
 ### Requirement: OCR cache
 
 The server SHALL cache OCR lines for identical input content, OCR settings, and
 model/runtime revision. Input content is the source image bytes when they exist,
 or a digest of the decoded pixels for in-memory pages such as rendered PDF
 pages. The revision includes the backend identity, any operator-managed model
-revision and the OCR preprocessing version.
+revision, the OCR preprocessing version, `line_reocr` and `vertical`.
 
 #### Scenario: re-render with a different target language
 
@@ -56,6 +63,16 @@ the effective output format.
 - **WHEN** a page image is translated again after a browser refresh
 - **THEN** the rendered bytes are returned without OCR or inference.
 
+#### Scenario: image caching disabled
+
+- **WHEN** `cache.store_images=false`
+- **THEN** no rendered image is read from or written to the cache.
+
+#### Scenario: output format validation
+
+- **WHEN** a native request asks for an unsupported output format
+- **THEN** the response is 400 before rendering.
+
 #### Scenario: two pages with no source bytes
 
 - **WHEN** two different in-memory pages share the same settings
@@ -64,17 +81,16 @@ the effective output format.
 ### Requirement: Batch and parallel processing
 
 The server SHALL translate multiple images in one request, process PDF pages
-with bounded parallelism, and never exceed the configured model concurrency.
+sequentially within a job, and never exceed the configured stage concurrency.
 
 #### Scenario: 20-page PDF
 
 - **WHEN** a 20-page PDF is submitted
-- **THEN** PDF pages are rendered sequentially because PDFium objects are not
-  safe to share across threads
-- **AND** translation calls remain serialised for MLX while HTTP backends may
-  process independent requests concurrently.
-- **AND** process-based page parallelism is a future optimisation, not a
-  documented guarantee.
+- **THEN** pages are rendered and translated one at a time within that job
+- **AND** PDFium access is serialised across concurrent jobs
+- **AND** OCR, translation and rendering remain bounded by `jobs.*`.
+- **AND** up to `pdf.job_max_active` PDF jobs may run concurrently, with excess
+  jobs queued or rejected by the PDF job admission limit.
 
 ### Requirement: Cache capacity
 

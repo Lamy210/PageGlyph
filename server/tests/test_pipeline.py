@@ -212,6 +212,68 @@ def test_translate_image_can_be_cancelled(pipeline, sample_image):
         )
 
 
+def test_translate_texts_preserves_duplicate_order(pipeline, fake_translator):
+    fake_translator.mapping = {"A": "one", "B": "two"}
+
+    translations, _translator, called = pipeline.translate_texts(
+        ["A", "A", "B"], source_lang="en", target_lang="ja"
+    )
+
+    assert translations == ["one", "one", "two"]
+    assert fake_translator.calls == [["A", "B"]]
+    assert called is True
+
+
+def test_translate_texts_mixes_cache_and_missing_in_order(pipeline, fake_translator):
+    fake_translator.mapping = {"A": "one", "B": "two"}
+    pipeline.translate_texts(["A"], source_lang="en", target_lang="ja")
+    fake_translator.calls.clear()
+
+    translations, _translator, called = pipeline.translate_texts(
+        ["A", "B"], source_lang="en", target_lang="ja"
+    )
+
+    assert translations == ["one", "two"]
+    assert fake_translator.calls == [["B"]]
+    assert called is True
+
+
+def test_translation_cache_uses_model_revision(pipeline, fake_translator):
+    fake_translator.mapping = {"A": "one"}
+
+    pipeline.settings.translate.model_revision = "weights-a"
+    pipeline.translate_texts(["A"], source_lang="en", target_lang="ja")
+    pipeline.settings.translate.model_revision = "weights-b"
+    pipeline.translate_texts(["A"], source_lang="en", target_lang="ja")
+
+    assert fake_translator.calls == [["A"], ["A"]]
+
+
+def test_per_request_glossary_is_forwarded_and_cached(pipeline, fake_translator):
+    fake_translator.mapping = {"A": "one"}
+
+    pipeline.translate_texts(["A"], source_lang="en", target_lang="ja", glossary={"A": "X"})
+    assert fake_translator.glossaries[-1] == {"A": "X"}
+
+    pipeline.translate_texts(["A"], source_lang="en", target_lang="ja", glossary={"A": "Y"})
+    assert len(fake_translator.calls) == 2
+
+    pipeline.translate_texts(["A"], source_lang="en", target_lang="ja", glossary={"A": "Y"})
+    assert len(fake_translator.calls) == 2
+
+
+def test_render_cache_uses_model_revision(pipeline, fake_translator):
+    fake_translator.mapping = {"こんにちは世界": "Hello"}
+
+    pipeline.settings.translate.model_revision = "weights-a"
+    first = pipeline.translate_image(_raw_less_image("white"), source_lang="ja", target_lang="en")
+    pipeline.settings.translate.model_revision = "weights-b"
+    second = pipeline.translate_image(_raw_less_image("white"), source_lang="ja", target_lang="en")
+
+    assert first.cached is False
+    assert second.cached is False
+
+
 def test_translate_texts_detects_source_when_auto(pipeline, fake_translator, monkeypatch):
     seen = {}
     original = fake_translator._translate
@@ -284,6 +346,29 @@ def test_ocr_cache_key_includes_preprocess_version(pipeline, fake_ocr, monkeypat
     pipeline.ocr_image(page, source_lang="ja")
 
     assert fake_ocr.calls == 2
+
+
+def test_ocr_cache_key_includes_line_reocr(pipeline, fake_ocr):
+    page = _raw_less_image("white")
+
+    pipeline.settings.ocr.line_reocr = True
+    pipeline.ocr_image(page, source_lang="ja")
+    pipeline.settings.ocr.line_reocr = False
+    pipeline.ocr_image(page, source_lang="ja")
+
+    assert fake_ocr.calls == 2
+
+
+def test_image_cache_can_be_disabled(pipeline):
+    pipeline.settings.cache.store_images = False
+    page = _raw_less_image("white")
+
+    first = pipeline.translate_image(page, source_lang="ja", target_lang="en")
+    second = pipeline.translate_image(page, source_lang="ja", target_lang="en")
+
+    assert first.cached is False
+    assert second.cached is False
+    assert pipeline.cache.stats()["images"]["entries"] == 0
 
 
 def test_render_cache_distinguishes_raw_less_images(pipeline):
@@ -391,3 +476,27 @@ def test_pdf_pages_do_not_share_cache(pipeline):
 
     assert len(results) == 2
     assert results[0].image != results[1].image
+
+
+def test_pdf_rejects_pixel_bomb_before_rendering(pipeline):
+    pytest.importorskip("pypdfium2")
+    from pageglyph.pdf.translate import PdfError, translate_pdf
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (400, 300), "white").save(buffer, format="PDF", resolution=72)
+    pipeline.settings.pdf.max_pixels = 1000
+
+    with pytest.raises(PdfError, match="pixels"):
+        translate_pdf(
+            buffer.getvalue(),
+            pipeline,
+            pipeline.settings,
+            dpi=72,
+        )
+
+
+def test_pdf_rejects_out_of_range_dpi(pipeline):
+    from pageglyph.pdf.translate import PdfError, translate_pdf
+
+    with pytest.raises(PdfError, match="dpi"):
+        translate_pdf(b"%PDF-1.4\n", pipeline, pipeline.settings, dpi=10)

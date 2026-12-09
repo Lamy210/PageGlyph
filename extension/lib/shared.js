@@ -44,12 +44,32 @@
     return out;
   }
 
+  const RETRYABLE_STATUS = new Set([429, 503]);
+  const MAX_RETRIES = 2;
+  const MAX_RETRY_WAIT_MS = 5000;
+
+  function retryDelayMs(response) {
+    const header = response.headers.get("retry-after");
+    const seconds = Number(header);
+    if (Number.isFinite(seconds) && seconds > 0) {
+      return Math.min(seconds * 1000, MAX_RETRY_WAIT_MS);
+    }
+    return 1000;
+  }
+
   async function apiFetch(settings, path, options) {
-    const response = await fetch(apiUrl(settings, path), {
-      ...options,
-      headers: headers(settings, options && options.headers),
-    });
-    if (!response.ok) {
+    let attempt = 0;
+    for (;;) {
+      const response = await fetch(apiUrl(settings, path), {
+        ...options,
+        headers: headers(settings, options && options.headers),
+      });
+      if (response.ok) return response;
+      if (RETRYABLE_STATUS.has(response.status) && attempt < MAX_RETRIES) {
+        attempt += 1;
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs(response)));
+        continue;
+      }
       let message = `HTTP ${response.status}`;
       try {
         const body = await response.json();
@@ -57,9 +77,10 @@
       } catch (_) {
         /* not JSON */
       }
-      throw new Error(message);
+      const error = new Error(message);
+      error.status = response.status;
+      throw error;
     }
-    return response;
   }
 
   async function health(settings) {

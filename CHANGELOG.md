@@ -1,5 +1,43 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Bound PDF background jobs by active/queued counts and TTL, make
+  cancel-vs-complete transitions atomic, and allow deleting terminal jobs.
+- Serialise PDFium access, validate DPI and rendered pixel counts before
+  allocation, and render pages one at a time instead of holding every bitmap.
+- Reject oversized request bodies before routes read them, including streamed
+  bodies without `Content-Length`.
+- Fix MLX model installation paths for dotted aliases and reject incomplete
+  conversion directories.
+- Translation and render caches now include the operator model revision,
+  temperature, batch/strategy settings, glossary and context, so replacing
+  weights or decoding settings cannot reuse stale output.
+- OCR cache keys include `line_reocr` and `vertical`; cached rendered images
+  honour `cache.store_images`, and OCR/image tables have non-zero default caps.
+- Reject empty translation segments instead of caching them, and validate the
+  native output format before rendering.
+- Block CGNAT/cloud-metadata addresses and stop outbound clients from inheriting
+  proxy environment variables.
+- Reject local file-path inputs on public servers (including ImageTrans and
+  `/v1/ocr`) and require the token for ImageTrans on a public server.
+- Check decoded image dimensions before `Image.load()` to avoid large
+  decompression-bomb allocations.
+- MLX installs download pre-quantised repositories atomically, validate weights
+  and tokenizer, skip WebLLM/partial directories, and enforce gated models.
+- PDF output is assembled page by page instead of holding every decoded page in
+  memory, and PDF job routes reject cross-origin web pages.
+- ImageTrans `apis` hosts are validated (private hosts are rejected on a public
+  server), and `/v1/translate` now forwards its glossary to the translator and
+  cache key.
+
+### Changed
+
+- The browser extension retries 429/503 responses within a bounded delay using
+  `Retry-After` (Chrome and Firefox).
+
 ## [0.1.25] — 2026-12-10
 
 ### Added

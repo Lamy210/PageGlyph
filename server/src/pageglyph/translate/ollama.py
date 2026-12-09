@@ -115,7 +115,7 @@ class OllamaTranslator(OpenAICompatibleTranslator):
                 "stop": ["<｜hy_place▁holder▁no▁8｜>", "<｜hy_end▁of▁sentence｜>"],
             },
         }
-        with httpx.Client(timeout=self.timeout_s) as client:
+        with httpx.Client(timeout=self.timeout_s, trust_env=False) as client:
             response = client.post(self.ollama_host + "/api/generate", json=payload)
         response.raise_for_status()
         text = str(response.json().get("response", "")).strip()
@@ -126,7 +126,7 @@ class OllamaTranslator(OpenAICompatibleTranslator):
 
 def discover_model(host: str) -> str:
     try:
-        with httpx.Client(timeout=3.0) as client:
+        with httpx.Client(timeout=3.0, trust_env=False) as client:
             response = client.get(host.rstrip("/") + "/api/tags")
         response.raise_for_status()
         names = [str(item.get("name", "")) for item in response.json().get("models", [])]
@@ -145,7 +145,7 @@ def discover_model(host: str) -> str:
 
 def ollama_available(host: str = "http://127.0.0.1:11434") -> bool:
     try:
-        with httpx.Client(timeout=1.5) as client:
+        with httpx.Client(timeout=1.5, trust_env=False) as client:
             return client.get(host.rstrip("/") + "/api/tags").status_code == 200
     except Exception:
         return False
