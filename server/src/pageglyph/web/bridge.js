@@ -28,6 +28,7 @@
       targetLang: "en",
       minImageSize: 100,
       autoDynamic: true,
+      selectionTranslate: true,
     },
     originals: new Map(),
     images: new Map(),
@@ -43,6 +44,7 @@
     runId: 0,
     pending: new Map(),
     translating: false,
+    selection: { ui: null, bubble: null },
   };
 
   function injectStyles() {
@@ -60,6 +62,45 @@
         display: inline;
         margin-left: 0.35em;
         font-style: italic;
+      }
+      .pg-select-ui { position: fixed; z-index: 2147483646; }
+      .pg-select-button {
+        font: 12px/1.3 system-ui, -apple-system, sans-serif;
+        padding: 6px 11px;
+        border: 0;
+        border-radius: 8px;
+        background: #2f6f5e;
+        color: #fff;
+        cursor: pointer;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+      }
+      .pg-select-bubble {
+        position: fixed;
+        z-index: 2147483646;
+        max-width: min(380px, calc(100vw - 24px));
+        padding: 10px 30px 10px 12px;
+        background: #fff;
+        color: #1d2b27;
+        border: 1px solid #d8ded9;
+        border-radius: 10px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+        font: 13px/1.55 system-ui, -apple-system, sans-serif;
+      }
+      .pg-select-text { white-space: pre-wrap; }
+      .pg-select-close {
+        position: absolute;
+        top: 2px;
+        right: 6px;
+        border: 0;
+        background: transparent;
+        color: #66736e;
+        font-size: 16px;
+        line-height: 1;
+        cursor: pointer;
+      }
+      @media (prefers-color-scheme: dark) {
+        .pg-select-bubble { background: #1b2421; color: #e6ece9; border-color: #2b3733; }
+        .pg-select-close { color: #9aa8a2; }
       }
     `;
     document.head.appendChild(style);
@@ -189,6 +230,103 @@
       });
     }
     return entries;
+  }
+
+  function removeSelectionUi() {
+    if (state.selection.ui) {
+      state.selection.ui.remove();
+      state.selection.ui = null;
+    }
+    if (state.selection.bubble) {
+      state.selection.bubble.remove();
+      state.selection.bubble = null;
+    }
+  }
+
+  function selectionAllowed(target) {
+    if (!target || !target.closest) return true;
+    if (target.closest(".pg-select-ui, .pg-select-bubble, [data-pg-ignore]")) return false;
+    const tag = target.tagName ? target.tagName.toUpperCase() : "";
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return false;
+    return !target.isContentEditable;
+  }
+
+  function showSelectionUi() {
+    if (!state.settings.selectionTranslate) return;
+    if (state.selection.bubble) return;
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0) {
+      removeSelectionUi();
+      return;
+    }
+    const text = selection.toString().trim();
+    if (!text || text.length < 2 || text.length > 2000 || !hasText(text)) {
+      removeSelectionUi();
+      return;
+    }
+    const anchor = selection.anchorNode
+      ? selection.anchorNode.parentElement || selection.anchorNode
+      : null;
+    if (!selectionAllowed(anchor)) return;
+    const range = selection.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+    if (!rect || (rect.width === 0 && rect.height === 0)) {
+      removeSelectionUi();
+      return;
+    }
+    removeSelectionUi();
+    const ui = document.createElement("div");
+    ui.className = "pg-select-ui";
+    ui.dataset.pgIgnore = "1";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "pg-select-button";
+    button.textContent = "Translate";
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      translateSelection(text, rect);
+    });
+    ui.appendChild(button);
+    document.body.appendChild(ui);
+    const top = rect.bottom + 46 < window.innerHeight ? rect.bottom + 6 : Math.max(8, rect.top - 40);
+    ui.style.top = `${Math.min(window.innerHeight - 40, Math.max(8, top))}px`;
+    ui.style.left = `${Math.min(window.innerWidth - 110, Math.max(8, rect.left))}px`;
+    state.selection.ui = ui;
+  }
+
+  async function translateSelection(text, rect) {
+    removeSelectionUi();
+    if (!state.settings.selectionTranslate) return;
+    const bubble = document.createElement("div");
+    bubble.className = "pg-select-bubble";
+    bubble.dataset.pgIgnore = "1";
+    const content = document.createElement("div");
+    content.className = "pg-select-text";
+    content.textContent = "Translating…";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "pg-select-close";
+    close.textContent = "×";
+    close.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      removeSelectionUi();
+    });
+    bubble.append(content, close);
+    document.body.appendChild(bubble);
+    const top = rect.bottom + 150 < window.innerHeight ? rect.bottom + 6 : Math.max(8, rect.top - 150);
+    bubble.style.top = `${Math.min(window.innerHeight - 60, Math.max(8, top))}px`;
+    bubble.style.left = `${Math.min(window.innerWidth - 380, Math.max(8, rect.left))}px`;
+    state.selection.bubble = bubble;
+    const translations = await request("pg-request-text", {
+      texts: [text],
+      sourceLang: state.settings.sourceLang,
+      targetLang: state.settings.targetLang,
+    });
+    if (!bubble.isConnected) return;
+    content.textContent =
+      translations && translations[0] ? translations[0] : "Translation unavailable";
   }
 
   function applyText(entry, translation) {
@@ -434,6 +572,7 @@
   }
 
   function revertPage() {
+    removeSelectionUi();
     state.runId += 1;
     state.cancelled = true;
     for (const [node, original] of state.originals) {
@@ -561,6 +700,7 @@
     if (!message || message.nonce !== NONCE) return;
     if (message.type === "pg-configure") {
       state.settings = { ...state.settings, ...(message.settings || {}) };
+      if (!state.settings.selectionTranslate) removeSelectionUi();
       send({ type: "pg-configured" });
       return;
     }
@@ -590,6 +730,27 @@
       status("error", 0, 0, message.error || "");
     }
   });
+
+  document.addEventListener("mouseup", () => window.setTimeout(showSelectionUi, 10), true);
+  document.addEventListener(
+    "keyup",
+    (event) => {
+      if (event.key === "Shift" || event.shiftKey) {
+        window.setTimeout(showSelectionUi, 10);
+      }
+    },
+    true
+  );
+  document.addEventListener(
+    "mousedown",
+    (event) => {
+      if (!event.target.closest || !event.target.closest(".pg-select-ui, .pg-select-bubble")) {
+        removeSelectionUi();
+      }
+    },
+    true
+  );
+  window.addEventListener("scroll", removeSelectionUi, { passive: true });
 
   send({
     type: "pg-ready",

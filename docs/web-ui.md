@@ -13,6 +13,8 @@ Open `http://127.0.0.1:51042/web` after starting the server.
 - Translate / Original / Cancel, with reprocessing.
 - Replace or bilingual display.
 - Optional dynamic-content translation.
+- Select text to translate just that passage in a popup, without translating the
+  whole page.
 - A collapsible settings panel (languages, targets, engine, token).
 - Optional in-browser WebLLM translation (WebGPU); OCR stays on the server.
 
@@ -31,6 +33,9 @@ The proxy is site-agnostic. For an ordinary text article:
 - **Original** restores the source text exactly; **Replace / Bilingual** is in
   the settings panel.
 - Images, CSS backgrounds, canvas and SVG are translated by the same pipeline.
+- **Select text** and click the small **Translate** button that appears to get a
+  popup translation of just that passage. The page itself is not modified.
+  Turn this off with **Translate selected text** in the settings panel.
 - Shortcuts: **Cmd/Ctrl+Enter** translates, **Esc** cancels.
 
 The toolbar shows a spinner, elapsed seconds and a progress bar. A loading
@@ -123,6 +128,16 @@ PAGEGLYPH_URL=http://127.0.0.1:51044 \
 
 It verifies `<html lang="en">` detection, target `ja`, visible-first
 translation and exact Original restore.
+
+Selection translation can be checked against the same kind of local page:
+
+```bash
+PAGEGLYPH_URL=http://127.0.0.1:51044 \
+  node extension/tests/selection-e2e.mjs
+```
+
+It selects a heading, clicks the popup **Translate** button and asserts that the
+bubble contains Japanese while the heading itself stays in English.
 
 ## Limitations
 

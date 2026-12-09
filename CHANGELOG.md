@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Selection translation: select text on a proxied page and use the popup
+  **Translate** button to get a translation of just that passage. The page is
+  left untouched. Enable or disable it with **Translate selected text** in the
+  settings panel.
+- A local selection-translation E2E.
+
 ## [0.1.20] — 2026-12-09
 
 ### Added
