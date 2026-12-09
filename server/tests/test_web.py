@@ -276,20 +276,24 @@ def test_manga_feed_paginates(monkeypatch):
         calls.append(path)
         offset = 500 if "offset=500" in path else 0
         count = 1 if offset else 500
-        return {
-            "data": [
-                {
-                    "id": f"{offset + index}",
-                    "attributes": {"chapter": str(offset + index + 1), "pages": 1},
-                }
-                for index in range(count)
-            ]
-        }
+        data = []
+        for index in range(count):
+            item = {
+                "id": f"{offset + index}",
+                "attributes": {"chapter": str(offset + index + 1), "pages": 1},
+            }
+            if offset == 0 and index == 0:
+                item["relationships"] = [
+                    {"type": "scanlation_group", "attributes": {"name": "Group A"}}
+                ]
+            data.append(item)
+        return {"data": data}
 
     monkeypatch.setattr(web, "_mangadex_json", fake_json)
     web._FEED_CACHE.clear()
     entries = asyncio.run(web.fetch_mangadex_feed(manga, "en"))
     assert len(entries) == 501
+    assert entries[0]["group"] == "Group A"
     assert len(calls) == 2
     web._FEED_CACHE.clear()
 

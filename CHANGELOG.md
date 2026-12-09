@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Chapter lists use readable light text on the dark list surface, and chapter
+  rows show the scanlation group so duplicate chapter numbers are
+  distinguishable.
+
 ## [0.1.14] — 2026-12-09
 
 ### Added

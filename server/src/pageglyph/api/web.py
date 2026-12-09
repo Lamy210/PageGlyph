@@ -345,6 +345,7 @@ async def fetch_mangadex_feed(manga_id: str, language: str) -> list[dict[str, An
             f"/manga/{quote(manga_id, safe='')}/feed"
             f"?translatedLanguage[]={quote(language, safe='')}"
             "&order[volume]=asc&order[chapter]=asc"
+            "&includes[]=scanlation_group"
             f"&limit=500&offset={offset}"
         )
         data = feed.get("data") or []
@@ -358,6 +359,11 @@ async def fetch_mangadex_feed(manga_id: str, language: str) -> list[dict[str, An
                 pages = 0
             if pages <= 0:
                 continue
+            group = ""
+            for relation in item.get("relationships") or []:
+                if relation.get("type") == "scanlation_group":
+                    group = str((relation.get("attributes") or {}).get("name") or "")
+                    break
             entries.append(
                 {
                     "id": str(item.get("id") or ""),
@@ -365,6 +371,7 @@ async def fetch_mangadex_feed(manga_id: str, language: str) -> list[dict[str, An
                     "volume": str(attributes.get("volume") or ""),
                     "title": str(attributes.get("title") or ""),
                     "pages": pages,
+                    "group": group,
                 }
             )
         if len(data) < 500:

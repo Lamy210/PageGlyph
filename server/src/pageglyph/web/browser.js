@@ -613,7 +613,7 @@
       const number = chapter.chapter ? `Ch. ${chapter.chapter}` : "Chapter";
       name.textContent = chapter.title ? `${number} — ${chapter.title}` : number;
       const pages = document.createElement("span");
-      pages.textContent = `${chapter.pages}p`;
+      pages.textContent = `${chapter.pages}p${chapter.group ? ` · ${chapter.group}` : ""}`;
       button.append(name, pages);
       button.addEventListener("click", () =>
         load(`https://mangadex.org/chapter/${chapter.id}`)
