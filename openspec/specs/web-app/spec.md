@@ -135,3 +135,12 @@ re-translate. It SHALL NOT store chapter URLs or page content in the repository.
 
 - **WHEN** the user cancels
 - **THEN** queued pages stop and in-flight requests are aborted.
+- **AND** the server sets a cooperative cancel event so the pipeline stops before
+  rendering or caching the page.
+
+#### Scenario: title page
+
+- **WHEN** the user enters `https://mangadex.org/title/<uuid>`
+- **THEN** a chapter list with a language selector is shown
+- **AND** selecting a chapter opens the reader
+- **AND** the chapter reader can return to the list.

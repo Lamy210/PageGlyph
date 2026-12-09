@@ -27,7 +27,7 @@ from pageglyph.image.render import draw_groups
 from pageglyph.ocr import build_ocr
 from pageglyph.ocr.base import OcrEngine
 from pageglyph.translate import build_translator, translator_from_imagetrans_apis
-from pageglyph.translate.base import Translator
+from pageglyph.translate.base import TranslationCancelled, Translator
 
 log = logging.getLogger(__name__)
 
@@ -206,12 +206,18 @@ class Pipeline:
         progress: ProgressCallback | None = None,
         on_details: DetailsCallback | None = None,
         no_cache: bool = False,
+        cancel_event: threading.Event | None = None,
     ) -> PageResult:
+        def check_cancel() -> None:
+            if cancel_event is not None and cancel_event.is_set():
+                raise TranslationCancelled("translation cancelled")
+
         def report(stage: str, done: int = 0, total: int = 1) -> None:
             if progress is not None:
                 progress(stage, done, total)
 
         started = time.perf_counter()
+        check_cancel()
         decoded = data if isinstance(data, DecodedImage) else decode_image(data)
         target = normalize(target_lang or self.settings.translate.target_lang)
         source = normalize(source_lang)
@@ -275,10 +281,12 @@ class Pipeline:
                     )
                 # Corrupt/partial metadata: fall through and recompute.
 
+        check_cancel()
         report("ocr")
         ocr_started = time.perf_counter()
         ocr_result = self.ocr_image(decoded, source_lang=source, cache=not no_cache)
         ocr_ms = (time.perf_counter() - ocr_started) * 1000
+        check_cancel()
         if source == "auto":
             joined = " ".join(line.text for line in ocr_result.lines)
             guessed = detect(joined)
@@ -323,6 +331,7 @@ class Pipeline:
                 use_cache=not no_cache,
             )
             translate_ms = (time.perf_counter() - translate_started) * 1000
+            check_cancel()
             report("translate", len(groups), len(groups))
             for group, text in zip(groups, translated, strict=False):
                 group.target = text
@@ -339,6 +348,7 @@ class Pipeline:
         media_type = ""
         render_ms = 0.0
         fmt = output_format or self.settings.image.output_format
+        check_cancel()
         if not without_image:
             report("render")
             render_started = time.perf_counter()
@@ -348,6 +358,7 @@ class Pipeline:
             )
             render_ms = (time.perf_counter() - render_started) * 1000
 
+        check_cancel()
         report("done")
         elapsed = (time.perf_counter() - started) * 1000
         result = PageResult(

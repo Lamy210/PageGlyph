@@ -22,7 +22,9 @@ API with chapter metadata and page image URLs.
 ## Decision
 
 - Detect `mangadex.org/chapter/<uuid>` (or a bare UUID) in the web UI and open a
-  native reader instead of the proxy.
+  native reader instead of the proxy. Also detect `mangadex.org/title/<uuid>`
+  and show a chapter list with a language selector; feeds are paginated 500 at
+  a time.
 - Fetch chapter data from `api.mangadex.org` with a plain client UA. A
   browser-like UA triggers the challenge; the plain UA does not.
 - Serve original and translated pages through the local server. The server
@@ -33,6 +35,8 @@ API with chapter metadata and page image URLs.
   keyboard navigation, previous/next chapter (from the manga feed) and cancel
   and re-translate.
 - Keep at most 24 translated page blobs and evict the oldest non-current page.
+- Propagate client cancellation and timeouts with a cooperative cancel event
+  checked between pipeline stages.
 - Keep the generic proxy for all other sites. A headless-browser mode remains a
   future option for challenge-protected sites without an API.
 

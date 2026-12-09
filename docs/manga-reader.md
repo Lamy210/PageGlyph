@@ -5,11 +5,27 @@ edge, so the generic reverse proxy receives a challenge page instead of the
 reader. PageGlyph therefore detects MangaDex chapter URLs and opens them in a
 **native chapter reader** backed by the public MangaDex API.
 
-Paste a chapter URL into `/web` (or a bare chapter UUID) and press Go.
+Paste a chapter URL into `/web` (or a bare chapter UUID) and press Go. You can
+also paste a title URL (`mangadex.org/title/<uuid>`) to browse its chapters.
+
+## Title pages and chapter lists
+
+A title URL (`/title/<uuid>`) opens a chapter list instead of a single chapter:
+
+- Manga title, chapter count and available translated languages.
+- A language selector; switching it refetches the feed for that language.
+- Chapter rows with chapter number, optional title and page count; clicking one
+  opens the chapter reader.
+- The chapter reader has a **Chapters** button that returns to the list.
+
+Feeds are fetched 500 chapters at a time (up to 3000 per title) so large titles
+do not silently lose their tail. Neighbor discovery uses the same paginated
+feed.
 
 ## Flow
 
-1. The URL is matched as `mangadex.org/chapter/<uuid>`.
+1. The URL is matched as `mangadex.org/chapter/<uuid>` or
+   `mangadex.org/title/<uuid>`.
 2. The server calls `GET https://api.mangadex.org/at-home/server/<uuid>` and the
    chapter metadata endpoint, then returns page count, title, chapter number and
    the **original language**.
@@ -28,15 +44,23 @@ Paste a chapter URL into `/web` (or a bare chapter UUID) and press Go.
 6. Scrolling continues translating pages while auto mode is on; Cancel stops the
    queue and aborts in-flight requests. Re-translate clears the blobs and starts
    again.
-7. Page jump (`Page N`), PageUp/PageDown, Home/End and Previous/Next chapter
-   buttons are available. The next/previous chapters come from the manga feed,
-   skipping external or page-less chapters.
+7. Page jump (`Page N`), PageUp/PageDown, Home/End, Previous/Next chapter and a
+   Chapters button are available. The next/previous chapters come from the
+   paginated manga feed, skipping external or page-less chapters.
 8. At most 24 translated page blobs are kept; the oldest non-current page is
    evicted and can be re-translated on demand. This keeps long chapters from
    growing browser memory without bound.
 
 Only one page is translated at a time by default, so the local model is not
 overloaded. The server render cache makes re-reads fast.
+
+### Cancellation
+
+When the reader cancels a page (or the request times out), the server sets a
+cooperative cancel event. The pipeline checks it between OCR, translation,
+render and cache write, so it stops before expensive rendering or caching. A
+model call already in flight may still finish; the thread-based pipeline cannot
+interrupt it mid-request.
 
 ## Why not the generic proxy or a headless browser?
 

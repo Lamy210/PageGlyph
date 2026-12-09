@@ -156,16 +156,18 @@ def test_sniff_image_type():
 def test_manga_neighbors_skips_external_and_empty_chapters(client, monkeypatch):
     from pageglyph.api import web
 
+    manga_id = "11111111-1111-4111-8111-111111111111"
+
     async def fake_chapter(chapter_id, *, force=False):
         return {
             "chapterId": chapter_id,
             "translatedLanguage": "en",
-            "_mangaId": "manga-1",
+            "_mangaId": manga_id,
             "pages": [],
         }
 
     async def fake_json(path):
-        assert "/manga/manga-1/feed" in path
+        assert f"/manga/{manga_id}/feed" in path
         return {
             "data": [
                 {"id": "a", "attributes": {"chapter": "1", "pages": 10}},
@@ -178,6 +180,7 @@ def test_manga_neighbors_skips_external_and_empty_chapters(client, monkeypatch):
     monkeypatch.setattr(web, "fetch_mangadex_chapter", fake_chapter)
     monkeypatch.setattr(web, "_mangadex_json", fake_json)
     web._NEIGHBOR_CACHE.clear()
+    web._FEED_CACHE.clear()
     response = client.get("/web/manga/mangadex/chapter/b/neighbors")
     assert response.status_code == 200
     body = response.json()
@@ -252,3 +255,63 @@ def test_web_session_sets_httponly_cookie(client, settings):
     assert "pageglyph_web=" in cookie
     assert "httponly" in cookie
     assert client.post("/web/session", json={"token": "wrong"}).status_code == 401
+
+
+def test_parse_mangadex_manga():
+    from pageglyph.api.web import parse_mangadex_manga
+
+    manga = "11111111-1111-4111-8111-111111111111"
+    assert parse_mangadex_manga(f"https://mangadex.org/title/{manga}") == manga
+    assert parse_mangadex_manga(f"https://example.com/title/{manga}") is None
+    assert parse_mangadex_manga(f"https://mangadex.org/chapter/{manga}") is None
+
+
+def test_manga_feed_paginates(monkeypatch):
+    from pageglyph.api import web
+
+    manga = "11111111-1111-4111-8111-111111111111"
+    calls = []
+
+    async def fake_json(path):
+        calls.append(path)
+        offset = 500 if "offset=500" in path else 0
+        count = 1 if offset else 500
+        return {
+            "data": [
+                {
+                    "id": f"{offset + index}",
+                    "attributes": {"chapter": str(offset + index + 1), "pages": 1},
+                }
+                for index in range(count)
+            ]
+        }
+
+    monkeypatch.setattr(web, "_mangadex_json", fake_json)
+    web._FEED_CACHE.clear()
+    entries = asyncio.run(web.fetch_mangadex_feed(manga, "en"))
+    assert len(entries) == 501
+    assert len(calls) == 2
+    web._FEED_CACHE.clear()
+
+
+def test_manga_title_endpoint(client, monkeypatch):
+    from pageglyph.api import web
+
+    manga = "11111111-1111-4111-8111-111111111111"
+
+    async def fake_manga(manga_id, language="en"):
+        return {
+            "mangaId": manga_id,
+            "title": "Example",
+            "languages": ["en"],
+            "language": language,
+            "chapterCount": 1,
+            "chapters": [{"id": "c", "chapter": "1", "pages": 10}],
+        }
+
+    monkeypatch.setattr(web, "fetch_mangadex_manga", fake_manga)
+    response = client.get(f"/web/manga/mangadex/manga/{manga}?lang=en")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["title"] == "Example"
+    assert body["chapterCount"] == 1

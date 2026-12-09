@@ -29,6 +29,12 @@ class TranslationError(RuntimeError):
     pass
 
 
+class TranslationCancelled(TranslationError):
+    """Raised when a client cancels a long page translation."""
+
+    pass
+
+
 class Translator(ABC):
     name: str = "unknown"
     model: str = ""

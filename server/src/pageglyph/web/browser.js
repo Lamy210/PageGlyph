@@ -52,6 +52,10 @@
       order: [],
       currentIndex: 0,
       scrollBound: false,
+      mode: "chapter",
+      mangaId: "",
+      list: null,
+      listLang: "en",
     },
   };
 
@@ -121,6 +125,17 @@
     $("forward").disabled = state.index < 0 || state.index >= state.history.length - 1;
   }
 
+  function parseMangaDexManga(value) {
+    try {
+      const url = new URL(String(value || ""));
+      if (!/(^|\.)mangadex\.org$/i.test(url.hostname)) return "";
+      const match = url.pathname.match(/\/title\/([0-9a-f-]{36})/i);
+      return match ? match[1].toLowerCase() : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
   function parseMangaDexChapter(value) {
     const text = String(value || "").trim();
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(text)) {
@@ -177,6 +192,14 @@
       updateNav();
       return;
     }
+    const mangaId = parseMangaDexManga(normalized);
+    if (mangaId) {
+      frame.removeAttribute("src");
+      frame.hidden = true;
+      openManga(mangaId);
+      updateNav();
+      return;
+    }
     closeReader();
     frame.hidden = false;
     setStatus("Loading…");
@@ -209,6 +232,10 @@
   }
 
   function translate() {
+    if (state.reader.active && state.reader.mode === "list") {
+      toast("Choose a chapter first.", true);
+      return;
+    }
     if (state.reader.active) {
       state.reader.auto = true;
       if (!state.reader.controller) state.reader.controller = new AbortController();
@@ -228,6 +255,10 @@
   }
 
   function revert() {
+    if (state.reader.active && state.reader.mode === "list") {
+      toast("Choose a chapter first.", true);
+      return;
+    }
     if (state.reader.active) {
       showAllOriginal();
       return;
@@ -238,6 +269,9 @@
   }
 
   function cancel() {
+    if (state.reader.active && state.reader.mode === "list") {
+      return;
+    }
     if (state.reader.active) {
       cancelReader();
       $("cancel").hidden = true;
@@ -461,9 +495,14 @@
   async function openReader(chapterId) {
     closeReader();
     state.reader.active = true;
+    state.reader.mode = "chapter";
     state.reader.chapterId = chapterId;
+    state.reader.list = null;
     await ensureSession();
     frame.hidden = true;
+    $("reader").dataset.mode = "chapter";
+    $("readerPages").hidden = false;
+    $("readerList").hidden = true;
     $("reader").hidden = false;
     $("readerPages").innerHTML = "";
     $("readerTitle").textContent = "Loading chapter…";
@@ -483,6 +522,8 @@
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
       if (!state.reader.active || state.reader.chapterId !== chapterId) return;
       state.reader.data = data;
+      state.reader.mangaId = data.mangaId || "";
+      $("readerChaptersButton").hidden = !data.mangaId;
       renderReader(data);
       if (data.originalLanguage) {
         state.settings.sourceLang = data.originalLanguage;
@@ -505,6 +546,81 @@
         String(error.message || error)
       )}</p>`;
     }
+  }
+
+  async function openManga(mangaId, lang) {
+    closeReader();
+    state.reader.active = true;
+    state.reader.mode = "list";
+    state.reader.mangaId = mangaId;
+    state.reader.listLang = String(lang || "en").toLowerCase();
+    await ensureSession();
+    frame.hidden = true;
+    $("reader").hidden = false;
+    $("reader").dataset.mode = "list";
+    $("readerPages").hidden = true;
+    $("readerList").hidden = false;
+    $("readerTitle").textContent = "Loading chapters…";
+    $("readerSub").textContent = "";
+    $("readerListStatus").textContent = "";
+    $("readerChapters").innerHTML = "";
+    setStatus("Loading chapters…");
+    try {
+      const response = await fetch(
+        `/web/manga/mangadex/manga/${mangaId}?lang=${encodeURIComponent(state.reader.listLang)}`,
+        { headers: authHeaders() }
+      );
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      if (!state.reader.active || state.reader.mode !== "list" || state.reader.mangaId !== mangaId) {
+        return;
+      }
+      state.reader.list = data;
+      renderChapterList(data);
+    } catch (error) {
+      setStatus("Chapter list failed", "error");
+      $("readerChapters").innerHTML = `<p class="readerError">${escapeHtml(
+        String(error.message || error)
+      )}</p>`;
+    }
+  }
+
+  function renderChapterList(data) {
+    const language = data.language || state.reader.listLang || "en";
+    state.reader.listLang = language;
+    $("readerTitle").textContent = data.title || "MangaDex";
+    $("readerSub").textContent = `${data.chapterCount} chapters · ${language}`;
+    $("readerListTitle").textContent = "Chapters";
+    const select = $("readerListLang");
+    select.innerHTML = "";
+    const languages = data.languages && data.languages.length ? data.languages : [language];
+    for (const code of languages) {
+      const option = document.createElement("option");
+      option.value = code;
+      option.textContent = code;
+      select.appendChild(option);
+    }
+    select.value = language;
+    $("readerListStatus").textContent = `${data.chapterCount} chapters`;
+    const container = $("readerChapters");
+    container.innerHTML = "";
+    for (const chapter of data.chapters || []) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "chapterRow";
+      const name = document.createElement("span");
+      name.className = "chapterName";
+      const number = chapter.chapter ? `Ch. ${chapter.chapter}` : "Chapter";
+      name.textContent = chapter.title ? `${number} — ${chapter.title}` : number;
+      const pages = document.createElement("span");
+      pages.textContent = `${chapter.pages}p`;
+      button.append(name, pages);
+      button.addEventListener("click", () =>
+        load(`https://mangadex.org/chapter/${chapter.id}`)
+      );
+      container.appendChild(button);
+    }
+    setStatus(`${data.chapterCount} chapters`);
   }
 
   function renderReader(data) {
@@ -877,10 +993,19 @@
     state.reader.order = [];
     state.reader.currentIndex = 0;
     state.reader.neighbors = { previous: null, next: null };
+    state.reader.mode = "chapter";
+    state.reader.mangaId = "";
+    state.reader.list = null;
+    state.reader.listLang = "en";
     $("readerPrev").disabled = true;
     $("readerNext").disabled = true;
+    $("readerChaptersButton").hidden = true;
+    $("reader").dataset.mode = "chapter";
     $("reader").hidden = true;
+    $("readerPages").hidden = false;
+    $("readerList").hidden = true;
     $("readerPages").innerHTML = "";
+    $("readerChapters").innerHTML = "";
   }
 
   // ---- iframe messages --------------------------------------------
@@ -981,6 +1106,20 @@
   $("readerTranslate").addEventListener("click", translate);
   $("readerOriginal").addEventListener("click", revert);
   $("readerTranslated").addEventListener("click", showAllTranslated);
+  $("readerChaptersButton").addEventListener("click", () => {
+    if (state.reader.mode !== "chapter" || !state.reader.mangaId) return;
+    openManga(
+      state.reader.mangaId,
+      (state.reader.data && state.reader.data.translatedLanguage) ||
+        state.reader.listLang ||
+        "en"
+    );
+  });
+  $("readerListLang").addEventListener("change", () => {
+    if (state.reader.mode === "list" && state.reader.mangaId) {
+      openManga(state.reader.mangaId, $("readerListLang").value);
+    }
+  });
   $("readerPrev").addEventListener("click", () => {
     const previous = state.reader.neighbors.previous;
     if (previous) load(`https://mangadex.org/chapter/${previous.id}`);

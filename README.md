@@ -154,9 +154,11 @@ private addresses unless `web.allow_private_fetch` is enabled.
 ### MangaDex chapter reader
 
 MangaDex chapter URLs open in a native reader (the site blocks the generic
-proxy with a browser-verification challenge). The reader uses the public
-MangaDex API, shows all pages, and translates visible pages lazily with
-per-page and global original/translated switching, cancel and re-translate.
+proxy with a browser-verification challenge). Title URLs show a paginated
+chapter list with a language selector. The reader uses the public MangaDex API,
+shows all pages, and translates visible pages lazily with per-page and global
+original/translated switching, page jump, previous/next chapter, cancel and
+re-translate.
 Only the chapter ID is sent to MangaDex; OCR and translation stay local. See
 [`docs/manga-reader.md`](docs/manga-reader.md).
 
