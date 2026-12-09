@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Removed
+
+- Removed the site-specific manga reader adapter, its API endpoints, reader UI,
+  tests and docs. The web UI now uses only the generic reverse proxy; sites that
+  block proxying may need the browser extension or a future domain-agnostic
+  headless-browser mode.
+
+
 ## [0.1.16] — 2026-12-09
 
 ### Added
@@ -28,7 +38,7 @@
 
 ### Added
 
-- MangaDex title pages (`/title/<uuid>`) open a chapter list with a language
+- Manga title pages (`/title/<uuid>`) open a chapter list with a language
   selector; the chapter reader has a Chapters button to return to it.
 - Manga feeds are paginated 500 chapters at a time (up to 3000), so large
   titles and neighbor discovery no longer stop at the first page.
@@ -50,7 +60,7 @@
   images.
 - The URL bar and current history entry update to the final URL after a proxy
   redirect.
-- MangaDex metadata parsing tolerates a missing or non-object title map.
+- Manga metadata parsing tolerates a missing or non-object title map.
 - Image type sniffing also recognises BMP and TIFF when the CDN omits
   `Content-Type`.
 
@@ -58,12 +68,12 @@
 
 ### Fixed
 
-- MangaDex API redirects are now validated hop-by-hop, closing an SSRF path
+- Manga API redirects are now validated hop-by-hop, closing an SSRF path
   where a redirect could reach a loopback/private address.
 - The chapter reader stops auto-translation when showing Original, never
   attaches a translated blob to a page after a chapter change, and avoids
   evicting pages that are currently visible.
-- MangaDex chapter/neighbor caches are bounded (256 entries) instead of growing
+- Manga chapter/neighbor caches are bounded (256 entries) instead of growing
   without limit.
 - Neighbor discovery preserves the API feed order, which is correct for titles
   that mix volumes and volume-less chapters.
@@ -73,8 +83,8 @@
 
 ### Added
 
-- MangaDex chapter reader in the web UI. Chapter URLs open a native reader
-  backed by the public MangaDex API (the site's browser challenge blocks the
+- Manga chapter reader in the web UI. Chapter URLs open a native reader
+  backed by a public manga API (the site's browser challenge blocks the
   proxy), with lazy per-page OCR/translation, page status, per-page and global
   original/translated switching, cancel and re-translate. Images are fetched by
   the local server; media type is sniffed when the CDN omits `Content-Type`.

@@ -32,57 +32,6 @@
     <div id="toolbarProgress" class="toolbarTrack" hidden><div id="toolbarProgressBar" class="progressBar"></div></div>
 
     <main>
-      <section id="reader" class="reader" hidden aria-label="Manga chapter reader">
-        <div class="readerBar">
-          <div class="readerInfo">
-            <strong id="readerTitle">Manga chapter</strong>
-            <span id="readerSub"></span>
-          </div>
-          <div class="readerNav">
-            <button id="readerChaptersButton" type="button" title="Chapter list" hidden>Chapters</button>
-            <button id="readerPrev" type="button" title="Previous chapter" disabled>← Prev</button>
-            <button id="readerNext" type="button" title="Next chapter" disabled>Next →</button>
-          </div>
-          <div class="readerActions">
-            <span class="readerPageJump">Page
-              <input id="readerPage" type="number" min="1" value="1" />
-              <span id="readerPageCount"></span>
-            </span>
-            <label>From
-              <select id="readerSource"></select>
-            </label>
-            <label>To
-              <select id="readerTarget"></select>
-            </label>
-            <button id="readerTranslate" type="button" class="primary">Translate visible</button>
-            <button id="readerOriginal" type="button">Original</button>
-            <button id="readerTranslated" type="button">Translated</button>
-            <button id="readerRetranslate" type="button">Re-translate</button>
-            <span id="readerStatus" class="readerStatus" aria-live="polite"></span>
-          </div>
-        </div>
-        <div class="readerProgressRow">
-          <div class="progressTrack"><div id="readerProgressBar" class="progressBar"></div></div>
-          <span class="readerActivity">
-            <span id="readerSpinner" class="spinner" hidden></span>
-            <span id="readerActivityText">Idle</span>
-          </span>
-          <button id="readerLogToggle" type="button">Activity</button>
-        </div>
-        <div id="readerLog" class="readerLog" hidden><pre id="readerLogLines"></pre></div>
-        <div id="readerPages" class="readerPages"></div>
-        <div id="readerList" class="readerList" hidden>
-          <div class="readerListBar">
-            <strong id="readerListTitle"></strong>
-            <label>Language
-              <select id="readerListLang"></select>
-            </label>
-            <span id="readerListStatus" class="readerStatus" aria-live="polite"></span>
-          </div>
-          <div id="readerChapters" class="readerChapters"></div>
-        </div>
-      </section>
-
       <iframe
         id="page"
         title="PageGlyph web page"
