@@ -102,10 +102,10 @@ button.danger { color: var(--danger); border-color: var(--danger); }
 .actions .primary, .actions .danger { min-height: 32px; }
 .quickTarget { display: inline-flex; flex-direction: row; align-items: center; gap: 4px; }
 .quickTargetLabel { color: var(--muted); font-size: 12px; }
-.quickTarget select { height: 32px; max-width: 130px; }
+.quickTarget select { height: 32px; width: 120px; min-width: 96px; max-width: 160px; }
 @media (max-width: 900px) {
   .quickTargetLabel { display: none; }
-  .quickTarget select { max-width: 96px; }
+  .quickTarget select { width: 96px; min-width: 80px; max-width: 110px; }
 }
 
 .status[data-kind="error"] { color: var(--danger); }
