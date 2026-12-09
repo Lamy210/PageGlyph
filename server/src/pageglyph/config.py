@@ -164,6 +164,14 @@ class PdfSettings(BaseModel):
     max_pages: int = 100
     #: Longest output side per rendered page.
     max_side: int = 3000
+    #: Reject a page whose rendered pixel count would exceed this before
+    #: allocating the bitmap (decompression-bomb guard).
+    max_pixels: int = 40_000_000
+    #: Background job admission and retention.
+    job_max_active: int = Field(default=2, ge=1)
+    job_max_queued: int = Field(default=6, ge=0)
+    job_max_jobs: int = Field(default=20, ge=1)
+    job_ttl_days: float = Field(default=7.0, ge=0)
 
 
 class WebSettings(BaseModel):

@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from starlette.testclient import TestClient
+
+from pageglyph.app import create_app
+
 
 def test_health(client):
     body = client.get("/api/v1/health").json()
@@ -68,6 +72,20 @@ def test_model_catalog(client):
     assert by_alias["hymt3-1.8b"]["languages"]
     assert all("licence" in model and "status" in model for model in body["models"])
     assert "installed" in body
+
+
+def test_request_body_limit_rejects_oversized_payload(settings, pipeline):
+    settings.server.max_upload_mb = 1
+    app = create_app(settings, pipeline)
+    with TestClient(app) as limited:
+        response = limited.post(
+            "/api/v1/translate/text",
+            content=b"x" * (4 * 1024 * 1024),
+            headers={"content-type": "application/json"},
+        )
+
+    assert response.status_code == 413
+    assert response.json()["error"]["type"] == "too_large"
 
 
 def test_openai_models(client):

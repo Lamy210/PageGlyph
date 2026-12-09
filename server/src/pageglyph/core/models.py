@@ -174,6 +174,10 @@ def installed_mlx_models(settings: Settings) -> list[str]:
     return sorted(path.name for path in root.iterdir() if path.is_dir())
 
 
+def _mlx_dir_name(alias: str) -> str:
+    return alias.replace("-", "_").replace(".", "_") + "-4bit"
+
+
 def install(spec: ModelSpec, settings: Settings, *, backend: str | None = None) -> str:
     backend = backend or spec.backend
     if backend == "ollama":
@@ -186,9 +190,13 @@ def install(spec: ModelSpec, settings: Settings, *, backend: str | None = None) 
     if backend == "mlx":
         if not spec.hf_repo:
             raise ValueError(f"{spec.alias} has no Hugging Face repo")
-        target = settings.home / "models" / spec.alias.replace("-", "_") + "-4bit"
-        if target.is_dir() and any(target.iterdir()):
+        target = settings.home / "models" / _mlx_dir_name(spec.alias)
+        if target.is_dir() and (target / "config.json").is_file():
             return str(target)
+        # A previous conversion may have failed after creating the directory.
+        # Never report a directory without a model config as installed.
+        if target.exists():
+            shutil.rmtree(target)
         subprocess.run(
             [
                 sys.executable,
@@ -205,6 +213,9 @@ def install(spec: ModelSpec, settings: Settings, *, backend: str | None = None) 
             ],
             check=True,
         )
+        if not (target / "config.json").is_file():
+            shutil.rmtree(target, ignore_errors=True)
+            raise RuntimeError("mlx_lm convert did not produce a model config")
         return str(target)
     raise ValueError(f"unknown backend {backend!r}")
 

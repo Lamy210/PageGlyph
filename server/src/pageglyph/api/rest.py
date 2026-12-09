@@ -42,6 +42,7 @@ from pageglyph.core.netguard import (
 from pageglyph.core.pipeline import Pipeline
 from pageglyph.image.debug import annotate
 from pageglyph.image.io import ImageDecodeError, decode_image, sniff_image_type
+from pageglyph.pdf.jobs import TERMINAL
 from pageglyph.pdf.translate import PdfError, translate_pdf
 from pageglyph.translate.base import TranslationCancelled, TranslationError
 
@@ -691,9 +692,14 @@ async def pdf_job_result(request: Request, job_id: str, auth: AuthDep) -> Respon
 @router.delete("/translate/pdf/jobs/{job_id}")
 async def pdf_job_cancel(request: Request, job_id: str, auth: AuthDep) -> JSONResponse:
     del auth
-    job = request.app.state.pdf_jobs.cancel(job_id)
+    store = request.app.state.pdf_jobs
+    job = store.get(job_id)
     if job is None:
         return _error("job not found", 404, "not_found")
+    if job.status in TERMINAL:
+        store.remove(job_id)
+        return JSONResponse({"id": job_id, "deleted": True})
+    job = store.cancel(job_id)
     return JSONResponse(_pdf_job_payload(job))
 
 

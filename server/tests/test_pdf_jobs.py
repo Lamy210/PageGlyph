@@ -100,6 +100,50 @@ def test_restart_marks_unfinished_job_failed(settings):
     assert "restarted" in loaded.error
 
 
+def test_pdf_job_admission_limit(client, pipeline, settings, monkeypatch):
+    settings.pdf.job_max_active = 1
+    settings.pdf.job_max_queued = 0
+    store = client.app.state.pdf_jobs
+    store.max_active = 1
+    store.max_queued = 0
+
+    def slow_translate(*args, cancel_event=None, **kwargs):
+        while not (cancel_event and cancel_event.is_set()):
+            time.sleep(0.01)
+        raise TranslationCancelled("cancelled")
+
+    monkeypatch.setattr(pipeline, "translate_image", slow_translate)
+    first = client.post(
+        "/api/v1/translate/pdf/jobs",
+        files={"file": ("sample.pdf", sample_pdf(), "application/pdf")},
+    )
+    assert first.status_code == 202
+    try:
+        second = client.post(
+            "/api/v1/translate/pdf/jobs",
+            files={"file": ("sample.pdf", sample_pdf(), "application/pdf")},
+        )
+        assert second.status_code == 429
+    finally:
+        client.delete(f"/api/v1/translate/pdf/jobs/{first.json()['id']}")
+        wait_for_job(client, first.json()["id"])
+
+
+def test_terminal_pdf_job_can_be_deleted(client):
+    response = client.post(
+        "/api/v1/translate/pdf/jobs",
+        files={"file": ("sample.pdf", sample_pdf(), "application/pdf")},
+    )
+    job_id = response.json()["id"]
+    wait_for_job(client, job_id)
+
+    deleted = client.delete(f"/api/v1/translate/pdf/jobs/{job_id}")
+
+    assert deleted.status_code == 200
+    assert deleted.json()["deleted"] is True
+    assert client.get(f"/api/v1/translate/pdf/jobs/{job_id}").status_code == 404
+
+
 def test_pdf_job_rejects_non_pdf(client):
     response = client.post(
         "/api/v1/translate/pdf/jobs",

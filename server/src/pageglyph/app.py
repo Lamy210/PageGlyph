@@ -12,6 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from pageglyph import __version__
 from pageglyph.api import imagetrans, openai, rest, web
@@ -27,6 +28,70 @@ log = logging.getLogger(__name__)
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 WEB_DIR = PACKAGE_DIR / "web"
+
+
+class _BodyTooLarge(Exception):
+    pass
+
+
+class BodySizeLimitMiddleware:
+    """Reject oversized request bodies before a route reads them.
+
+    Content-Length is checked first; a streaming/chunked body is counted as it
+    arrives, so a client cannot bypass the limit by omitting the header.  The
+    limit allows a small multipart overhead on top of ``server.max_upload_mb``.
+    """
+
+    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
+        self.app = app
+        self.max_bytes = max(1, max_bytes)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = {key.decode("latin-1").lower(): value for key, value in scope.get("headers", [])}
+        declared = headers.get("content-length", b"")
+        if declared.isdigit() and int(declared) > self.max_bytes:
+            await self._reject(send)
+            return
+        received = 0
+        started = False
+
+        async def limited_receive() -> dict:
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_bytes:
+                    raise _BodyTooLarge
+            return message
+
+        async def tracking_send(message: dict) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracking_send)
+        except _BodyTooLarge:
+            if not started:
+                await self._reject(send)
+
+    async def _reject(self, send: Send) -> None:
+        body = b'{"error":{"message":"request body is too large","type":"too_large"}}'
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 413,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode("ascii")),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
 
 
 def create_app(settings: Settings | None = None, pipeline: Pipeline | None = None) -> FastAPI:
@@ -84,6 +149,10 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
         allow_methods=["*"],
         allow_headers=["*"],
         expose_headers=["X-PageGlyph-Pages", "X-PageGlyph-Boxes", "X-PageGlyph"],
+    )
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        max_bytes=(max(1, settings.server.max_upload_mb) + 2) * 1024 * 1024,
     )
 
     @app.exception_handler(JobRejected)

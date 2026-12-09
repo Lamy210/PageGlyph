@@ -391,3 +391,27 @@ def test_pdf_pages_do_not_share_cache(pipeline):
 
     assert len(results) == 2
     assert results[0].image != results[1].image
+
+
+def test_pdf_rejects_pixel_bomb_before_rendering(pipeline):
+    pytest.importorskip("pypdfium2")
+    from pageglyph.pdf.translate import PdfError, translate_pdf
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (400, 300), "white").save(buffer, format="PDF", resolution=72)
+    pipeline.settings.pdf.max_pixels = 1000
+
+    with pytest.raises(PdfError, match="pixels"):
+        translate_pdf(
+            buffer.getvalue(),
+            pipeline,
+            pipeline.settings,
+            dpi=72,
+        )
+
+
+def test_pdf_rejects_out_of_range_dpi(pipeline):
+    from pageglyph.pdf.translate import PdfError, translate_pdf
+
+    with pytest.raises(PdfError, match="dpi"):
+        translate_pdf(b"%PDF-1.4\n", pipeline, pipeline.settings, dpi=10)

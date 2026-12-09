@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from pageglyph.config import Settings
+from pageglyph.core.jobs import JobRejected
 from pageglyph.pdf.translate import translate_pdf
 from pageglyph.translate.base import TranslationCancelled
 
@@ -57,10 +58,14 @@ class PdfJob:
 
 
 class PdfJobStore:
-    def __init__(self, settings: Settings, *, max_jobs: int = 20) -> None:
+    def __init__(self, settings: Settings, *, max_jobs: int | None = None) -> None:
         self.root = settings.home / "jobs" / "pdf"
         self.root.mkdir(parents=True, exist_ok=True)
-        self.max_jobs = max(1, max_jobs)
+        self.max_jobs = max(1, max_jobs or settings.pdf.job_max_jobs)
+        self.max_active = max(1, settings.pdf.job_max_active)
+        self.max_queued = max(0, settings.pdf.job_max_queued)
+        self.ttl_days = max(0.0, settings.pdf.job_ttl_days)
+        self._running = threading.BoundedSemaphore(self.max_active)
         self._lock = threading.Lock()
         self._records: dict[str, PdfJob] = {}
         self._events: dict[str, threading.Event] = {}
@@ -81,6 +86,15 @@ class PdfJobStore:
         source_name: str = "",
     ) -> PdfJob:
         job_id = uuid.uuid4().hex[:16]
+        with self._lock:
+            pending = sum(1 for job in self._records.values() if job.status not in TERMINAL)
+            if pending >= self.max_active + self.max_queued:
+                raise JobRejected(
+                    "pdf",
+                    status=429,
+                    retry_after=2.0,
+                    reason="too many PDF jobs queued",
+                )
         directory = self.root / job_id
         directory.mkdir(parents=True, exist_ok=True)
         (directory / "source.pdf").write_bytes(data)
@@ -155,15 +169,37 @@ class PdfJobStore:
         settings: Settings,
         event: threading.Event,
     ) -> None:
+        if self.get(job_id) is None:
+            return
+        while True:
+            if event.is_set():
+                self._finish(job_id, "cancelled")
+                return
+            if self._running.acquire(timeout=0.1):
+                break
+        try:
+            self._execute(job_id, data, pipeline, settings, event)
+        finally:
+            self._running.release()
+
+    def _execute(
+        self,
+        job_id: str,
+        data: bytes,
+        pipeline: Any,
+        settings: Settings,
+        event: threading.Event,
+    ) -> None:
         job = self.get(job_id)
         if job is None:
             return
         with self._lock:
             job.attempts += 1
-            if event.is_set():
-                job.status = "cancelled"
-                job.updated = time.time()
-                self._save(job)
+            if event.is_set() or job.status in TERMINAL:
+                if job.status not in TERMINAL:
+                    job.status = "cancelled"
+                    job.updated = time.time()
+                    self._save(job)
                 return
             job.status = "running"
             job.updated = time.time()
@@ -205,25 +241,51 @@ class PdfJobStore:
             current = self._records.get(job_id)
             if current is None:
                 return
-            current.pages = len(pages)
-            current.done = len(pages)
-            current.boxes = sum(page.boxes for page in pages)
-            current.status = "completed"
-            current.has_result = True
-            current.updated = time.time()
-            self._save(current)
+            if event.is_set() or current.status in {"cancelling", "cancelled"}:
+                current.status = "cancelled"
+                current.has_result = False
+                current.updated = time.time()
+                self._save(current)
+                discard = True
+            else:
+                current.pages = len(pages)
+                current.done = len(pages)
+                current.boxes = sum(page.boxes for page in pages)
+                current.status = "completed"
+                current.has_result = True
+                current.updated = time.time()
+                self._save(current)
+                discard = False
+        if discard:
+            result.unlink(missing_ok=True)
+            return
         self._prune()
+
+    def remove(self, job_id: str) -> PdfJob | None:
+        """Delete a terminal job; active jobs must be cancelled first."""
+        with self._lock:
+            job = self._records.get(job_id)
+            if job is None or job.status not in TERMINAL:
+                return job
+            self._records.pop(job_id, None)
+            self._events.pop(job_id, None)
+            self._threads.pop(job_id, None)
+        shutil.rmtree(self.root / job_id, ignore_errors=True)
+        return job
 
     def _finish(self, job_id: str, status: str, *, error: str = "") -> None:
         with self._lock:
             job = self._records.get(job_id)
-            if job is None:
+            if job is None or job.status in TERMINAL:
                 return
             job.status = status
             job.error = error
             job.has_result = False
             job.updated = time.time()
             self._save(job)
+        result = self.root / job_id / "result.pdf"
+        if result.exists():
+            result.unlink(missing_ok=True)
         result = self.root / job_id / "result.pdf"
         if result.exists():
             result.unlink(missing_ok=True)
@@ -260,13 +322,15 @@ class PdfJobStore:
         temporary.replace(target)
 
     def _prune(self) -> None:
+        cutoff = time.time() - self.ttl_days * 86400 if self.ttl_days else 0.0
         with self._lock:
             ordered = sorted(self._records.values(), key=lambda job: job.created, reverse=True)
             keep = {job.id for job in ordered[: self.max_jobs]}
             remove = [
                 job_id
                 for job_id, job in self._records.items()
-                if job_id not in keep and job.status in TERMINAL
+                if job.status in TERMINAL
+                and (job_id not in keep or (cutoff and job.updated < cutoff))
             ]
             for job_id in remove:
                 self._records.pop(job_id, None)
