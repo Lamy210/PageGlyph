@@ -330,6 +330,17 @@ def test_render_cache_distinguishes_output_format(pipeline):
     assert png.cached is False
 
 
+def test_render_cache_distinguishes_image_quality(pipeline):
+    pipeline.settings.image.quality = 90
+    high = pipeline.translate_image(_raw_less_image("white"), source_lang="ja", target_lang="en")
+    pipeline.settings.image.quality = 60
+    low = pipeline.translate_image(_raw_less_image("white"), source_lang="ja", target_lang="en")
+
+    assert high.cached is False
+    assert low.cached is False
+    assert low.image != high.image
+
+
 def test_translate_texts_does_not_cache_invalid_batch(pipeline):
     class ShortTranslator(Translator):
         name = "short"

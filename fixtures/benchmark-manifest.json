@@ -5,6 +5,7 @@
   "splits": {
     "tuning": [
       "manga-ja.png",
+      "manga-ja-lowres.png",
       "vertical-ja.png",
       "screenshot-mixed.png",
       "ocr-eval.jsonl",

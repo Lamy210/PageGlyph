@@ -32,6 +32,6 @@
 
 ## Follow-ups (not in this slice)
 
-- [ ] Add an ADR for content-addressed cache identity.
-- [ ] Add a regression assertion that changing `image.quality` misses the
+- [x] Add an ADR for content-addressed cache identity.
+- [x] Add a regression assertion that changing `image.quality` misses the
   render cache.

@@ -135,7 +135,9 @@ def screenshot() -> Image.Image:
 
 def main() -> None:
     FIXTURES.mkdir(exist_ok=True)
-    manga_page().save(FIXTURES / "manga-ja.png")
+    manga = manga_page()
+    manga.save(FIXTURES / "manga-ja.png")
+    manga.resize((450, 650), Image.Resampling.LANCZOS).save(FIXTURES / "manga-ja-lowres.png")
     vertical_page().save(FIXTURES / "vertical-ja.png")
     screenshot().save(FIXTURES / "screenshot-mixed.png")
     print(f"wrote fixtures to {FIXTURES}")
