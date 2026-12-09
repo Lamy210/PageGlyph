@@ -16,6 +16,26 @@ Open `http://127.0.0.1:51042/web` after starting the server.
 - A collapsible settings panel (languages, targets, engine, token).
 - Optional in-browser WebLLM translation (WebGPU); OCR stays on the server.
 
+## Generic text pages
+
+The proxy is site-agnostic. For an ordinary text article:
+
+- Paste the URL and press **Go**.
+- The source language is taken from the page's `<html lang>` when present, then
+  from a script-level language guess on the server if it is still `auto`.
+- Use the **→ target** selector in the toolbar to pick the output language
+  without opening the side panel. Changing it after a translation re-runs the
+  translation automatically.
+- Text is translated **visible-first** (viewport, then a 600 px prefetch band,
+  then the rest), so the article you are reading updates first.
+- **Original** restores the source text exactly; **Replace / Bilingual** is in
+  the settings panel.
+- Images, CSS backgrounds, canvas and SVG are translated by the same pipeline.
+- Shortcuts: **Cmd/Ctrl+Enter** translates, **Esc** cancels.
+
+The toolbar shows a spinner, elapsed seconds and a progress bar. A loading
+overlay covers the frame until the proxied page is ready.
+
 ## How it works
 
 ```
@@ -91,6 +111,18 @@ server (RapidOCR / Apple Vision).
 - Legacy encodings: the proxy prefers the page's `<meta charset>` (for example
   Shift-JIS) before the HTTP header, then UTF-8.
 - No telemetry and no external API calls for translation by default.
+
+## Generic text test
+
+A local synthetic English article can be translated to Japanese and restored:
+
+```bash
+PAGEGLYPH_URL=http://127.0.0.1:51044 \
+  node extension/tests/generic-text-e2e.mjs
+```
+
+It verifies `<html lang="en">` detection, target `ja`, visible-first
+translation and exact Original restore.
 
 ## Limitations
 

@@ -153,6 +153,10 @@ class Pipeline:
         target = normalize(target_lang or self.settings.translate.target_lang)
         if not texts:
             return [], translator, False
+        if source == "auto":
+            guessed = detect(" ".join(texts))
+            if guessed not in {"auto", "unknown"}:
+                source = guessed
         cached: dict[str, str] = {}
         if use_cache and self.cache.enabled:
             cached = self.cache.get_translations(

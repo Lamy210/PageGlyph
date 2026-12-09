@@ -100,6 +100,13 @@ button.danger { color: var(--danger); border-color: var(--danger); }
   min-width: 0;
 }
 .actions .primary, .actions .danger { min-height: 32px; }
+.quickTarget { display: inline-flex; flex-direction: row; align-items: center; gap: 4px; }
+.quickTargetLabel { color: var(--muted); font-size: 12px; }
+.quickTarget select { height: 32px; max-width: 130px; }
+@media (max-width: 900px) {
+  .quickTargetLabel { display: none; }
+  .quickTarget select { max-width: 96px; }
+}
 
 .status[data-kind="error"] { color: var(--danger); }
 .statusWrap { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
@@ -140,11 +147,25 @@ button.danger { color: var(--danger); border-color: var(--danger); }
 }
 
 main {
+  position: relative;
   flex: 1 1 auto;
   display: flex;
   min-height: 0;
   min-width: 0;
 }
+.frameLoading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 13px;
+}
+.frameLoading[hidden] { display: none; }
 
 iframe {
   flex: 1 1 auto;

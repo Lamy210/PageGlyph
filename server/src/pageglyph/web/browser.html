@@ -19,6 +19,10 @@
         <button id="go" type="submit">Go</button>
       </form>
       <div class="actions">
+        <label class="quickTarget" title="Target language">
+          <span class="quickTargetLabel">→</span>
+          <select id="quickTarget" aria-label="Target language"></select>
+        </label>
         <button id="translate" type="button" class="primary">Translate</button>
         <button id="original" type="button">Original</button>
         <button id="cancel" type="button" class="danger" hidden>Cancel</button>
@@ -32,6 +36,9 @@
     <div id="toolbarProgress" class="toolbarTrack" hidden><div id="toolbarProgressBar" class="progressBar"></div></div>
 
     <main>
+      <div id="frameLoading" class="frameLoading" hidden>
+        <span class="spinner"></span><span>Loading page…</span>
+      </div>
       <iframe
         id="page"
         title="PageGlyph web page"

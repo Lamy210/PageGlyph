@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Generic text-page translation: source language from `<html lang>` (with a
+  server-side script fallback), viewport-first translation order, a target
+  language quick switch in the toolbar, a page-loading overlay, translation
+  button state, progress/elapsed display and Cmd/Ctrl+Enter / Escape shortcuts.
+- A local English→Japanese generic text E2E.
+
+
 ## [0.1.17] — 2026-12-09
 
 ### Removed
