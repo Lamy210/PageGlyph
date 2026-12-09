@@ -212,6 +212,55 @@ def test_translate_image_can_be_cancelled(pipeline, sample_image):
         )
 
 
+def test_translate_texts_preserves_duplicate_order(pipeline, fake_translator):
+    fake_translator.mapping = {"A": "one", "B": "two"}
+
+    translations, _translator, called = pipeline.translate_texts(
+        ["A", "A", "B"], source_lang="en", target_lang="ja"
+    )
+
+    assert translations == ["one", "one", "two"]
+    assert fake_translator.calls == [["A", "B"]]
+    assert called is True
+
+
+def test_translate_texts_mixes_cache_and_missing_in_order(pipeline, fake_translator):
+    fake_translator.mapping = {"A": "one", "B": "two"}
+    pipeline.translate_texts(["A"], source_lang="en", target_lang="ja")
+    fake_translator.calls.clear()
+
+    translations, _translator, called = pipeline.translate_texts(
+        ["A", "B"], source_lang="en", target_lang="ja"
+    )
+
+    assert translations == ["one", "two"]
+    assert fake_translator.calls == [["B"]]
+    assert called is True
+
+
+def test_translation_cache_uses_model_revision(pipeline, fake_translator):
+    fake_translator.mapping = {"A": "one"}
+
+    pipeline.settings.translate.model_revision = "weights-a"
+    pipeline.translate_texts(["A"], source_lang="en", target_lang="ja")
+    pipeline.settings.translate.model_revision = "weights-b"
+    pipeline.translate_texts(["A"], source_lang="en", target_lang="ja")
+
+    assert fake_translator.calls == [["A"], ["A"]]
+
+
+def test_render_cache_uses_model_revision(pipeline, fake_translator):
+    fake_translator.mapping = {"こんにちは世界": "Hello"}
+
+    pipeline.settings.translate.model_revision = "weights-a"
+    first = pipeline.translate_image(_raw_less_image("white"), source_lang="ja", target_lang="en")
+    pipeline.settings.translate.model_revision = "weights-b"
+    second = pipeline.translate_image(_raw_less_image("white"), source_lang="ja", target_lang="en")
+
+    assert first.cached is False
+    assert second.cached is False
+
+
 def test_translate_texts_detects_source_when_auto(pipeline, fake_translator, monkeypatch):
     seen = {}
     original = fake_translator._translate

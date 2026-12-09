@@ -24,8 +24,9 @@ receive a cached JPEG.
 OCR keys include the digest, backend identity (`OcrEngine.cache_identity`), an
 operator-managed `ocr.model_revision`, and `OCR_PREPROCESS_VERSION`. Render keys
 include the digest, translation settings, effective output format and renderer
-version. Namespaces were bumped (`ocr3`, `render2`) so old entries are never
-reused.
+version. Translation keys include `translate.model_revision`, temperature,
+batch/strategy settings, glossary and context. Namespaces were bumped (`ocr3`,
+`render2`) so old entries are never reused.
 
 Pixel hashing is computed once per `DecodedImage` and only when a cache read or
 write can happen.

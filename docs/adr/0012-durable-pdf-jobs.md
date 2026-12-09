@@ -19,15 +19,20 @@ Add `POST /api/v1/translate/pdf/jobs` with a filesystem-backed store under
 - `source.pdf` keeps the input for audit and future resume work.
 - `result.pdf` exists only for a completed job.
 
-A daemon thread runs `translate_pdf` with the existing cancellation event. The
-job states are `queued`, `running`, `cancelling`, `completed`, `failed` and
-`cancelled`. On startup, any non-terminal job becomes `failed` with an explicit
-"server restarted" reason. The store keeps a bounded number of recent jobs and
-deletes older terminal directories.
+A daemon thread runs `translate_pdf` with the existing cancellation event. PDFium
+access is serialised by a module lock; DPI and rendered pixel counts are checked
+before allocation; pages are rendered one at a time. The job states are `queued`,
+`running`, `cancelling`, `completed`, `failed` and `cancelled`. Active and queued
+jobs are bounded by `pdf.job_max_active` / `pdf.job_max_queued`; the store keeps
+a bounded number of recent jobs and applies `pdf.job_ttl_days`. A terminal job
+can be deleted. On startup, any non-terminal job becomes `failed` with an
+explicit "server restarted" reason.
 
 ## Consequences
 
 - A browser disconnect no longer loses the job; the client can poll by ID.
+- A cancel that races with completion deletes the late result and reports
+  `cancelled`, so a cancelled job never publishes output.
 - Results survive a restart; unfinished work does not pretend to succeed.
 - This is a single-process store: no distributed queue, and a killed process
   cannot resume mid-document.

@@ -270,6 +270,7 @@ class Pipeline:
                 template,
                 digest("context", context_note),
                 self._glossary_variant,
+                self._translation_variant(),
                 fmt,
                 json.dumps(self.settings.image.model_dump(), sort_keys=True),
                 json.dumps(self.settings.ocr.model_dump(), sort_keys=True),
@@ -481,8 +482,25 @@ class Pipeline:
             "targetLang": target,
         }
 
+    def _translation_variant(self) -> str:
+        settings = self.settings.translate
+        return digest(
+            "translate",
+            settings.model_revision,
+            settings.temperature,
+            settings.max_tokens,
+            settings.batch_size,
+            settings.strategy,
+            settings.json_mode,
+            settings.page_context,
+        )
+
     def _cache_variant(self, context: str) -> str:
-        return self._glossary_variant + ":" + digest("context", context)[:16]
+        return (
+            self._glossary_variant
+            + ":"
+            + digest("context", context, self._translation_variant())[:16]
+        )
 
     def _context_note(self, template: str, explicit: str) -> str:
         notes: list[str] = []

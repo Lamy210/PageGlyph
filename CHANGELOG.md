@@ -1,5 +1,26 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Bound PDF background jobs by active/queued counts and TTL, make
+  cancel-vs-complete transitions atomic, and allow deleting terminal jobs.
+- Serialise PDFium access, validate DPI and rendered pixel counts before
+  allocation, and render pages one at a time instead of holding every bitmap.
+- Reject oversized request bodies before routes read them, including streamed
+  bodies without `Content-Length`.
+- Fix MLX model installation paths for dotted aliases and reject incomplete
+  conversion directories.
+- Translation and render caches now include the operator model revision,
+  temperature, batch/strategy settings, glossary and context, so replacing
+  weights or decoding settings cannot reuse stale output.
+
+### Changed
+
+- The browser extension retries 429/503 responses within a bounded delay using
+  `Retry-After` (Chrome and Firefox).
+
 ## [0.1.25] — 2026-12-10
 
 ### Added

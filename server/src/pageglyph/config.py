@@ -97,6 +97,9 @@ class TranslateSettings(BaseModel):
     base_url: str = ""
     api_key: SecretStr | None = None
     model: str = ""
+    #: Operator-managed revision.  Bump it when replacing weights behind the
+    #: same model name; it invalidates translation and render cache entries.
+    model_revision: str = ""
     #: Local-only by default. Setting an external base URL requires opt-in.
     allow_external: bool = False
     timeout_s: float = 120.0

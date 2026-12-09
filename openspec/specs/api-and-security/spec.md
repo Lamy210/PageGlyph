@@ -70,6 +70,25 @@ work.
   `chrome-extension://` origin on a non-public server
 - **THEN** the request is accepted without a token.
 
+### Requirement: Request body limits
+
+The server SHALL reject request bodies larger than `server.max_upload_mb` plus a
+small multipart overhead before a route reads or decodes them. It SHALL check
+`Content-Length` and also count streamed bytes so omitting the header does not
+bypass the limit.
+
+#### Scenario: chunked oversize upload
+
+- **WHEN** a client streams a body above the limit without `Content-Length`
+- **THEN** the response is 413
+- **AND** no route receives the complete body.
+
+#### Scenario: oversize JSON image
+
+- **WHEN** a base64 image body exceeds the limit
+- **THEN** the response is 413
+- **AND** no image decode is attempted.
+
 ### Requirement: Secret handling
 
 API keys SHALL be read from environment or config, SHALL be redacted from
