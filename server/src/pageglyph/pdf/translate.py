@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import logging
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -41,6 +42,7 @@ def translate_pdf(
     max_pages: int | None = None,
     progress: Callable[[int, int], None] | None = None,
     on_details: Callable[[dict[str, Any]], None] | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> tuple[bytes, list[PdfPageResult]]:
     if not data.startswith(b"%PDF"):
         raise PdfError("not a PDF file")
@@ -77,6 +79,10 @@ def translate_pdf(
     # process-based renderer can be added later without changing the API.
     ordered = [render(index)[1] for index in range(page_count)]
     for index, image in enumerate(ordered):
+        if cancel_event is not None and cancel_event.is_set():
+            from pageglyph.translate.base import TranslationCancelled
+
+            raise TranslationCancelled("PDF translation cancelled")
         decoded = DecodedImage(
             image=image,
             raw=b"",
@@ -96,6 +102,7 @@ def translate_pdf(
             target_lang=target_lang,
             without_image=False,
             on_details=page_details,
+            cancel_event=cancel_event,
         )
         translated = Image.open(io.BytesIO(result.image)).convert("RGB")
         encoded, media_type = encode_image(translated, fmt="jpeg", quality=settings.image.quality)

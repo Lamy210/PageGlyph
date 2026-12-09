@@ -8,7 +8,6 @@ and simple curl/scripts.
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import json
 import logging
@@ -33,11 +32,13 @@ from pageglyph.api.deps import (
     details_callback,
     progress_callback,
     record_timings,
+    run_cancellable,
     set_monitor_summary,
 )
+from pageglyph.core.jobs import JobCancelled, JobRejected
 from pageglyph.core.pipeline import result_to_imagetrans
 from pageglyph.image.io import ImageDecodeError
-from pageglyph.translate.base import TranslationError
+from pageglyph.translate.base import TranslationCancelled, TranslationError
 
 log = logging.getLogger(__name__)
 
@@ -144,21 +145,22 @@ async def translate(request: Request, pipeline: PipelineDep, settings: SettingsD
 
     try:
         translator = pipeline.translator_for_request(apis) if apis else None
-        result = await asyncio.wait_for(
-            asyncio.to_thread(
-                pipeline.translate_image,
-                src,
-                source_lang=source_lang,
-                target_lang=target_lang,
-                without_image=without_image,
-                translator=translator,
-                template=template,
-                output_format=output_format,
-                progress=progress_callback(request),
-                on_details=details_callback(request),
-            ),
+        result = await run_cancellable(
+            request,
+            pipeline.translate_image,
+            src,
+            source_lang=source_lang,
+            target_lang=target_lang,
+            without_image=without_image,
+            translator=translator,
+            template=template,
+            output_format=output_format,
+            progress=progress_callback(request),
+            on_details=details_callback(request),
             timeout=settings.server.request_timeout_s,
         )
+    except (JobRejected, JobCancelled, TranslationCancelled):
+        raise
     except TimeoutError:
         return _with_cors(
             JSONResponse({"success": False, "message": "timeout"}, headers=CORS_HEADERS)
@@ -233,17 +235,18 @@ async def translate_region(
     source_lang = params.get("sourceLang") or settings.translate.source_lang
     target_lang = params.get("targetLang") or settings.translate.target_lang
     try:
-        region = await asyncio.wait_for(
-            asyncio.to_thread(
-                pipeline.translate_region,
-                data,
-                source_lang=source_lang,
-                target_lang=target_lang,
-                progress=progress_callback(request),
-                on_details=details_callback(request),
-            ),
+        region = await run_cancellable(
+            request,
+            pipeline.translate_region,
+            data,
+            source_lang=source_lang,
+            target_lang=target_lang,
+            progress=progress_callback(request),
+            on_details=details_callback(request),
             timeout=settings.server.request_timeout_s,
         )
+    except (JobRejected, JobCancelled, TranslationCancelled):
+        raise
     except TimeoutError:
         return _with_cors(JSONResponse({"success": False, "message": "timeout"}))
     except (ImageDecodeError, TranslationError, RuntimeError, ValueError) as exc:

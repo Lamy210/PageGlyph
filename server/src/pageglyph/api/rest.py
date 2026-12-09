@@ -26,9 +26,11 @@ from pageglyph.api.deps import (
     details_callback,
     progress_callback,
     record_timings,
+    run_cancellable,
     set_monitor_summary,
 )
 from pageglyph.core.grouping import group_lines
+from pageglyph.core.jobs import JobCancelled, JobRejected
 from pageglyph.core.lang import normalize
 from pageglyph.core.netguard import (
     FetchError,
@@ -40,7 +42,7 @@ from pageglyph.core.pipeline import Pipeline
 from pageglyph.image.debug import annotate
 from pageglyph.image.io import ImageDecodeError, decode_image, sniff_image_type
 from pageglyph.pdf.translate import PdfError, translate_pdf
-from pageglyph.translate.base import TranslationError
+from pageglyph.translate.base import TranslationCancelled, TranslationError
 
 log = logging.getLogger(__name__)
 
@@ -243,15 +245,14 @@ async def translate_text(request: Request, pipeline: PipelineDep, auth: AuthDep)
     progress = progress_callback(request)
     progress("translate")
     try:
-        translations, translator, called = await asyncio.wait_for(
-            asyncio.to_thread(
-                pipeline.translate_texts,
-                texts,
-                source_lang=source_lang,
-                target_lang=target_lang,
-                context=body.get("context") or "",
-                use_cache=bool(body.get("cache", True)),
-            ),
+        translations, translator, called = await run_cancellable(
+            request,
+            pipeline.translate_texts,
+            texts,
+            source_lang=source_lang,
+            target_lang=target_lang,
+            context=body.get("context") or "",
+            use_cache=bool(body.get("cache", True)),
             timeout=pipeline.settings.translate.timeout_s * 2,
         )
     except TranslationError as exc:
@@ -318,18 +319,17 @@ async def translate_image(
     if _remote_path(data, request):
         return _error("file paths are disabled for remote clients", 403, "forbidden")
     try:
-        result = await asyncio.wait_for(
-            asyncio.to_thread(
-                pipeline.translate_image,
-                data,
-                source_lang=source_lang,
-                target_lang=target_lang,
-                without_image=without_image,
-                output_format=output_format,
-                context=context,
-                progress=progress_callback(request),
-                on_details=details_callback(request),
-            ),
+        result = await run_cancellable(
+            request,
+            pipeline.translate_image,
+            data,
+            source_lang=source_lang,
+            target_lang=target_lang,
+            without_image=without_image,
+            output_format=output_format,
+            context=context,
+            progress=progress_callback(request),
+            on_details=details_callback(request),
             timeout=pipeline.settings.server.request_timeout_s,
         )
     except ImageDecodeError as exc:
@@ -421,18 +421,17 @@ async def diagnostics_image(
     try:
         decoded = decode_image(data)
         if do_translate:
-            result = await asyncio.wait_for(
-                asyncio.to_thread(
-                    pipeline.translate_image,
-                    decoded,
-                    source_lang=source_lang,
-                    target_lang=target_lang,
-                    without_image=True,
-                    context=context,
-                    progress=progress_callback(request),
-                    on_details=details_callback(request),
-                    no_cache=True,
-                ),
+            result = await run_cancellable(
+                request,
+                pipeline.translate_image,
+                decoded,
+                source_lang=source_lang,
+                target_lang=target_lang,
+                without_image=True,
+                context=context,
+                progress=progress_callback(request),
+                on_details=details_callback(request),
+                no_cache=True,
                 timeout=settings.server.request_timeout_s,
             )
             lines = result.lines
@@ -447,8 +446,13 @@ async def diagnostics_image(
 
             started = _time.perf_counter()
             progress_callback(request)("ocr")
-            ocr_result = await asyncio.to_thread(
-                pipeline.ocr_image, decoded, source_lang=source_lang, cache=False
+            ocr_result = await run_cancellable(
+                request,
+                pipeline.ocr_image,
+                decoded,
+                source_lang=source_lang,
+                cache=False,
+                timeout=settings.server.request_timeout_s,
             )
             groups, _stats = group_lines(ocr_result.lines)
             progress_callback(request)("group")
@@ -466,6 +470,8 @@ async def diagnostics_image(
         annotated = annotate(decoded.image, lines, groups) if do_annotate else b""
     except ImageDecodeError as exc:
         return _error(str(exc))
+    except (JobRejected, JobCancelled):
+        raise
     except TimeoutError:
         return _error("diagnostics timed out", 504, "timeout")
     except Exception as exc:
@@ -513,6 +519,7 @@ async def diagnostics_image(
 
 @router.post("/ocr")
 async def ocr(
+    request: Request,
     pipeline: PipelineDep,
     auth: AuthDep,
     image: UploadFile | None = File(default=None),
@@ -523,9 +530,16 @@ async def ocr(
         return _error("image file is required")
     try:
         decoded = decode_image(await image.read())
-        result = await asyncio.to_thread(
-            pipeline.ocr_image, decoded, source_lang=source_lang, cache=False
+        result = await run_cancellable(
+            request,
+            pipeline.ocr_image,
+            decoded,
+            source_lang=source_lang,
+            cache=False,
+            timeout=pipeline.settings.server.request_timeout_s,
         )
+    except (JobRejected, JobCancelled):
+        raise
     except Exception as exc:
         return _error(str(exc))
     return JSONResponse(
@@ -563,22 +577,23 @@ async def pdf_translate(
     if len(data) > settings.server.max_upload_mb * 1024 * 1024:
         return _error("PDF is too large", 413)
     try:
-        output, pages = await asyncio.wait_for(
-            asyncio.to_thread(
-                translate_pdf,
-                data,
-                pipeline,
-                settings,
-                source_lang=source_lang,
-                target_lang=target_lang,
-                dpi=dpi,
-                progress=lambda done, total: progress_callback(request)("pdf", done, total),
-                on_details=details_callback(request),
-            ),
+        output, pages = await run_cancellable(
+            request,
+            translate_pdf,
+            data,
+            pipeline,
+            settings,
+            source_lang=source_lang,
+            target_lang=target_lang,
+            dpi=dpi,
+            progress=lambda done, total: progress_callback(request)("pdf", done, total),
+            on_details=details_callback(request),
             timeout=settings.server.request_timeout_s * 4,
         )
     except PdfError as exc:
         return _error(str(exc))
+    except (JobRejected, JobCancelled, TranslationCancelled):
+        raise
     except Exception as exc:
         log.exception("PDF translation failed")
         return _error(str(exc), 500, "pdf_error")
@@ -617,12 +632,16 @@ async def translate_batch(
                 summary.append({"file": upload.filename, "success": False, "error": "too large"})
                 continue
             try:
-                result = await asyncio.to_thread(
+                result = await run_cancellable(
+                    request,
                     pipeline.translate_image,
                     raw,
                     source_lang=source_lang,
                     target_lang=target_lang,
+                    timeout=settings.server.request_timeout_s,
                 )
+            except (JobRejected, JobCancelled):
+                raise
             except Exception as exc:
                 summary.append({"file": upload.filename, "success": False, "error": str(exc)})
                 continue
@@ -666,6 +685,7 @@ async def status(request: Request, pipeline: PipelineDep, auth: AdminDep) -> JSO
             "version": __version__,
             **_engines(pipeline),
             "cache": pipeline.cache.stats(),
+            "jobs": pipeline.scheduler.snapshot(),
         }
     )
     if persisted.get("samples"):

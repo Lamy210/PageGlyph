@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Bounded OCR, translation and render execution with `jobs.*` settings. Excess
+  work receives 429 or 503 with `Retry-After` instead of growing an unbounded
+  queue.
+- Client disconnect and request timeout cancel a job at the next stage boundary;
+  late results are discarded.
+- Per-stage queue, active, completed, cancelled and rejected counts are exposed
+  on `/api/v1/status` and `/metrics`.
+
 ## [0.1.23] — 2026-12-10
 
 ### Security

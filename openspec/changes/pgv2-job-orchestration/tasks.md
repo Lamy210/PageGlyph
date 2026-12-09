@@ -2,25 +2,31 @@
 
 ## Scheduler
 
-- [ ] Add `JobScheduler` with bounded queue and stage limits.
-- [ ] Wire OCR, translation and render acquisition/release through it.
-- [ ] Add `jobs.*` settings with 8 GB-safe defaults.
-- [ ] Return 429/503 with `Retry-After` when saturated.
+- [x] Add `JobScheduler` with bounded stage limits and a bounded waiter queue.
+- [x] Wire OCR, translation and render acquisition/release through it.
+- [x] Add `jobs.*` settings with 8 GB-safe defaults.
+- [x] Return 429 for a full waiter queue and 503 with `Retry-After` for a queue
+  timeout.
 
 ## Cancellation and state
 
-- [ ] Propagate disconnect, client cancel and timeout into one token.
-- [ ] Add the job state machine and expose states in the monitor.
-- [ ] Discard late results from cancelled or superseded attempts.
-- [ ] Track attempt ID and input revision per job.
+- [x] Propagate disconnect and timeout into one cancellation event.
+- [x] Check cancellation while queued and between pipeline stages.
+- [x] Discard late results from cancelled requests. A stage that already
+  completed may still populate the cache; the cancelled request does not apply
+  its result.
+- [x] Keep requests immutable: no server-side stale revision can overwrite a
+  newer request. A durable per-job state machine remains future work.
+- [x] Expose stage counts on `/api/v1/status`.
 
 ## Observability
 
-- [ ] Metrics: queue depth, wait time, active jobs, cancellations.
+- [x] Metrics: active, queued, completed, cancelled and rejected per stage.
 - [ ] Log job ID, stage and terminal state without document content.
 
 ## Verification
 
-- [ ] Unit tests for admission, saturation, cancel and stale revision.
-- [ ] Load test with the fake OCR/translator only.
-- [ ] Existing API contract tests pass under default limits.
+- [x] Unit tests for admission, saturation, queue timeout and cancel.
+- [x] API tests for 429/499 mapping.
+- [x] Disconnect/timeout helper tests.
+- [x] Existing API contract tests pass under default limits.

@@ -14,9 +14,16 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.datastructures import UploadFile
 
 from pageglyph import __version__
-from pageglyph.api.deps import AuthDep, PipelineDep, progress_callback, set_monitor_summary
+from pageglyph.api.deps import (
+    AuthDep,
+    PipelineDep,
+    progress_callback,
+    run_cancellable,
+    set_monitor_summary,
+)
+from pageglyph.core.jobs import JobCancelled, JobRejected
 from pageglyph.core.lang import normalize
-from pageglyph.translate.base import TranslationError
+from pageglyph.translate.base import TranslationCancelled, TranslationError
 
 log = logging.getLogger(__name__)
 
@@ -162,17 +169,18 @@ async def translate(request: Request, pipeline: PipelineDep, auth: AuthDep) -> J
         return _error("glossary must be an object", 400, "invalid_request_error")
     progress_callback(request)("translate")
     try:
-        translations, translator, called = await asyncio.wait_for(
-            asyncio.to_thread(
-                pipeline.translate_texts,
-                texts,
-                source_lang=source_lang,
-                target_lang=target_lang,
-                context=body.get("context") or "",
-                use_cache=bool(body.get("cache", True)),
-            ),
+        translations, translator, called = await run_cancellable(
+            request,
+            pipeline.translate_texts,
+            texts,
+            source_lang=source_lang,
+            target_lang=target_lang,
+            context=body.get("context") or "",
+            use_cache=bool(body.get("cache", True)),
             timeout=pipeline.settings.translate.timeout_s * 2,
         )
+    except (JobRejected, JobCancelled, TranslationCancelled):
+        raise
     except TranslationError as exc:
         return _error(str(exc))
     except TimeoutError:
@@ -223,9 +231,16 @@ async def ocr(request: Request, pipeline: PipelineDep, auth: AuthDep) -> JSONRes
         from pageglyph.image.io import decode_image
 
         decoded = decode_image(data)
-        result = await asyncio.to_thread(
-            pipeline.ocr_image, decoded, source_lang=source_lang, cache=False
+        result = await run_cancellable(
+            request,
+            pipeline.ocr_image,
+            decoded,
+            source_lang=source_lang,
+            cache=False,
+            timeout=pipeline.settings.server.request_timeout_s,
         )
+    except (JobRejected, JobCancelled):
+        raise
     except Exception as exc:
         return _error(str(exc), 400, "invalid_request_error")
     set_monitor_summary(request, engine=result.engine, lines=len(result.lines))

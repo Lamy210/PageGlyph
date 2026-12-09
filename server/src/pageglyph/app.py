@@ -10,15 +10,17 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from pageglyph import __version__
 from pageglyph.api import imagetrans, openai, rest, web
 from pageglyph.config import Settings, load_settings
+from pageglyph.core.jobs import JobCancelled, JobRejected
 from pageglyph.core.metrics import Metrics
 from pageglyph.core.monitor import Monitor
 from pageglyph.core.pipeline import Pipeline
+from pageglyph.translate.base import TranslationCancelled
 
 log = logging.getLogger(__name__)
 
@@ -80,6 +82,29 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
         allow_headers=["*"],
         expose_headers=["X-PageGlyph-Pages", "X-PageGlyph-Boxes", "X-PageGlyph"],
     )
+
+    @app.exception_handler(JobRejected)
+    async def _job_rejected(request: Request, exc: JobRejected) -> JSONResponse:
+        return JSONResponse(
+            {
+                "error": {
+                    "message": str(exc),
+                    "type": "busy",
+                    "stage": exc.stage,
+                    "reason": exc.reason,
+                }
+            },
+            status_code=exc.status,
+            headers={"Retry-After": str(max(1, round(exc.retry_after)))},
+        )
+
+    @app.exception_handler(JobCancelled)
+    @app.exception_handler(TranslationCancelled)
+    async def _job_cancelled(request: Request, exc: Exception) -> JSONResponse:
+        return JSONResponse(
+            {"error": {"message": str(exc), "type": "cancelled"}},
+            status_code=499,
+        )
 
     @app.middleware("http")
     async def observe(request: Request, call_next):
@@ -157,7 +182,7 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
     @app.get("/metrics", response_class=PlainTextResponse, include_in_schema=False)
     async def metrics_endpoint(request: Request) -> str:
         metrics: Metrics = request.app.state.metrics
-        return metrics.render()
+        return metrics.render() + request.app.state.pipeline.scheduler.prometheus()
 
     return app
 

@@ -99,12 +99,38 @@ errors and cache hits at `/metrics`, with no external reporting.
 - **THEN** p50/p95 latency, pages/minute, peak RSS and cache hit rate are written
   to `docs/benchmarks/`.
 
-### Requirement: Backpressure
+### Requirement: Backpressure and bounded stage execution
 
-Image uploads SHALL be bounded by `server.max_upload_mb`; jobs SHALL be limited
-to a small queue and return HTTP 429 or 503 when saturated.
+Image uploads SHALL be bounded by `server.max_upload_mb`. OCR, translation and
+rendering SHALL each run behind a configurable concurrency limit with a bounded
+waiter queue (`jobs.*`). A request beyond the waiter limit SHALL receive HTTP
+429; a request that waits longer than `jobs.queue_timeout_s` SHALL receive HTTP
+503 with a `Retry-After` header. Client disconnect and request timeout SHALL set
+a cancellation signal that is observed while queued and between stages, and a
+late result from a cancelled request SHALL be discarded. Stage counts (active,
+queued, completed, cancelled, rejected) SHALL be exposed on `/api/v1/status`
+and `/metrics`.
 
 #### Scenario: oversized upload
 
 - **WHEN** an image exceeds the limit
 - **THEN** the request is rejected before decoding.
+
+#### Scenario: burst above the waiter limit
+
+- **WHEN** more requests wait for a busy stage than `jobs.max_waiters`
+- **THEN** the excess request receives 429
+- **AND** the response includes `Retry-After`.
+
+#### Scenario: queue timeout
+
+- **WHEN** a request waits longer than `jobs.queue_timeout_s`
+- **THEN** it receives 503
+- **AND** it is not started after the client has gone.
+
+#### Scenario: client disconnect
+
+- **WHEN** the client disconnects during OCR, translation or rendering
+- **THEN** the cancellation signal is set
+- **AND** the next stage is not started
+- **AND** the result is discarded.

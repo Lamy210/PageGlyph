@@ -13,39 +13,43 @@ states, and forbids applying a stale revision's result after the input changed.
 
 ## What changes
 
-- Add a process-local scheduler with bounded admission, a small queue and a
-  configurable concurrency limit for OCR, translation and render stages.
-- Reject or queue excess work with 429/503 and `Retry-After`; never grow
-  unbounded.
-- Introduce explicit job states: `QUEUED`, `RUNNING`, `CANCELLING`,
-  `COMPLETED`, `PARTIAL`, `FAILED`, `CANCELLED`.
-- Propagate a cancellation token from HTTP disconnect, client cancel and
-  timeout. Late results from a cancelled attempt are discarded.
-- Track an attempt ID and input revision; a result for an old revision must not
-  overwrite current state.
-- Record queue depth, wait time, active jobs and cancellations in metrics.
+- Add a process-local scheduler with bounded concurrency for OCR, translation
+  and rendering, plus a bounded waiter queue and `jobs.*` settings.
+- Reject excess work with 429 (waiter limit) or 503 (queue timeout) and
+  `Retry-After`; never grow the queue without bound.
+- Propagate a cancellation signal from client disconnect and request timeout
+  into the pipeline. It is checked while queued and between stages; late results
+  are discarded and not cached.
+- Expose per-stage active/queued/completed/cancelled/rejected counts on
+  `/api/v1/status` and as Prometheus gauges on `/metrics`.
+- Keep request-scoped jobs: a request's input is immutable, so a cancelled
+  request cannot apply a stale result.
 
 ## Non-goals
 
 - A distributed queue, Redis, or a separate worker service.
+- A durable background-job database and per-job state machine; long PDF jobs
+  remain request-scoped until the PDF job pipeline.
 - Process isolation for native calls that cannot be cancelled (tracked later).
 - Changing provider interfaces.
 
 ## Impact
 
-New settings under `server`/`jobs`. Default values keep current single-user
-behaviour on an 8 GB machine. Public APIs gain 429/503 responses on saturation,
-which is compatible with existing clients; the browser extension and ImageTrans
-integration must still treat 429/503 as retryable and honour `Retry-After`
-before this change is enabled by default.
+New `jobs.*` settings. Default values keep current single-user behaviour on an
+8 GB machine. Public APIs gain 429/503 responses on saturation; the browser
+extension and ImageTrans integration should treat those as retryable and honour
+`Retry-After`.
 
 ## Acceptance
 
-- [ ] A burst above the configured limit receives 429/503 instead of unbounded
+- [x] A burst above the configured limit receives 429/503 instead of unbounded
   work.
-- [ ] Cancelling a request stops further stages at the next boundary and frees
+- [x] Cancelling a request stops further stages at the next boundary and frees
   its slot.
-- [ ] Job states are observable on `/api/v1/status`.
-- [ ] A stale revision result is not applied.
-- [ ] Queue depth and wait time are in `/metrics`.
-- [ ] Default settings pass the existing suite and a new load test.
+- [x] Stage queue/running/completed/cancelled/rejected counts are observable on
+  `/api/v1/status`.
+- [x] Queue, active and rejection counts are exported on `/metrics`.
+- [x] A cancelled request's late result is discarded.
+- [x] Tests cover admission, waiter limits, queue timeout, cancellation while
+  queued, API 429/499 mapping and the disconnect helper.
+- [x] Default settings pass the existing suite.

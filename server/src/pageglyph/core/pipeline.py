@@ -18,6 +18,7 @@ from pageglyph import __version__
 from pageglyph.config import Settings
 from pageglyph.core.cache import Cache, digest
 from pageglyph.core.grouping import group_lines
+from pageglyph.core.jobs import JobScheduler
 from pageglyph.core.lang import detect, normalize, ocr_languages_for
 from pageglyph.core.prompts import PAGE_CONTEXT_NOTE
 from pageglyph.core.types import OcrResult, PageResult, TextGroup, TranslationRequest
@@ -43,8 +44,10 @@ class Pipeline:
         ocr: OcrEngine | None = None,
         translator: Translator | None = None,
         cache: Cache | None = None,
+        scheduler: JobScheduler | None = None,
     ) -> None:
         self.settings = settings
+        self.scheduler = scheduler or JobScheduler(settings.jobs)
         self.cache = (
             cache
             if cache is not None
@@ -116,6 +119,7 @@ class Pipeline:
         *,
         source_lang: str = "auto",
         cache: bool | None = None,
+        cancel_event: threading.Event | None = None,
     ) -> OcrResult:
         languages = ocr_languages_for(source_lang, self.settings.ocr.languages)
         use_cache = self.settings.ocr.cache if cache is None else cache
@@ -136,7 +140,10 @@ class Pipeline:
             cached = self.cache.get_ocr(key)
             if cached is not None:
                 return cached
-        result = self.ocr.recognize(decoded.image, languages, max_side=self.settings.ocr.max_side)
+        with self.scheduler.stage("ocr", cancel_event=cancel_event):
+            result = self.ocr.recognize(
+                decoded.image, languages, max_side=self.settings.ocr.max_side
+            )
         if key is not None:
             self.cache.put_ocr(key, result)
         return result
@@ -151,6 +158,7 @@ class Pipeline:
         translator: Translator | None = None,
         context: str = "",
         use_cache: bool = True,
+        cancel_event: threading.Event | None = None,
     ) -> tuple[list[str], Translator, bool]:
         translator = translator or self.translator
         source = normalize(source_lang) if source_lang else "auto"
@@ -178,15 +186,16 @@ class Pipeline:
                 seen.add(text)
                 missing.append(text)
         if missing:
-            result = translator.translate(
-                TranslationRequest(
-                    texts=missing,
-                    source_lang=source,
-                    target_lang=target,
-                    context=context,
-                    glossary=self._glossary,
+            with self.scheduler.stage("translate", cancel_event=cancel_event):
+                result = translator.translate(
+                    TranslationRequest(
+                        texts=missing,
+                        source_lang=source,
+                        target_lang=target,
+                        context=context,
+                        glossary=self._glossary,
+                    )
                 )
-            )
             produced = dict(zip(missing, result.texts, strict=True))
             if use_cache and self.cache.enabled:
                 self.cache.put_translations(
@@ -295,7 +304,9 @@ class Pipeline:
         check_cancel()
         report("ocr")
         ocr_started = time.perf_counter()
-        ocr_result = self.ocr_image(decoded, source_lang=source, cache=not no_cache)
+        ocr_result = self.ocr_image(
+            decoded, source_lang=source, cache=not no_cache, cancel_event=cancel_event
+        )
         ocr_ms = (time.perf_counter() - ocr_started) * 1000
         check_cancel()
         if source == "auto":
@@ -340,6 +351,7 @@ class Pipeline:
                 translator=translator,
                 context=context_note,
                 use_cache=not no_cache,
+                cancel_event=cancel_event,
             )
             translate_ms = (time.perf_counter() - translate_started) * 1000
             check_cancel()
@@ -362,7 +374,8 @@ class Pipeline:
         if not without_image:
             report("render")
             render_started = time.perf_counter()
-            rendered = self._render(decoded.image, groups, target)
+            with self.scheduler.stage("render", cancel_event=cancel_event):
+                rendered = self._render(decoded.image, groups, target)
             image_bytes, media_type = encode_image(
                 rendered, fmt=fmt, quality=self.settings.image.quality
             )
@@ -417,6 +430,7 @@ class Pipeline:
         translator: Translator | None = None,
         progress: ProgressCallback | None = None,
         on_details: DetailsCallback | None = None,
+        cancel_event: threading.Event | None = None,
     ) -> dict[str, Any]:
         if progress:
             progress("ocr", 0, 1)
@@ -432,7 +446,9 @@ class Pipeline:
                     "pages": 1,
                 }
             )
-        ocr_result = self.ocr_image(decoded, source_lang=source_lang, cache=False)
+        ocr_result = self.ocr_image(
+            decoded, source_lang=source_lang, cache=False, cancel_event=cancel_event
+        )
         source_text = " ".join(line.text for line in ocr_result.lines if line.text).strip()
         target = normalize(target_lang or self.settings.translate.target_lang)
         if on_details:
@@ -452,6 +468,7 @@ class Pipeline:
                 target_lang=target,
                 translator=translator,
                 use_cache=True,
+                cancel_event=cancel_event,
             )
             targets.append({"engine": translator.name, "text": translations[0]})
             if on_details:

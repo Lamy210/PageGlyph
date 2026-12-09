@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import secrets
-from typing import Annotated
+import threading
+import time
+from collections.abc import Callable
+from typing import Annotated, Any, TypeVar
 from urllib.parse import urlparse
 
 from fastapi import Depends, HTTPException, Request, status
 
 from pageglyph.config import Settings
+from pageglyph.core.jobs import JobCancelled
 from pageglyph.core.pipeline import Pipeline
+
+T = TypeVar("T")
 
 _LOOPBACK_CLIENTS = {"127.0.0.1", "::1", "localhost", "testclient"}
 _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
@@ -90,6 +98,52 @@ def get_settings(request: Request) -> Settings:
 
 def get_pipeline(request: Request) -> Pipeline:
     return request.app.state.pipeline
+
+
+def _discard(task: asyncio.Task[Any]) -> None:
+    """Consume a late result so a cancelled request does not log an exception."""
+
+    def _consume(done: asyncio.Task[Any]) -> None:
+        with contextlib.suppress(BaseException):
+            done.result()
+
+    task.add_done_callback(_consume)
+
+
+async def run_cancellable(
+    request: Request,
+    fn: Callable[..., T],
+    *args: Any,
+    timeout: float,
+    **kwargs: Any,
+) -> T:
+    """Run a blocking pipeline call, cancelling it when the client leaves.
+
+    The worker thread cannot be killed, but it observes the shared event between
+    stages and releases its scheduler slot when it stops.  The asyncio task is
+    kept alive and its late result is consumed, so a timeout does not leak an
+    unhandled exception.
+    """
+    cancel_event = threading.Event()
+    task = asyncio.create_task(asyncio.to_thread(fn, *args, cancel_event=cancel_event, **kwargs))
+    deadline = time.monotonic() + max(0.1, timeout)
+    try:
+        while True:
+            done, _ = await asyncio.wait({task}, timeout=0.25)
+            if task in done:
+                return task.result()
+            if await request.is_disconnected():
+                cancel_event.set()
+                _discard(task)
+                raise JobCancelled("request")
+            if time.monotonic() >= deadline:
+                cancel_event.set()
+                _discard(task)
+                raise TimeoutError("job timed out")
+    except asyncio.CancelledError:
+        cancel_event.set()
+        _discard(task)
+        raise
 
 
 def _check_token(request: Request, *, allow_cookie: bool = False) -> None:

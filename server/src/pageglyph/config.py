@@ -182,6 +182,19 @@ class ObservabilitySettings(BaseModel):
     metrics: bool = True
 
 
+class JobsSettings(BaseModel):
+    """Bounded stage execution for OCR, translation and rendering."""
+
+    enabled: bool = True
+    #: Requests allowed to wait for a busy stage before a 429 is returned.
+    max_waiters: int = Field(default=8, ge=1)
+    #: Maximum time a request may wait for a stage before a 503.
+    queue_timeout_s: float = Field(default=30.0, gt=0)
+    ocr_concurrency: int = Field(default=1, ge=1)
+    translate_concurrency: int = Field(default=1, ge=1)
+    render_concurrency: int = Field(default=2, ge=1)
+
+
 class Settings(BaseModel):
     home: Path = Field(default_factory=default_home)
     server: ServerSettings = Field(default_factory=ServerSettings)
@@ -191,6 +204,7 @@ class Settings(BaseModel):
     cache: CacheSettings = Field(default_factory=CacheSettings)
     pdf: PdfSettings = Field(default_factory=PdfSettings)
     web: WebSettings = Field(default_factory=WebSettings)
+    jobs: JobsSettings = Field(default_factory=JobsSettings)
     observability: ObservabilitySettings = Field(default_factory=ObservabilitySettings)
 
     def ensure_dirs(self) -> None:
