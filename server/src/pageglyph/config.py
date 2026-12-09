@@ -158,8 +158,8 @@ class CacheSettings(BaseModel):
     #: Cache translated text and OCR; rendered images are cached separately.
     store_images: bool = True
     #: Per-table entry caps; 0 means unlimited.  Oldest entries are evicted.
-    max_ocr_entries: int = 0
-    max_image_entries: int = 0
+    max_ocr_entries: int = 20_000
+    max_image_entries: int = 2_000
 
 
 class PdfSettings(BaseModel):
@@ -175,6 +175,7 @@ class PdfSettings(BaseModel):
     job_max_queued: int = Field(default=6, ge=0)
     job_max_jobs: int = Field(default=20, ge=1)
     job_ttl_days: float = Field(default=7.0, ge=0)
+    job_queue_timeout_s: float = Field(default=300.0, gt=0)
 
 
 class WebSettings(BaseModel):

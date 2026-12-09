@@ -117,8 +117,12 @@ def decode_image(data: str | bytes, *, max_bytes: int = 40 * 1024 * 1024) -> Dec
         raise ImageDecodeError("empty image")
     try:
         image = Image.open(io.BytesIO(raw))
+        if image.width * image.height > MAX_PIXELS:
+            raise ImageDecodeError("image has too many pixels")
         image.load()
     except Exception as exc:
+        if isinstance(exc, ImageDecodeError):
+            raise
         raise ImageDecodeError(f"unsupported or corrupt image: {exc}") from exc
     image = ImageOps.exif_transpose(image)
     if image.width * image.height > MAX_PIXELS:

@@ -148,6 +148,14 @@ def test_peer_validation_blocks_private_address():
         validate_peer({"network_stream": FakeStream(("127.0.0.1", 80))})
 
 
+def test_blocked_address_includes_cgnat_and_metadata():
+    from pageglyph.core.netguard import blocked_address
+
+    assert blocked_address("100.64.0.1") is True
+    assert blocked_address("100.100.100.200") is True
+    assert blocked_address("93.184.216.34") is False
+
+
 def test_peer_validation_blocks_private_ipv6():
     with pytest.raises(FetchError):
         validate_peer({"network_stream": FakeStream(("::1", 443))})

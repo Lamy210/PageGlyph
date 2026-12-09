@@ -7,6 +7,7 @@ import json
 import logging
 import time
 import uuid
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -17,6 +18,7 @@ from pageglyph import __version__
 from pageglyph.api.deps import (
     AuthDep,
     PipelineDep,
+    SettingsDep,
     progress_callback,
     run_cancellable,
     set_monitor_summary,
@@ -28,6 +30,8 @@ from pageglyph.translate.base import TranslationCancelled, TranslationError
 log = logging.getLogger(__name__)
 
 router = APIRouter(tags=["openai"])
+
+_LOOPBACK = {"127.0.0.1", "::1", "localhost", "testclient"}
 
 
 def _error(message: str, status_code: int = 502, kind: str = "upstream_error") -> JSONResponse:
@@ -206,7 +210,9 @@ async def translate(request: Request, pipeline: PipelineDep, auth: AuthDep) -> J
 
 
 @router.post("/v1/ocr")
-async def ocr(request: Request, pipeline: PipelineDep, auth: AuthDep) -> JSONResponse:
+async def ocr(
+    request: Request, pipeline: PipelineDep, settings: SettingsDep, auth: AuthDep
+) -> JSONResponse:
     del auth
     content_type = request.headers.get("content-type", "")
     data: str | bytes | None = None
@@ -226,6 +232,15 @@ async def ocr(request: Request, pipeline: PipelineDep, auth: AuthDep) -> JSONRes
         source_lang = str(body.get("source_lang") or body.get("sourceLang") or "auto")
     if data is None:
         return _error("image is required", 400, "invalid_request_error")
+    if isinstance(data, str) and not data.startswith(("data:", "http://", "https://")):
+        try:
+            local_file = Path(data).is_file()
+        except OSError:
+            local_file = False
+        if local_file and (settings.server.public or request.client.host not in _LOOPBACK):
+            return _error(
+                "file paths are disabled for remote clients", 403, "invalid_request_error"
+            )
     progress_callback(request)("ocr")
     try:
         from pageglyph.image.io import decode_image

@@ -3,10 +3,13 @@ from __future__ import annotations
 import io
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 
 from PIL import Image
 
+from pageglyph.core.jobs import JobCancelled, JobRejected
+from pageglyph.pdf import jobs as jobs_module
 from pageglyph.pdf.jobs import PdfJob, PdfJobStore
 from pageglyph.translate.base import TranslationCancelled
 
@@ -151,3 +154,127 @@ def test_pdf_job_rejects_non_pdf(client):
     )
 
     assert response.status_code == 400
+
+
+def test_pdf_jobs_reject_cross_origin_pages(client):
+    assert (
+        client.get(
+            "/api/v1/translate/pdf/jobs", headers={"origin": "https://evil.example"}
+        ).status_code
+        == 403
+    )
+    assert (
+        client.get(
+            "/api/v1/translate/pdf/jobs",
+            headers={"origin": "chrome-extension://abcdefghijklmnop"},
+        ).status_code
+        == 200
+    )
+
+
+def test_scheduler_cancel_marks_job_cancelled(client, pipeline, monkeypatch):
+    def cancel(*args, cancel_event=None, **kwargs):
+        raise JobCancelled("translate")
+
+    monkeypatch.setattr(pipeline, "translate_image", cancel)
+    response = client.post(
+        "/api/v1/translate/pdf/jobs",
+        files={"file": ("sample.pdf", sample_pdf(), "application/pdf")},
+    )
+    job_id = response.json()["id"]
+
+    final = wait_for_job(client, job_id)
+
+    assert final["status"] == "cancelled"
+    assert final["error"] == ""
+
+
+def test_cancel_racing_with_completion_discards_result(client, pipeline, monkeypatch):
+    store = client.app.state.pdf_jobs
+
+    def complete_after_cancel(data, pipeline_arg, settings, **kwargs):
+        job = store.list()[0]
+        store.cancel(job.id)
+        return b"%PDF-fake", []
+
+    monkeypatch.setattr(jobs_module, "translate_pdf", complete_after_cancel)
+    job = store.create(
+        sample_pdf(),
+        pipeline,
+        client.app.state.settings,
+        source_lang="en",
+        target_lang="ja",
+        dpi=72,
+    )
+
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        current = store.get(job.id)
+        if current and current.status == "cancelled":
+            break
+        time.sleep(0.02)
+
+    current = store.get(job.id)
+    assert current is not None and current.status == "cancelled"
+    assert store.result_path(job.id) is None
+
+
+def test_concurrent_admission_burst_does_not_exceed_limit(client, pipeline, monkeypatch):
+    store = client.app.state.pdf_jobs
+    store.max_active = 1
+    store.max_queued = 1
+
+    def slow(*args, cancel_event=None, **kwargs):
+        while not (cancel_event and cancel_event.is_set()):
+            time.sleep(0.01)
+        raise TranslationCancelled("cancelled")
+
+    monkeypatch.setattr(pipeline, "translate_image", slow)
+    accepted = 0
+    rejected = 0
+
+    def submit(_index):
+        try:
+            store.create(
+                sample_pdf(),
+                pipeline,
+                client.app.state.settings,
+                source_lang="en",
+                target_lang="ja",
+                dpi=72,
+            )
+            return "accepted"
+        except JobRejected:
+            return "rejected"
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(submit, range(12)))
+
+    accepted = results.count("accepted")
+    rejected = results.count("rejected")
+    assert accepted == 2
+    assert rejected == 10
+    for job in store.list():
+        if job.status not in {"completed", "failed", "cancelled"}:
+            store.cancel(job.id)
+
+
+def test_restart_fails_completed_job_without_result(settings):
+    directory = settings.home / "jobs" / "pdf" / "missingresult"
+    directory.mkdir(parents=True)
+    now = time.time()
+    job = PdfJob(
+        id="missingresult",
+        status="completed",
+        created=now,
+        updated=now,
+        has_result=True,
+    )
+    (directory / "meta.json").write_text(json.dumps(asdict(job)), encoding="utf-8")
+
+    store = PdfJobStore(settings)
+
+    loaded = store.get("missingresult")
+    assert loaded is not None
+    assert loaded.status == "failed"
+    assert "missing" in loaded.error

@@ -335,6 +335,29 @@ def test_ocr_cache_key_includes_preprocess_version(pipeline, fake_ocr, monkeypat
     assert fake_ocr.calls == 2
 
 
+def test_ocr_cache_key_includes_line_reocr(pipeline, fake_ocr):
+    page = _raw_less_image("white")
+
+    pipeline.settings.ocr.line_reocr = True
+    pipeline.ocr_image(page, source_lang="ja")
+    pipeline.settings.ocr.line_reocr = False
+    pipeline.ocr_image(page, source_lang="ja")
+
+    assert fake_ocr.calls == 2
+
+
+def test_image_cache_can_be_disabled(pipeline):
+    pipeline.settings.cache.store_images = False
+    page = _raw_less_image("white")
+
+    first = pipeline.translate_image(page, source_lang="ja", target_lang="en")
+    second = pipeline.translate_image(page, source_lang="ja", target_lang="en")
+
+    assert first.cached is False
+    assert second.cached is False
+    assert pipeline.cache.stats()["images"]["entries"] == 0
+
+
 def test_render_cache_distinguishes_raw_less_images(pipeline):
     first = pipeline.translate_image(_raw_less_image("white"), source_lang="ja", target_lang="en")
     second = pipeline.translate_image(_raw_less_image("black"), source_lang="ja", target_lang="en")

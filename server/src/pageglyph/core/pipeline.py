@@ -136,6 +136,8 @@ class Pipeline:
                 self.settings.ocr.max_side,
                 self.settings.ocr.min_score,
                 self.settings.ocr.rapidocr_lang,
+                self.settings.ocr.line_reocr,
+                self.settings.ocr.vertical,
             )
             cached = self.cache.get_ocr(key)
             if cached is not None:
@@ -258,7 +260,7 @@ class Pipeline:
         fmt = output_format or self.settings.image.output_format
         render_key: str | None = None
         report("cache")
-        if self.cache.enabled and not no_cache:
+        if self.cache.enabled and self.settings.cache.store_images and not no_cache:
             render_key = digest(
                 "render2",
                 __version__,

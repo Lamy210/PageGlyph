@@ -67,11 +67,12 @@ def _loopback(request: Request) -> bool:
 
 
 def _authorized(request: Request, params: dict[str, str], settings) -> bool:
-    if _loopback(request):
+    # A public server must require the token even through a loopback proxy.
+    if _loopback(request) and not settings.server.public:
         return True
     token = settings.server.api_token
     if token is None:
-        return True
+        return not settings.server.public
     supplied = params.get("password") or ""
     auth = request.headers.get("authorization", "")
     if not supplied and auth.lower().startswith("bearer "):
@@ -81,9 +82,11 @@ def _authorized(request: Request, params: dict[str, str], settings) -> bool:
     return bool(supplied) and secrets.compare_digest(supplied, token.get_secret_value())
 
 
-def _path_allowed(src: str, request: Request) -> bool:
+def _path_allowed(src: str, request: Request, settings) -> bool:
     if src.startswith(("data:", "http://", "https://")):
         return True
+    if settings.server.public:
+        return False
     try:
         is_file = Path(src).is_file()
     except OSError:
@@ -126,7 +129,7 @@ async def translate(request: Request, pipeline: PipelineDep, settings: SettingsD
     src = params.get("src", "")
     if not src:
         return _with_cors(PlainTextResponse("missing src"))
-    if not _path_allowed(src, request):
+    if not _path_allowed(src, request, settings):
         return _with_cors(
             JSONResponse(
                 {"success": False, "message": "file paths are disabled for remote clients"}
@@ -226,7 +229,7 @@ async def translate_region(
     data = params.get("base64") or params.get("src") or ""
     if not data:
         return _with_cors(PlainTextResponse("missing base64"))
-    if not _path_allowed(data, request):
+    if not _path_allowed(data, request, settings):
         return _with_cors(
             JSONResponse(
                 {"success": False, "message": "file paths are disabled for remote clients"}

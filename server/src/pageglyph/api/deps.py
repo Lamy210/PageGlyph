@@ -62,7 +62,7 @@ def _host_trusted(request: Request, settings: Settings) -> bool:
     return host in _trusted_hosts(settings)
 
 
-def _origin_trusted(request: Request, settings: Settings) -> bool:
+def _origin_trusted(request: Request, settings: Settings, *, allow_extension: bool = False) -> bool:
     """Reject cross-origin browser administration.
 
     A missing Origin is allowed for CLI clients and same-origin navigations.
@@ -80,6 +80,8 @@ def _origin_trusted(request: Request, settings: Settings) -> bool:
         return False
     if parsed.scheme not in {"http", "https", "chrome-extension"}:
         return False
+    if allow_extension and parsed.scheme == "chrome-extension":
+        return True
     host = (parsed.hostname or "").strip("[]").lower()
     if host in _LOOPBACK_HOSTS:
         return True
@@ -202,11 +204,27 @@ def require_admin(request: Request) -> None:
     _check_token(request, allow_cookie=True)
 
 
+def require_job_access(request: Request) -> None:
+    """Protect PDF job list/status/result/output from other web pages.
+
+    Local UI and CLI clients pass; a browser extension origin is allowed because
+    the PDF page runs there.  Other cross-origin pages are rejected, and a public
+    server still requires the token.
+    """
+    settings: Settings = request.app.state.settings
+    if not _host_trusted(request, settings):
+        raise HTTPException(status_code=403, detail="untrusted Host header")
+    if not _origin_trusted(request, settings, allow_extension=True):
+        raise HTTPException(status_code=403, detail="cross-origin job access is disabled")
+    _check_token(request, allow_cookie=True)
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 PipelineDep = Annotated[Pipeline, Depends(get_pipeline)]
 AuthDep = Annotated[None, Depends(require_token)]
 WebAuthDep = Annotated[None, Depends(require_web_token)]
 AdminDep = Annotated[None, Depends(require_admin)]
+JobAuthDep = Annotated[None, Depends(require_job_access)]
 
 
 def progress_callback(request: Request):

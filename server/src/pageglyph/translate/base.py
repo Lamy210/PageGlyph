@@ -110,12 +110,16 @@ class Translator(ABC):
         )
 
 
+def _usable(parsed: list[str]) -> bool:
+    return bool(parsed) and all(isinstance(item, str) and item.strip() for item in parsed)
+
+
 def parse_json_translations(content: str, expected: int) -> list[str]:
     """Parse a model response into exactly ``expected`` strings.
 
     Accepts a JSON array, an object with a ``translations`` key, or one
     translation per line as a last resort.  Raises ``ValueError`` when the
-    result cannot be trusted.
+    result cannot be trusted, including empty translations.
     """
     cleaned = _FENCE_RE.sub("", content.strip()).strip()
     candidates: list[object] = []
@@ -135,9 +139,9 @@ def parse_json_translations(content: str, expected: int) -> list[str]:
 
     for candidate in candidates:
         parsed = _coerce(candidate)
-        if parsed is not None and len(parsed) == expected:
+        if parsed is not None and len(parsed) == expected and _usable(parsed):
             return parsed
-        if parsed is not None and len(parsed) == 1 and expected == 1:
+        if parsed is not None and len(parsed) == 1 and expected == 1 and _usable(parsed):
             return parsed
 
     # Fallback: numbered or newline-delimited output.
@@ -147,9 +151,14 @@ def parse_json_translations(content: str, expected: int) -> list[str]:
         if line.strip()
     ]
     if len(lines) == expected:
+        if not _usable(lines):
+            raise ValueError("translation response contains empty segments")
         return lines
     if expected == 1 and lines:
-        return [" ".join(lines)]
+        joined = " ".join(lines)
+        if not joined.strip():
+            raise ValueError("translation response is empty")
+        return [joined]
     raise ValueError(f"expected {expected} translations, got {len(lines)} lines")
 
 

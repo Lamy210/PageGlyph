@@ -20,6 +20,11 @@ def test_parse_object_extra_segments_raise():
         parse_json_translations('{"translations":["a","b","c"]}', 2)
 
 
+def test_parse_rejects_empty_translation():
+    with pytest.raises(ValueError):
+        parse_json_translations('["a",""]', 2)
+
+
 def test_parse_numbered_lines():
     assert parse_json_translations("1. hello\n2. world", 2) == ["hello", "world"]
 

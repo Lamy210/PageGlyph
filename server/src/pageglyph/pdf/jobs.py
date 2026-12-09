@@ -9,6 +9,7 @@ is never reported as complete.
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 import threading
 import time
@@ -18,9 +19,11 @@ from pathlib import Path
 from typing import Any
 
 from pageglyph.config import Settings
-from pageglyph.core.jobs import JobRejected
+from pageglyph.core.jobs import JobCancelled, JobRejected
 from pageglyph.pdf.translate import translate_pdf
 from pageglyph.translate.base import TranslationCancelled
+
+log = logging.getLogger(__name__)
 
 TERMINAL = {"completed", "failed", "cancelled", "partial"}
 
@@ -64,6 +67,7 @@ class PdfJobStore:
         self.max_jobs = max(1, max_jobs or settings.pdf.job_max_jobs)
         self.max_active = max(1, settings.pdf.job_max_active)
         self.max_queued = max(0, settings.pdf.job_max_queued)
+        self.queue_timeout = max(1.0, settings.pdf.job_queue_timeout_s)
         self.ttl_days = max(0.0, settings.pdf.job_ttl_days)
         self._running = threading.BoundedSemaphore(self.max_active)
         self._lock = threading.Lock()
@@ -86,18 +90,6 @@ class PdfJobStore:
         source_name: str = "",
     ) -> PdfJob:
         job_id = uuid.uuid4().hex[:16]
-        with self._lock:
-            pending = sum(1 for job in self._records.values() if job.status not in TERMINAL)
-            if pending >= self.max_active + self.max_queued:
-                raise JobRejected(
-                    "pdf",
-                    status=429,
-                    retry_after=2.0,
-                    reason="too many PDF jobs queued",
-                )
-        directory = self.root / job_id
-        directory.mkdir(parents=True, exist_ok=True)
-        (directory / "source.pdf").write_bytes(data)
         now = time.time()
         job = PdfJob(
             id=job_id,
@@ -109,18 +101,41 @@ class PdfJobStore:
             target_lang=target_lang,
             dpi=dpi,
         )
-        with self._lock:
-            self._records[job_id] = job
-            self._save(job)
         event = threading.Event()
-        self._events[job_id] = event
+        with self._lock:
+            pending = sum(1 for item in self._records.values() if item.status not in TERMINAL)
+            if pending >= self.max_active + self.max_queued:
+                raise JobRejected(
+                    "pdf",
+                    status=429,
+                    retry_after=2.0,
+                    reason="too many PDF jobs queued",
+                )
+            # Reserve the slot and register the cancellation event in the same
+            # critical section, so a burst cannot pass the admission check and a
+            # cancel cannot miss an event that is created later.
+            self._records[job_id] = job
+            self._events[job_id] = event
+        directory = self.root / job_id
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / "source.pdf").write_bytes(data)
+            with self._lock:
+                self._save(job)
+        except OSError as exc:
+            with self._lock:
+                self._records.pop(job_id, None)
+                self._events.pop(job_id, None)
+            shutil.rmtree(directory, ignore_errors=True)
+            raise RuntimeError(f"could not store PDF job: {exc}") from exc
         thread = threading.Thread(
             target=self._run,
             args=(job_id, data, pipeline, settings, event),
             name=f"pageglyph-pdf-{job_id}",
             daemon=True,
         )
-        self._threads[job_id] = thread
+        with self._lock:
+            self._threads[job_id] = thread
         thread.start()
         return job
 
@@ -149,9 +164,9 @@ class PdfJobStore:
             job.status = "cancelling"
             job.updated = time.time()
             self._save(job)
-        event = self._events.get(job_id)
-        if event is not None:
-            event.set()
+            event = self._events.get(job_id)
+            if event is not None:
+                event.set()
         return job
 
     def shutdown(self) -> None:
@@ -171,11 +186,16 @@ class PdfJobStore:
     ) -> None:
         if self.get(job_id) is None:
             return
+        deadline = time.monotonic() + self.queue_timeout
         while True:
             if event.is_set():
                 self._finish(job_id, "cancelled")
                 return
-            if self._running.acquire(timeout=0.1):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                self._finish(job_id, "failed", error="PDF job queue wait timed out")
+                return
+            if self._running.acquire(timeout=min(0.1, remaining)):
                 break
         try:
             self._execute(job_id, data, pipeline, settings, event)
@@ -195,7 +215,11 @@ class PdfJobStore:
             return
         with self._lock:
             job.attempts += 1
-            if event.is_set() or job.status in TERMINAL:
+            if (
+                event.is_set()
+                or job.status in {"cancelling", "cancelled"}
+                or job.status in TERMINAL
+            ):
                 if job.status not in TERMINAL:
                     job.status = "cancelled"
                     job.updated = time.time()
@@ -210,7 +234,10 @@ class PdfJobStore:
                 job.done = done
                 job.pages = total
                 job.updated = time.time()
-                self._save(job)
+                try:
+                    self._save(job)
+                except OSError as exc:
+                    log.warning("could not persist PDF job progress: %s", exc)
 
         try:
             output, pages = translate_pdf(
@@ -223,7 +250,7 @@ class PdfJobStore:
                 progress=progress,
                 cancel_event=event,
             )
-        except TranslationCancelled:
+        except (TranslationCancelled, JobCancelled):
             self._finish(job_id, "cancelled")
             return
         except Exception as exc:
@@ -278,34 +305,55 @@ class PdfJobStore:
             job = self._records.get(job_id)
             if job is None or job.status in TERMINAL:
                 return
-            job.status = status
-            job.error = error
+            final_status = "cancelled" if job.status == "cancelling" else status
+            job.status = final_status
+            job.error = "" if final_status == "cancelled" else error
             job.has_result = False
             job.updated = time.time()
-            self._save(job)
+            try:
+                self._save(job)
+            except OSError as exc:
+                log.warning("could not persist PDF job finish: %s", exc)
         result = self.root / job_id / "result.pdf"
         if result.exists():
             result.unlink(missing_ok=True)
-        result = self.root / job_id / "result.pdf"
-        if result.exists():
-            result.unlink(missing_ok=True)
+        self._prune()
 
     # -- persistence ---------------------------------------------------
     def _load(self) -> None:
         if not self.root.is_dir():
             return
+        orphan_cutoff = time.time() - max(self.ttl_days * 86400, 86400)
         for directory in self.root.iterdir():
+            if not directory.is_dir():
+                continue
             meta = directory / "meta.json"
-            if not directory.is_dir() or not meta.is_file():
+            if not meta.is_file():
+                try:
+                    if directory.stat().st_mtime < orphan_cutoff:
+                        shutil.rmtree(directory, ignore_errors=True)
+                except OSError:
+                    pass
                 continue
             try:
                 payload = json.loads(meta.read_text(encoding="utf-8"))
                 job = PdfJob(**payload)
             except (OSError, TypeError, ValueError, json.JSONDecodeError):
+                try:
+                    if directory.stat().st_mtime < orphan_cutoff:
+                        shutil.rmtree(directory, ignore_errors=True)
+                except OSError:
+                    pass
                 continue
             if job.status not in TERMINAL:
                 job.status = "failed"
                 job.error = "server restarted before the job completed"
+                job.has_result = False
+                job.updated = time.time()
+                self._save(job)
+            elif job.status == "completed" and not (directory / "result.pdf").is_file():
+                job.status = "failed"
+                job.error = "result file is missing"
                 job.has_result = False
                 job.updated = time.time()
                 self._save(job)

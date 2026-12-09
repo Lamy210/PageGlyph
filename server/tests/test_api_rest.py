@@ -51,6 +51,16 @@ def test_translate_image_native(client, sample_image):
     assert body["imgMap"]["boxes"]
 
 
+def test_translate_image_rejects_unknown_format(client, sample_image):
+    response = client.post(
+        "/api/v1/translate/image",
+        files={"image": ("test.png", sample_image, "image/png")},
+        data={"sourceLang": "ja", "targetLang": "en", "format": "svg"},
+    )
+
+    assert response.status_code == 400
+
+
 def test_status_uses_persisted_page_stats(client, sample_image):
     response = client.post(
         "/api/v1/translate/image",

@@ -139,18 +139,24 @@ def translate_pdf(
         with _PDFIUM_LOCK:
             document.close()
 
-    images = [Image.open(io.BytesIO(page.image)).convert("RGB") for page in results]
-    output = io.BytesIO()
-    if images:
-        images[0].save(
-            output,
-            format="PDF",
-            save_all=True,
-            append_images=images[1:],
-            resolution=float(dpi),
-        )
-    else:
+    if not results:
         raise PdfError("PDF has no pages")
+    output = io.BytesIO()
+    with _PDFIUM_LOCK:
+        merged = pdfium.PdfDocument.new()
+        try:
+            for page in results:
+                with Image.open(io.BytesIO(page.image)) as translated:
+                    single = io.BytesIO()
+                    translated.convert("RGB").save(single, format="PDF", resolution=float(dpi))
+                source_pdf = pdfium.PdfDocument(single.getvalue())
+                try:
+                    merged.import_pages(source_pdf, index=len(merged))
+                finally:
+                    source_pdf.close()
+            merged.save(output)
+        finally:
+            merged.close()
     return output.getvalue(), results
 
 

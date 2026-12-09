@@ -15,6 +15,18 @@
 - Translation and render caches now include the operator model revision,
   temperature, batch/strategy settings, glossary and context, so replacing
   weights or decoding settings cannot reuse stale output.
+- OCR cache keys include `line_reocr` and `vertical`; cached rendered images
+  honour `cache.store_images`, and OCR/image tables have non-zero default caps.
+- Reject empty translation segments instead of caching them, and validate the
+  native output format before rendering.
+- Block CGNAT/cloud-metadata addresses and stop outbound clients from inheriting
+  proxy environment variables.
+- Reject local file-path inputs on public servers (including ImageTrans and
+  `/v1/ocr`) and require the token for ImageTrans on a public server.
+- Check decoded image dimensions before `Image.load()` to avoid large
+  decompression-bomb allocations.
+- MLX installs download pre-quantised repositories atomically, validate weights
+  and tokenizer, skip WebLLM/partial directories, and enforce gated models.
 
 ### Changed
 

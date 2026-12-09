@@ -59,7 +59,11 @@ quantisation.
 The server SHALL expose a model catalogue at `GET /api/v1/models` with alias,
 name, licence, size, backend, revision, languages, precision, quality profile
 and status (`approved`, `experimental`, `gated`). Restricted models SHALL be
-marked `gated` and SHALL NOT be installed automatically.
+marked `gated`, SHALL NOT be installed automatically, and SHALL require an
+explicit opt-in to install. MLX installs SHALL download the pre-quantised model
+repository atomically and SHALL validate weights and tokenizer before reporting
+success; partial directories and non-model directories such as the WebLLM
+bundle SHALL NOT be reported as installed or recommended.
 
 #### Scenario: gated model
 
