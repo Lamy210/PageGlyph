@@ -38,6 +38,7 @@
     engineLoading: null,
     toastTimer: null,
     busy: { timer: null, started: 0, done: 0, total: 0, label: "" },
+    translated: false,
   };
 
   function loadSettings() {
@@ -87,6 +88,7 @@
   function setStatus(text, kind, busy) {
     $("status").textContent = text;
     $("status").dataset.kind = kind || "";
+    $("status").title = text;
     $("statusSpinner").hidden = !busy;
   }
 
@@ -98,6 +100,8 @@
     state.busy.total = 0;
     $("toolbarProgress").hidden = false;
     $("toolbarProgressBar").style.width = "4%";
+    $("translate").disabled = true;
+    $("cancel").hidden = false;
     setStatus(`${label}… 0s`, "", true);
     state.busy.timer = setInterval(() => {
       const elapsed = Math.round((Date.now() - state.busy.started) / 1000);
@@ -125,6 +129,8 @@
     }
     $("toolbarProgress").hidden = true;
     $("toolbarProgressBar").style.width = "0%";
+    $("translate").disabled = false;
+    $("cancel").hidden = true;
     setStatus(text || "Ready", kind || "", false);
   }
 
@@ -196,27 +202,28 @@
   }
 
   function translate() {
+    if (state.busy.timer) return;
     if (!state.ready) {
       toast("The page is still loading.", true);
       return;
     }
     state.cancelled = false;
+    state.translated = false;
     send("pg-translate");
     startBusy("Translating");
-    $("cancel").hidden = false;
   }
 
   function revert() {
+    state.translated = false;
     send("pg-revert");
     stopBusy("Original");
-    $("cancel").hidden = true;
   }
 
   function cancel() {
     state.cancelled = true;
+    state.translated = false;
     send("pg-cancel");
     stopBusy("Cancelled");
-    $("cancel").hidden = true;
   }
 
   // ---- translation backends ---------------------------------------
@@ -439,6 +446,33 @@
             state.history[state.index] = data.url;
           }
         }
+        if (data.lang) {
+          const language = String(data.lang).toLowerCase().split("-")[0];
+          const sourceOptions = Array.from($("sourceLang").options);
+          if (
+            state.settings.sourceLang === "auto" &&
+            sourceOptions.some((option) => option.value === language)
+          ) {
+            state.settings.sourceLang = language;
+            $("sourceLang").value = language;
+          }
+          const targetOptions = Array.from($("targetLang").options);
+          const browserLanguage = (navigator.language || "").split("-")[0].toLowerCase();
+          if (
+            language === state.settings.targetLang &&
+            browserLanguage &&
+            browserLanguage !== language &&
+            targetOptions.some((option) => option.value === browserLanguage)
+          ) {
+            state.settings.targetLang = browserLanguage;
+            $("targetLang").value = browserLanguage;
+            if ($("quickTarget").querySelector(`option[value="${browserLanguage}"]`)) {
+              $("quickTarget").value = browserLanguage;
+            }
+          }
+          persistSettings();
+        }
+        $("frameLoading").hidden = true;
         send("pg-configure", { settings: bridgeSettings() });
         stopBusy("Ready");
         if (state.settings.autoTranslate) translate();
@@ -458,12 +492,16 @@
           if (!state.busy.timer) startBusy(labels[data.stage]);
           else updateBusy(data.done, data.total, labels[data.stage]);
         } else if (data.stage === "done") {
+          state.translated = true;
           stopBusy("Translated");
         } else if (data.stage === "cancelled") {
+          state.translated = false;
           stopBusy("Cancelled");
         } else if (data.stage === "error") {
+          state.translated = false;
           stopBusy(data.text || "Translation failed", "error");
         } else if (data.stage === "original") {
+          state.translated = false;
           stopBusy("Original");
         }
         break;
@@ -481,10 +519,11 @@
         $("url").value = data.url;
         break;
       case "pg-finished":
+        state.translated = true;
         stopBusy(`Translated ${data.texts || 0} text, ${data.images || 0} images`);
-        $("cancel").hidden = true;
         break;
       case "pg-reverted":
+        state.translated = false;
         stopBusy("Original");
         break;
       default:
@@ -526,6 +565,31 @@
     setTimeout(translate, 150);
   });
   $("backend").addEventListener("change", syncBackendRows);
+  $("quickTarget").addEventListener("change", () => {
+    state.settings.targetLang = $("quickTarget").value;
+    $("targetLang").value = state.settings.targetLang;
+    persistSettings();
+    if (state.translated && state.ready && !state.busy.timer) {
+      revert();
+      setTimeout(translate, 150);
+    } else {
+      toast("Target language updated. Press Translate to apply.");
+    }
+  });
+  frame.addEventListener("load", () => {
+    $("frameLoading").hidden = true;
+  });
+  document.addEventListener("keydown", (event) => {
+    const tag = (event.target && event.target.tagName || "").toLowerCase();
+    if (["input", "select", "textarea"].includes(tag)) return;
+    if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+      event.preventDefault();
+      translate();
+    } else if (event.key === "Escape" && state.busy.timer) {
+      event.preventDefault();
+      cancel();
+    }
+  });
   function syncBackendRows() {
     const browserMode = $("backend").value === "webllm";
     $("webllmRow").hidden = !browserMode;

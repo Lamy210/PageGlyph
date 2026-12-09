@@ -208,3 +208,16 @@ def test_translate_image_can_be_cancelled(pipeline, sample_image):
             target_lang="en",
             cancel_event=event,
         )
+
+
+def test_translate_texts_detects_source_when_auto(pipeline, fake_translator, monkeypatch):
+    seen = {}
+    original = fake_translator._translate
+
+    def capture(request):
+        seen["source"] = request.source_lang
+        return original(request)
+
+    monkeypatch.setattr(fake_translator, "_translate", capture)
+    pipeline.translate_texts(["こんにちは世界"], source_lang="auto", target_lang="en")
+    assert seen["source"] == "ja"

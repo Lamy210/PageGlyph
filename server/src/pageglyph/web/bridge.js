@@ -107,6 +107,39 @@
     return /[\p{L}\p{N}]/u.test(String(text || ""));
   }
 
+  function viewportRank(element) {
+    let rect = { top: 0, bottom: 0 };
+    try {
+      rect = element.getBoundingClientRect();
+    } catch (_) {
+      /* detached */
+    }
+    const height = window.innerHeight || 800;
+    const margin = 600;
+    let band = 2;
+    if (rect.bottom >= -margin && rect.top <= height + margin) {
+      band = rect.bottom > 0 && rect.top < height ? 0 : 1;
+    }
+    const distance = rect.top > height ? rect.top - height : Math.max(0, -rect.bottom);
+    return { band, distance };
+  }
+
+  function priorityEntries(entries) {
+    return entries
+      .map((entry, index) => {
+        const parent = entry.node.parentElement || entry.node;
+        return { ...entry, index, ...viewportRank(parent) };
+      })
+      .sort((a, b) => a.band - b.band || a.distance - b.distance || a.index - b.index);
+  }
+
+  function priorityElements(elements) {
+    return elements
+      .map((element, index) => ({ element, index, ...viewportRank(element) }))
+      .sort((a, b) => a.band - b.band || a.distance - b.distance || a.index - b.index)
+      .map((item) => item.element);
+  }
+
   function textEntries(root) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
@@ -178,7 +211,9 @@
 
   async function translateImages(root, runId = state.runId) {
     if (!state.settings.translateImages) return 0;
-    const images = Array.from(root.querySelectorAll ? root.querySelectorAll("img") : []);
+    const images = priorityElements(
+      Array.from(root.querySelectorAll ? root.querySelectorAll("img") : [])
+    );
     let done = 0;
     let processed = 0;
     for (const img of images) {
@@ -265,7 +300,9 @@
 
   async function translateCanvases(root, runId = state.runId) {
     if (!state.settings.translateCanvas) return 0;
-    const canvases = Array.from(root.querySelectorAll ? root.querySelectorAll("canvas") : []);
+    const canvases = priorityElements(
+      Array.from(root.querySelectorAll ? root.querySelectorAll("canvas") : [])
+    );
     let done = 0;
     let processed = 0;
     for (const canvas of canvases) {
@@ -348,7 +385,10 @@
     let imageCount = 0;
     try {
       if (state.settings.translateText) {
-        textCount = await translateTextEntries(textEntries(document.body), runId);
+        textCount = await translateTextEntries(
+          priorityEntries(textEntries(document.body)),
+          runId
+        );
       }
       if (!stale(runId)) imageCount += await translateImages(document.body, runId);
       if (!stale(runId)) imageCount += await translateBackgrounds(document.body, runId);
@@ -434,7 +474,7 @@
         if (state.running || !state.active) return;
         state.running = true;
         try {
-          await translateTextEntries(textEntries(document.body));
+          await translateTextEntries(priorityEntries(textEntries(document.body)));
           if (state.settings.translateImages) await translateImages(document.body);
         } catch (_) {
           /* transient nodes */
@@ -523,5 +563,9 @@
     }
   });
 
-  send({ type: "pg-ready", url: document.baseURI });
+  send({
+    type: "pg-ready",
+    url: document.baseURI,
+    lang: document.documentElement.lang || "",
+  });
 })();

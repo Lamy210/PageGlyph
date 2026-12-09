@@ -143,7 +143,10 @@ Start the server and open `http://127.0.0.1:51042/web`. Paste a URL and press
 be switched back to the original. It needs no extension and handles
 `X-Frame-Options`/CSP that block ordinary iframes.
 
-- Toolbar: URL, back/forward/reload, Translate/Original/Cancel, settings.
+- Toolbar: URL, back/forward/reload, target-language quick switch,
+  Translate/Original/Cancel, settings.
+- Generic text pages: source language detection, visible-first translation,
+  English→Japanese and other language pairs.
 - Text, images, CSS backgrounds, canvas and SVG; dynamic content; link routing.
 - Optional in-browser WebLLM (WebGPU) translation.
 - Sandboxed iframe, SSRF guard, private fetch off by default.
