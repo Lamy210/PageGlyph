@@ -75,6 +75,30 @@ try {
   if (!result.headingUnchanged) {
     throw new Error(`heading was changed by selection translation: ${JSON.stringify(result.heading)}`);
   }
+
+  // Escape closes the bubble without touching the page.
+  await proxyFrame().locator("body").click({ position: { x: 5, y: 5 } });
+  await proxyFrame().evaluate(() => {
+    const node = document.querySelector("h1").firstChild;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  });
+  await proxyFrame().locator(".pg-select-button").waitFor({ timeout: 15000 });
+  await proxyFrame().locator(".pg-select-button").click();
+  await proxyFrame()
+    .locator(".pg-select-bubble .pg-select-text")
+    .filter({ hasText: /[\u3040-\u30ff\u4e00-\u9fff]/ })
+    .waitFor({ timeout: 120000 });
+  await proxyFrame().locator("h1").click();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+  if ((await proxyFrame().locator(".pg-select-bubble").count()) !== 0) {
+    throw new Error("Escape did not close the selection bubble");
+  }
 } finally {
   await browser.close();
   site.close();

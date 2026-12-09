@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Starting a whole-page translation closes the selection popup so it cannot
+  show stale text over the translated page.
+- Escape closes the selection popup from inside the page.
+- The selection popup exposes `role`/`aria-live` and labelled buttons for
+  assistive technology.
+
+### Changed
+
+- The selection E2E also checks that Escape closes the popup.
+
+
 ## [0.1.21] — 2026-12-09
 
 ### Added
