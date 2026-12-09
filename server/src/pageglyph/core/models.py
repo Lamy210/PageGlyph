@@ -20,6 +20,31 @@ class ModelSpec:
     ollama_tag: str = ""
     hf_repo: str = ""
     note: str = ""
+    revision: str = ""
+    sha256: str = ""
+    languages: tuple[str, ...] = ()
+    precision: str = ""
+    quality: str = ""
+    #: "approved", "experimental" or "gated".
+    status: str = "experimental"
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "alias": self.alias,
+            "name": self.name,
+            "licence": self.licence,
+            "size": self.size,
+            "backend": self.backend,
+            "ollamaTag": self.ollama_tag,
+            "hfRepo": self.hf_repo,
+            "note": self.note,
+            "revision": self.revision,
+            "sha256": self.sha256,
+            "languages": list(self.languages),
+            "precision": self.precision,
+            "quality": self.quality,
+            "status": self.status,
+        }
 
 
 CATALOG: tuple[ModelSpec, ...] = (
@@ -32,6 +57,11 @@ CATALOG: tuple[ModelSpec, ...] = (
         ollama_tag="hf.co/tencent/Hy-MT3-1.8B-GGUF:Q4_K_M",
         hf_repo="tencent/Hy-MT3-1.8B",
         note="Best quality/size for image translation; recommended default.",
+        revision="Q4_K_M",
+        languages=("ja", "en", "zh", "ko"),
+        precision="int4",
+        quality="token F1 0.877 on the internal 20-segment JA→EN fixture",
+        status="approved",
     ),
     ModelSpec(
         alias="hymt3-7b",
@@ -70,6 +100,11 @@ CATALOG: tuple[ModelSpec, ...] = (
         ollama_tag="gemma4:12b",
         hf_repo="google/gemma-4-12B-it",
         note="Strong English/Japanese quality; disable thinking; ~13 tok/s on M4.",
+        revision="Q4",
+        languages=("ja", "en"),
+        precision="int4",
+        quality="token F1 0.899 on the internal 20-segment JA→EN fixture",
+        status="approved",
     ),
     ModelSpec(
         alias="gemma4-e4b",
@@ -99,6 +134,10 @@ CATALOG: tuple[ModelSpec, ...] = (
         backend="mlx",
         hf_repo="mlx-community/translategemma-4b-it-4bit",
         note="High quality, but not Apache-2.0; requires accepting Google's terms.",
+        revision="4bit",
+        languages=("ja", "en"),
+        precision="int4",
+        status="gated",
     ),
 )
 
@@ -109,6 +148,11 @@ def find(alias: str) -> ModelSpec:
             return spec
     aliases = ", ".join(spec.alias for spec in CATALOG)
     raise KeyError(f"unknown model {alias!r}; choose one of: {aliases}")
+
+
+def registry() -> list[dict[str, object]]:
+    """Licence/status/quality profile for every catalogued model."""
+    return [spec.to_dict() for spec in CATALOG]
 
 
 def installed_ollama_models(host: str = "http://127.0.0.1:11434") -> list[str]:

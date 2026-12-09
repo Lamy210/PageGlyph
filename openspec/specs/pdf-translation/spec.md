@@ -44,16 +44,39 @@ result SHALL be assembled into a PDF preserving page order and aspect ratio.
 - **THEN** each page is keyed by its decoded pixels
 - **AND** no page returns another page's translated image.
 
-### Requirement: Progress and jobs (P1)
+### Requirement: Durable background jobs
 
-Long PDFs SHALL be runnable as background jobs with status, progress and a
-downloadable result.
+Long PDFs SHALL be runnable as background jobs through
+`POST /api/v1/translate/pdf/jobs`. A job SHALL expose status, progress, a
+downloadable result and cancellation through `/api/v1/translate/pdf/jobs/{id}`,
+`/result` and `DELETE`. Job metadata and results SHALL persist under the
+PageGlyph home directory. An unfinished job found after a restart SHALL be
+marked failed, never completed. The store SHALL keep a bounded number of recent
+jobs.
 
 #### Scenario: browser disconnect
 
 - **WHEN** the client closes the tab during a job
 - **THEN** the job continues
 - **AND** the result can be fetched by job ID.
+
+#### Scenario: cancel a running job
+
+- **WHEN** the client cancels a queued or running job
+- **THEN** the cancellation signal is set
+- **AND** the job ends as `cancelled`
+- **AND** no result is served.
+
+#### Scenario: restart after a crash
+
+- **WHEN** the server starts and finds a job still marked running
+- **THEN** that job is marked `failed` with an explicit restart reason.
+
+#### Scenario: result not ready
+
+- **WHEN** a result is requested before the job completes
+- **THEN** the response is 409
+- **AND** no partial PDF is returned.
 
 ### Requirement: Digital text PDFs
 

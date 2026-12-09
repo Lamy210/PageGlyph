@@ -20,6 +20,7 @@ from pageglyph.core.jobs import JobCancelled, JobRejected
 from pageglyph.core.metrics import Metrics
 from pageglyph.core.monitor import Monitor
 from pageglyph.core.pipeline import Pipeline
+from pageglyph.pdf.jobs import PdfJobStore
 from pageglyph.translate.base import TranslationCancelled
 
 log = logging.getLogger(__name__)
@@ -48,6 +49,7 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
         app.state.pipeline = pipeline or Pipeline(settings)
         app.state.metrics = Metrics()
         app.state.monitor = Monitor(store_previews=settings.server.status_preview)
+        app.state.pdf_jobs = PdfJobStore(settings)
         log.info(
             "PageGlyph %s listening on %s:%s (ocr=%s, translate=%s)",
             __version__,
@@ -59,6 +61,7 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
         try:
             yield
         finally:
+            app.state.pdf_jobs.shutdown()
             app.state.pipeline.close()
 
     app = FastAPI(

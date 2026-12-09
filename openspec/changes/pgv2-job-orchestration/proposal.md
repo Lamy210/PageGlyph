@@ -28,8 +28,8 @@ states, and forbids applying a stale revision's result after the input changed.
 ## Non-goals
 
 - A distributed queue, Redis, or a separate worker service.
-- A durable background-job database and per-job state machine; long PDF jobs
-  remain request-scoped until the PDF job pipeline.
+- A generic durable job service for every endpoint. PDF translation has its own
+  durable store (ADR 0012); other endpoints remain request-scoped.
 - Process isolation for native calls that cannot be cancelled (tracked later).
 - Changing provider interfaces.
 

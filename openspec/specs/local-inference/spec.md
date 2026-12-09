@@ -54,12 +54,31 @@ quantisation.
 - **THEN** the model is loaded once
 - **AND** peak memory is reported by the benchmark script.
 
+### Requirement: Model registry
+
+The server SHALL expose a model catalogue at `GET /api/v1/models` with alias,
+name, licence, size, backend, revision, languages, precision, quality profile
+and status (`approved`, `experimental`, `gated`). Restricted models SHALL be
+marked `gated` and SHALL NOT be installed automatically.
+
+#### Scenario: gated model
+
+- **WHEN** the catalogue contains a model with non-Apache-2.0 weights
+- **THEN** its status is `gated`
+- **AND** the CLI warns before installing it
+- **AND** automatic first-run setup does not select it.
+
+#### Scenario: model identity
+
+- **WHEN** a benchmark or cache decision needs the model revision
+- **THEN** the catalogue exposes a revision string or an empty value when the
+  upstream does not provide a stable one.
+
 ### Requirement: Model licensing
 
 The default downloadable model SHALL have an Apache-2.0-compatible weight
 licence. Restricted models (Gemma Terms, CC-BY-NC, Tencent Community) SHALL be
 opt-in and documented.
-
 #### Scenario: first run
 
 - **WHEN** the user runs the default MLX backend

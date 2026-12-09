@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Durable PDF background jobs: create, list, status, cancel and download under
+  `/api/v1/translate/pdf/jobs`. Metadata and results persist across restarts;
+  unfinished jobs are marked failed explicitly.
+- `GET /api/v1/models` exposes the model catalogue with licence, revision,
+  languages, precision, quality profile and approved/experimental/gated status.
+- Held-out synthetic evaluation fixtures under `fixtures/eval/`, plus
+  two-column and ruby-annotation tuning fixtures.
+- Benchmark reports record per-stage RSS deltas in addition to timings.
+- A PDF background-job ADR and change proposal.
+
 ## [0.1.24] — 2026-12-10
 
 ### Added

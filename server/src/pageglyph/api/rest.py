@@ -14,7 +14,7 @@ from urllib.parse import urljoin
 
 import httpx
 from fastapi import APIRouter, File, Form, Request, UploadFile
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from pageglyph import __version__
@@ -29,6 +29,7 @@ from pageglyph.api.deps import (
     run_cancellable,
     set_monitor_summary,
 )
+from pageglyph.core import models as model_registry
 from pageglyph.core.grouping import group_lines
 from pageglyph.core.jobs import JobCancelled, JobRejected
 from pageglyph.core.lang import normalize
@@ -159,6 +160,19 @@ async def health(pipeline: PipelineDep) -> dict[str, Any]:
         "name": "PageGlyph",
         "version": __version__,
         **engines,
+    }
+
+
+@router.get("/models")
+async def models(settings: SettingsDep, auth: AuthDep) -> dict[str, Any]:
+    del auth
+    return {
+        "models": model_registry.registry(),
+        "installed": {
+            "ollama": model_registry.installed_ollama_models(),
+            "mlx": model_registry.installed_mlx_models(settings),
+        },
+        "recommended": model_registry.recommendation(settings),
     }
 
 
@@ -607,6 +621,80 @@ async def pdf_translate(
             "X-PageGlyph-Boxes": str(sum(page.boxes for page in pages)),
         },
     )
+
+
+def _pdf_job_payload(job: Any) -> dict[str, Any]:
+    url = f"/api/v1/translate/pdf/jobs/{job.id}/result" if job.status == "completed" else ""
+    return job.to_dict(result_url=url)
+
+
+@router.post("/translate/pdf/jobs", status_code=202)
+async def pdf_job_create(
+    request: Request,
+    pipeline: PipelineDep,
+    settings: SettingsDep,
+    auth: AuthDep,
+    file: UploadFile = File(...),
+    source_lang: str = Form(default="auto", alias="sourceLang"),
+    target_lang: str = Form(default="", alias="targetLang"),
+    dpi: int | None = Form(default=None),
+) -> JSONResponse:
+    del auth
+    data = await file.read()
+    if not data.startswith(b"%PDF"):
+        return _error("not a PDF file")
+    if len(data) > settings.server.max_upload_mb * 1024 * 1024:
+        return _error("PDF is too large", 413)
+    job = request.app.state.pdf_jobs.create(
+        data,
+        pipeline,
+        settings,
+        source_lang=source_lang,
+        target_lang=target_lang,
+        dpi=dpi,
+        source_name=file.filename or "",
+    )
+    return JSONResponse(_pdf_job_payload(job), status_code=202)
+
+
+@router.get("/translate/pdf/jobs")
+async def pdf_job_list(request: Request, auth: AuthDep) -> dict[str, Any]:
+    del auth
+    return {"jobs": [_pdf_job_payload(job) for job in request.app.state.pdf_jobs.list()]}
+
+
+@router.get("/translate/pdf/jobs/{job_id}")
+async def pdf_job_status(request: Request, job_id: str, auth: AuthDep) -> JSONResponse:
+    del auth
+    job = request.app.state.pdf_jobs.get(job_id)
+    if job is None:
+        return _error("job not found", 404, "not_found")
+    return JSONResponse(_pdf_job_payload(job))
+
+
+@router.get("/translate/pdf/jobs/{job_id}/result")
+async def pdf_job_result(request: Request, job_id: str, auth: AuthDep) -> Response:
+    del auth
+    path = request.app.state.pdf_jobs.result_path(job_id)
+    if path is None:
+        job = request.app.state.pdf_jobs.get(job_id)
+        if job is None:
+            return _error("job not found", 404, "not_found")
+        return _error(f"job is {job.status}", 409, "not_ready")
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        filename=f"pageglyph-{job_id}.pdf",
+    )
+
+
+@router.delete("/translate/pdf/jobs/{job_id}")
+async def pdf_job_cancel(request: Request, job_id: str, auth: AuthDep) -> JSONResponse:
+    del auth
+    job = request.app.state.pdf_jobs.cancel(job_id)
+    if job is None:
+        return _error("job not found", 404, "not_found")
+    return JSONResponse(_pdf_job_payload(job))
 
 
 @router.post("/translate/batch")

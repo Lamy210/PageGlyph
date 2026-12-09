@@ -41,6 +41,52 @@ def max_rss_mb() -> float:
     return usage / 1024
 
 
+def rss_mb() -> float:
+    """Current resident set size, without adding a dependency."""
+    try:
+        with open("/proc/self/statm", encoding="ascii") as handle:
+            pages = int(handle.read().split()[1])
+        return pages * os.sysconf("SC_PAGE_SIZE") / (1024 * 1024)
+    except OSError:
+        pass
+    try:
+        output = subprocess.check_output(
+            ["ps", "-o", "rss=", "-p", str(os.getpid())],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+        return float(output.strip()) / 1024
+    except Exception:
+        return max_rss_mb()
+
+
+def stage_progress() -> tuple[dict[str, dict[str, float]], object]:
+    """Return a progress callback that records per-stage elapsed time and RSS."""
+    state: dict[str, object] = {"stage": "", "started": 0.0, "start_mb": 0.0}
+    data: dict[str, dict[str, float]] = {}
+
+    def callback(stage: str, done: int = 0, total: int = 1) -> None:
+        del done, total
+        now = time.monotonic()
+        current_mb = rss_mb()
+        previous = str(state["stage"])
+        if previous and stage != previous:
+            started = float(state["started"])
+            start_mb = float(state["start_mb"])
+            data[previous] = {
+                "ms": round((now - started) * 1000, 1),
+                "start_mb": round(start_mb, 1),
+                "end_mb": round(current_mb, 1),
+                "delta_mb": round(current_mb - start_mb, 1),
+            }
+        if stage != previous:
+            state["stage"] = stage
+            state["started"] = now
+            state["start_mb"] = current_mb
+
+    return data, callback
+
+
 def package(name: str) -> str:
     try:
         return package_version(name)
@@ -151,15 +197,20 @@ def main() -> int:
 
     timings: list[float] = []
     stage_values: dict[str, list[float]] = {"ocr": [], "translate": [], "render": []}
+    stage_memory: dict[str, list[float]] = {"ocr": [], "translate": [], "render": []}
     rows: list[dict[str, object]] = []
     failures: list[dict[str, object]] = []
     started = time.perf_counter()
     for run in range(args.repeat):
         for file in files:
+            memory, progress = stage_progress()
             t0 = time.perf_counter()
             try:
                 result = pipeline.translate_image(
-                    file.read_bytes(), source_lang=args.source, target_lang=args.target
+                    file.read_bytes(),
+                    source_lang=args.source,
+                    target_lang=args.target,
+                    progress=progress,
                 )
             except Exception as exc:
                 failures.append({"run": run, "file": file.name, "error": str(exc)})
@@ -170,6 +221,9 @@ def main() -> int:
                 value = result.timings.get(f"{stage}_ms")
                 if value is not None:
                     stage_values[stage].append(float(value))
+                sample = memory.get(stage)
+                if sample is not None:
+                    stage_memory[stage].append(sample["delta_mb"])
             rows.append(
                 {
                     "run": run,
@@ -180,6 +234,7 @@ def main() -> int:
                     "model": result.model,
                     "bytes": len(result.image),
                     "timings": result.timings,
+                    "memory": memory,
                 }
             )
     total = time.perf_counter() - started
@@ -230,6 +285,17 @@ def main() -> int:
         "pages_per_minute": round(len(timings) / total * 60, 1) if total else 0.0,
         "max_rss_mb": round(max_rss_mb(), 1),
         "stages": {stage: summarize(values) for stage, values in stage_values.items()},
+        "memory": {
+            "peak_rss_mb": round(max_rss_mb(), 1),
+            "stages": {
+                stage: {
+                    "mean_delta_mb": round(statistics.mean(values), 1),
+                    "max_delta_mb": round(max(values), 1),
+                }
+                for stage, values in stage_memory.items()
+                if values
+            },
+        },
         "cache": {"before": cache_before, "after": pipeline.cache.stats()},
         "results": rows,
         "failures": failures,

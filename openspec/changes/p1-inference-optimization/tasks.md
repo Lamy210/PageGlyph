@@ -3,6 +3,8 @@
 ## Models and inference
 
 - [x] Model catalog with licence/size metadata
+- [x] Model registry API with revision, languages, precision, quality and
+  approved/experimental/gated status (`/api/v1/models`)
 - [x] `pageglyph models list|install` (Ollama pull / MLX convert)
 - [x] Hy-MT3 1.8B support via Ollama/GGUF and MLX conversion (manual model path)
 - [x] Gemma 4 12B/E4B/26B-A4B catalogue + thinking-off handling (Ollama)

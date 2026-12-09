@@ -73,6 +73,23 @@ def check_glyph_mask() -> dict[str, Any]:
     return {"glyph_pixels": int((mask > 0).sum())}
 
 
+def check_two_columns() -> dict[str, Any]:
+    lines: list[TextLine] = []
+    for index, text in enumerate(("left one", "left two", "left three")):
+        lines.append(TextLine(text=text, rect=Rect(60, 150 + index * 40, 300, 30)))
+    for index, text in enumerate(("right one", "right two", "right three")):
+        lines.append(TextLine(text=text, rect=Rect(600, 150 + index * 40, 300, 30)))
+    groups, stats = group_lines(lines)
+    if stats.groups != 2:
+        raise AssertionError(f"two-column grouping merged columns: {[g.text for g in groups]}")
+    combined = [group.text for group in groups]
+    if not any("left" in text and "right" not in text for text in combined):
+        raise AssertionError(f"left column lost: {combined}")
+    if not any("right" in text and "left" not in text for text in combined):
+        raise AssertionError(f"right column lost: {combined}")
+    return {"groups": stats.groups}
+
+
 def check_content_identity() -> dict[str, Any]:
     def page(color: str) -> DecodedImage:
         return DecodedImage(
@@ -112,11 +129,17 @@ def check_manifest() -> dict[str, Any]:
     overlap = tuning & evaluation
     if overlap:
         raise AssertionError(f"tuning and evaluation share documents: {sorted(overlap)}")
+    missing = [
+        name for name in sorted(tuning | evaluation) if not (ROOT / "fixtures" / name).is_file()
+    ]
+    if missing:
+        raise AssertionError(f"manifest references missing fixtures: {missing}")
     return {"tuning": len(tuning), "evaluation": len(evaluation)}
 
 
 CHECKS: dict[str, Callable[[], dict[str, Any]]] = {
     "grouping": check_grouping,
+    "two_columns": check_two_columns,
     "latin_wrap": check_latin_wrap,
     "cjk_wrap": check_cjk_wrap,
     "glyph_mask": check_glyph_mask,

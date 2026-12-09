@@ -59,6 +59,17 @@ def test_status_uses_persisted_page_stats(client, sample_image):
     assert stats["pages"] >= 1
 
 
+def test_model_catalog(client):
+    body = client.get("/api/v1/models").json()
+    by_alias = {model["alias"]: model for model in body["models"]}
+
+    assert "hymt3-1.8b" in by_alias
+    assert by_alias["hymt3-1.8b"]["status"] == "approved"
+    assert by_alias["hymt3-1.8b"]["languages"]
+    assert all("licence" in model and "status" in model for model in body["models"])
+    assert "installed" in body
+
+
 def test_openai_models(client):
     body = client.get("/v1/models").json()
     assert body["object"] == "list"

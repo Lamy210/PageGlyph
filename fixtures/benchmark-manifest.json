@@ -8,11 +8,17 @@
       "manga-ja-lowres.png",
       "vertical-ja.png",
       "screenshot-mixed.png",
+      "two-column-ja.png",
+      "ruby-ja.png",
       "ocr-eval.jsonl",
       "eval-ja-en.jsonl",
       "eval-en-ja.jsonl"
     ],
-    "evaluation": []
+    "evaluation": [
+      "eval/manga-ja-eval.png",
+      "eval/vertical-ja-eval.png",
+      "eval/screenshot-mixed-eval.png"
+    ]
   },
-  "notes": "All current fixtures are synthetic tuning data. Add held-out documents under fixtures/eval/ before using the gate to claim generalisation."
+  "notes": "Evaluation documents are generated with different text and layout from the tuning set. The manifest is checked by scripts/quality_gate.py."
 }

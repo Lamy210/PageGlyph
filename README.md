@@ -134,6 +134,8 @@ image ──▶ decode/EXIF ──▶ OCR (PP-OCRv6 / Vision)
   SakuraLLM, old Hunyuan-MT) are never downloaded by default.
   See `docs/benchmarks/2026-12-08-gemma4-local.md`.
 - **PDF:** PDFium via `pypdfium2` (no AGPL PyMuPDF, no GPL Poppler).
+  Synchronous translation plus durable background jobs with status, progress,
+  cancellation and result download (`/api/v1/translate/pdf/jobs`).
 - **Cache:** SQLite (WAL) for OCR and translations.
 
 ## Browser-like web UI

@@ -4,16 +4,16 @@
 
 - [x] Reuse the synthetic horizontal JA/EN, vertical JA and mixed-language
   fixtures with a fixed generator and document digests.
-- [ ] Add low-resolution and dedicated two-column/ruby layout fixtures.
+- [x] Add low-resolution, two-column and ruby-annotation fixtures.
 - [x] Split tuning and evaluation fixtures by source document in
-  `fixtures/benchmark-manifest.json` (evaluation set starts empty and is
-  documented as such).
+  `fixtures/benchmark-manifest.json`; held-out documents live in
+  `fixtures/eval/`.
 
 ## Measurement
 
 - [x] Extend `scripts/benchmark.py` with the full condition record.
 - [x] Record stage timings separately (OCR, translation, render).
-- [ ] Record memory per stage; current report records process peak RSS only.
+- [x] Record per-stage RSS deltas and process peak RSS.
 - [x] Distinguish cold and warm runs via an explicit cache mode.
 - [x] Write raw per-item results and failures alongside aggregates.
 
@@ -23,7 +23,7 @@
 - [x] Keep the local real-model scripts (`benchmark.py`, `eval_translation.py`)
   for recorded reports.
 - [x] Record a dated baseline with the condition record.
-- [ ] Add a release checklist item that rejects a claimed improvement without a
+- [x] Add a release checklist item that rejects a claimed improvement without a
   recorded condition.
 - [x] Document how to add fixtures without copyrighted content.
 
