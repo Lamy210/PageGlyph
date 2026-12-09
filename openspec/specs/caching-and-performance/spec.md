@@ -19,7 +19,9 @@ model, source language, target language, glossary version and source text.
 
 ### Requirement: OCR cache
 
-The server SHALL cache OCR lines for identical image bytes and OCR settings.
+The server SHALL cache OCR lines for identical input content and OCR settings.
+Input content is the source image bytes when they exist, or a digest of the
+decoded pixels for in-memory pages such as rendered PDF pages.
 
 #### Scenario: re-render with a different target language
 
@@ -27,15 +29,27 @@ The server SHALL cache OCR lines for identical image bytes and OCR settings.
 - **THEN** OCR is reused
 - **AND** only translation and rendering run.
 
+#### Scenario: in-memory pages without source bytes
+
+- **WHEN** two different pages are rendered in memory and have no source image
+  bytes
+- **THEN** their OCR results are cached separately
+- **AND** one page never receives another page's OCR lines.
+
 ### Requirement: Rendered-image cache
 
-The server SHALL cache rendered pages keyed by image hash, OCR settings,
-translation settings and target text.
+The server SHALL cache rendered pages keyed by the input content digest (source
+bytes or decoded pixels), OCR settings, translation settings and target text.
 
 #### Scenario: extension refresh
 
 - **WHEN** a page image is translated again after a browser refresh
 - **THEN** the rendered bytes are returned without OCR or inference.
+
+#### Scenario: two pages with no source bytes
+
+- **WHEN** two different in-memory pages share the same settings
+- **THEN** the second page is not served from the first page's cache entry.
 
 ### Requirement: Batch and parallel processing
 

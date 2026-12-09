@@ -137,8 +137,6 @@ def parse_json_translations(content: str, expected: int) -> list[str]:
         parsed = _coerce(candidate)
         if parsed is not None and len(parsed) == expected:
             return parsed
-        if parsed is not None and len(parsed) > expected:
-            return parsed[:expected]
         if parsed is not None and len(parsed) == 1 and expected == 1:
             return parsed
 

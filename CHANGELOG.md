@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- PDF and other in-memory pages no longer share OCR or rendered-image cache
+  entries. Cache keys use a content digest that falls back to decoded pixels
+  when no source bytes exist.
+- Batch translation rejects an over-long model response instead of silently
+  truncating it, so translations cannot be assigned to the wrong segment.
+
 ## [0.1.22] — 2026-12-09
 
 ### Fixed

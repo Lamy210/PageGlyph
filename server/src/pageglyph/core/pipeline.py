@@ -120,8 +120,8 @@ class Pipeline:
         languages = ocr_languages_for(source_lang, self.settings.ocr.languages)
         use_cache = self.settings.ocr.cache if cache is None else cache
         key = digest(
-            "ocr",
-            decoded.raw,
+            "ocr2",
+            decoded.content_digest,
             self.ocr.name,
             ",".join(languages),
             self.settings.ocr.max_side,
@@ -243,9 +243,9 @@ class Pipeline:
         except Exception:
             active_translator = None
         render_key = digest(
-            "render",
+            "render2",
             __version__,
-            decoded.raw,
+            decoded.content_digest,
             source,
             target,
             active_translator.name if active_translator else "",

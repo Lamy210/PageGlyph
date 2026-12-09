@@ -6,7 +6,9 @@ import threading
 import pytest
 from PIL import Image
 
-from pageglyph.image.io import decode_image, encode_image
+from pageglyph.core.types import TranslationRequest, TranslationResult
+from pageglyph.image.io import DecodedImage, decode_image, encode_image
+from pageglyph.translate.base import TranslationError, Translator
 
 
 def test_pipeline_translates_and_counts(pipeline, sample_image, fake_translator):
@@ -221,3 +223,99 @@ def test_translate_texts_detects_source_when_auto(pipeline, fake_translator, mon
     monkeypatch.setattr(fake_translator, "_translate", capture)
     pipeline.translate_texts(["こんにちは世界"], source_lang="auto", target_lang="en")
     assert seen["source"] == "ja"
+
+
+def _raw_less_image(color: str) -> DecodedImage:
+    """An in-memory page with no source bytes, as the PDF path builds them."""
+    return DecodedImage(
+        image=Image.new("RGB", (320, 160), color),
+        raw=b"",
+        media_type="image/png",
+        width=320,
+        height=160,
+    )
+
+
+def test_ocr_cache_distinguishes_raw_less_images(pipeline, fake_ocr):
+    first = _raw_less_image("white")
+    second = _raw_less_image("black")
+
+    pipeline.ocr_image(first, source_lang="ja")
+    pipeline.ocr_image(second, source_lang="ja")
+
+    assert fake_ocr.calls == 2
+
+    # The same input still hits the cache: the digest is stable, not random.
+    pipeline.ocr_image(first, source_lang="ja")
+    assert fake_ocr.calls == 2
+
+
+def test_render_cache_distinguishes_raw_less_images(pipeline):
+    first = pipeline.translate_image(_raw_less_image("white"), source_lang="ja", target_lang="en")
+    second = pipeline.translate_image(_raw_less_image("black"), source_lang="ja", target_lang="en")
+
+    assert first.cached is False
+    assert second.cached is False
+    assert second.image != first.image
+
+
+def test_render_cache_hits_for_identical_pixels(pipeline):
+    page = _raw_less_image("white")
+
+    first = pipeline.translate_image(page, source_lang="ja", target_lang="en")
+    second = pipeline.translate_image(page, source_lang="ja", target_lang="en")
+
+    assert first.cached is False
+    assert second.cached is True
+
+
+def test_translate_texts_does_not_cache_invalid_batch(pipeline):
+    class ShortTranslator(Translator):
+        name = "short"
+        model = "short-1"
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def _translate(self, request: TranslationRequest) -> TranslationResult:
+            self.calls += 1
+            return TranslationResult(texts=request.texts[:-1], engine=self.name, model=self.model)
+
+    translator = ShortTranslator()
+    for _ in range(2):
+        with pytest.raises(TranslationError):
+            pipeline.translate_texts(
+                ["first", "second"],
+                source_lang="en",
+                target_lang="ja",
+                translator=translator,
+            )
+
+    # A rejected batch must not be cached; the model is asked again.
+    assert translator.calls == 2
+
+
+def test_pdf_pages_do_not_share_cache(pipeline):
+    pytest.importorskip("pypdfium2")
+    from pageglyph.pdf.translate import translate_pdf
+
+    pages = [Image.new("RGB", (400, 300), color) for color in ("white", "black")]
+    buffer = io.BytesIO()
+    pages[0].save(
+        buffer,
+        format="PDF",
+        save_all=True,
+        append_images=pages[1:],
+        resolution=72,
+    )
+
+    _output, results = translate_pdf(
+        buffer.getvalue(),
+        pipeline,
+        pipeline.settings,
+        source_lang="ja",
+        target_lang="en",
+    )
+
+    assert len(results) == 2
+    assert results[0].image != results[1].image
