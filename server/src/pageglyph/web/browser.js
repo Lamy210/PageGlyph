@@ -618,6 +618,7 @@
     const settings = state.settings;
     $("sourceLang").value = settings.sourceLang;
     $("targetLang").value = settings.targetLang;
+    if ($("quickTarget").options.length) $("quickTarget").value = settings.targetLang;
     $("displayMode").value = settings.displayMode;
     $("translateText").checked = settings.translateText;
     $("translateImages").checked = settings.translateImages;
@@ -655,6 +656,7 @@
   async function saveSettings() {
     state.settings = readSettingsFromUi();
     persistSettings();
+    $("quickTarget").value = state.settings.targetLang;
     const token = $("token").value.trim();
     state.token = token;
     if (token) sessionStorage.setItem("pageglyph.web.token", token);
@@ -683,6 +685,7 @@
     }
     fillSelect($("sourceLang"), state.config.sourceLangs || [], true);
     fillSelect($("targetLang"), state.config.targetLangs || [], false);
+    fillSelect($("quickTarget"), state.config.targetLangs || [], false);
     if (!state.config.browserAI) {
       const option = $("backend").querySelector('option[value="webllm"]');
       if (option) {
