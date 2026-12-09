@@ -135,6 +135,7 @@ def translator_from_imagetrans_apis(
     *,
     source_lang: str = "auto",
     target_lang: str = "en",
+    allow_private: bool = True,
 ) -> Translator | None:
     """Build a per-request translator from ImageTrans' ``apis`` form field.
 
@@ -158,6 +159,13 @@ def translator_from_imagetrans_apis(
     model = str(config.get("model") or "").strip()
     key = str(config.get("key") or config.get("api_key") or "").strip()
     if not host or not model:
+        return None
+    from pageglyph.core.netguard import FetchError, validate_public_url
+
+    try:
+        validate_public_url(host, allow_private=allow_private)
+    except FetchError as exc:
+        log.warning("rejecting ImageTrans apis host: %s", exc)
         return None
     from .openai_compat import OpenAICompatibleTranslator
 

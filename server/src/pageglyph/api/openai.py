@@ -181,6 +181,7 @@ async def translate(request: Request, pipeline: PipelineDep, auth: AuthDep) -> J
             target_lang=target_lang,
             context=body.get("context") or "",
             use_cache=bool(body.get("cache", True)),
+            glossary=glossary,
             timeout=pipeline.settings.translate.timeout_s * 2,
         )
     except (JobRejected, JobCancelled, TranslationCancelled):

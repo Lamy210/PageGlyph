@@ -27,6 +27,11 @@
   decompression-bomb allocations.
 - MLX installs download pre-quantised repositories atomically, validate weights
   and tokenizer, skip WebLLM/partial directories, and enforce gated models.
+- PDF output is assembled page by page instead of holding every decoded page in
+  memory, and PDF job routes reject cross-origin web pages.
+- ImageTrans `apis` hosts are validated (private hosts are rejected on a public
+  server), and `/v1/translate` now forwards its glossary to the translator and
+  cache key.
 
 ### Changed
 

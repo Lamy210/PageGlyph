@@ -249,6 +249,19 @@ def test_translation_cache_uses_model_revision(pipeline, fake_translator):
     assert fake_translator.calls == [["A"], ["A"]]
 
 
+def test_per_request_glossary_is_forwarded_and_cached(pipeline, fake_translator):
+    fake_translator.mapping = {"A": "one"}
+
+    pipeline.translate_texts(["A"], source_lang="en", target_lang="ja", glossary={"A": "X"})
+    assert fake_translator.glossaries[-1] == {"A": "X"}
+
+    pipeline.translate_texts(["A"], source_lang="en", target_lang="ja", glossary={"A": "Y"})
+    assert len(fake_translator.calls) == 2
+
+    pipeline.translate_texts(["A"], source_lang="en", target_lang="ja", glossary={"A": "Y"})
+    assert len(fake_translator.calls) == 2
+
+
 def test_render_cache_uses_model_revision(pipeline, fake_translator):
     fake_translator.mapping = {"こんにちは世界": "Hello"}
 

@@ -39,6 +39,36 @@ def test_reasoning_model_falls_back_to_single_segments():
     assert result.texts == ["hello", "hello"]
 
 
+def test_imagetrans_apis_rejects_metadata_host_on_public_server():
+    import json
+
+    from pageglyph.config import TranslateSettings
+    from pageglyph.translate import translator_from_imagetrans_apis
+
+    apis = json.dumps({"chatGPT": {"host": "http://100.100.100.200", "model": "x"}})
+
+    assert (
+        translator_from_imagetrans_apis(
+            apis, TranslateSettings(provider="openai"), allow_private=False
+        )
+        is None
+    )
+
+
+def test_imagetrans_apis_allows_local_host_for_loopback_install():
+    import json
+
+    from pageglyph.config import TranslateSettings
+    from pageglyph.translate import translator_from_imagetrans_apis
+
+    apis = json.dumps({"chatGPT": {"host": "http://127.0.0.1:1234/v1", "model": "x"}})
+
+    translator = translator_from_imagetrans_apis(
+        apis, TranslateSettings(provider="openai"), allow_private=True
+    )
+    assert translator is not None
+
+
 def test_hymt_profile_is_detected():
     translator = OpenAICompatibleTranslator(
         base_url="http://127.0.0.1:11434/v1",
