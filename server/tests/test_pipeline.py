@@ -281,6 +281,19 @@ def test_content_digest_includes_palette():
     assert wrap(first).content_digest != wrap(second).content_digest
 
 
+def test_render_cache_distinguishes_output_format(pipeline):
+    jpeg = pipeline.translate_image(
+        _raw_less_image("white"), source_lang="ja", target_lang="en", output_format="jpeg"
+    )
+    png = pipeline.translate_image(
+        _raw_less_image("white"), source_lang="ja", target_lang="en", output_format="png"
+    )
+
+    assert jpeg.media_type == "image/jpeg"
+    assert png.media_type == "image/png"
+    assert png.cached is False
+
+
 def test_translate_texts_does_not_cache_invalid_batch(pipeline):
     class ShortTranslator(Translator):
         name = "short"

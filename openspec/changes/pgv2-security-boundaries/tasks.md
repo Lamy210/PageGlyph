@@ -18,11 +18,15 @@
 
 ## Outbound fetch
 
+- [ ] Decide and document the connect-time strategy (pinned validated IP with a
+  Host header, or a custom transport that inspects the peer).
 - [ ] Re-validate the connected peer address, not only the pre-connect DNS
   answer.
 - [ ] Cover redirect targets with the same check.
 - [ ] Keep size, redirect-count and timeout limits.
 - [ ] Add tests using a local fake resolver/transport.
+- [ ] If full pinning is not feasible, record the residual rebinding window in
+  `SECURITY.md` instead of claiming it is closed.
 
 ## Verification
 

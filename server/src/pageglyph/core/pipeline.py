@@ -243,6 +243,7 @@ class Pipeline:
             active_translator = translator or self.translator
         except Exception:
             active_translator = None
+        fmt = output_format or self.settings.image.output_format
         render_key: str | None = None
         report("cache")
         if self.cache.enabled and not no_cache:
@@ -257,6 +258,7 @@ class Pipeline:
                 template,
                 digest("context", context_note),
                 self._glossary_variant,
+                fmt,
                 json.dumps(self.settings.image.model_dump(), sort_keys=True),
                 json.dumps(self.settings.ocr.model_dump(), sort_keys=True),
             )
@@ -353,7 +355,6 @@ class Pipeline:
         image_bytes = b""
         media_type = ""
         render_ms = 0.0
-        fmt = output_format or self.settings.image.output_format
         check_cancel()
         if not without_image:
             report("render")

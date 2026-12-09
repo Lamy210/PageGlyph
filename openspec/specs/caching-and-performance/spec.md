@@ -39,7 +39,8 @@ decoded pixels for in-memory pages such as rendered PDF pages.
 ### Requirement: Rendered-image cache
 
 The server SHALL cache rendered pages keyed by the input content digest (source
-bytes or decoded pixels), OCR settings, translation settings and target text.
+bytes or decoded pixels), OCR settings, translation settings, target text and
+the effective output format.
 
 #### Scenario: extension refresh
 

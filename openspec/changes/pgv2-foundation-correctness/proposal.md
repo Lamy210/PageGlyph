@@ -32,8 +32,17 @@ segment-correspondence contract.
 ## Non-goals
 
 - Changing the public API, cache tables, or provider interfaces.
-- Model-revision fingerprints; those belong to the model/runtime lane.
+- Model-revision fingerprints; those belong to the model/runtime lane and stay
+  tracked as an explicit follow-up below.
 - Reworking grouping, reading order or rendering.
+
+## Already satisfied and corrected
+
+`output_format` and `quality` are part of `ImageSettings`, which is already
+serialised into the render key. Review found one gap: the per-request
+`output_format` override is used for encoding but was absent from the key, so a
+PNG request could receive a cached JPEG. The override is now part of the key and
+covered by a regression test.
 
 ## Impact
 

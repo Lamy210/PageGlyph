@@ -35,7 +35,9 @@ states, and forbids applying a stale revision's result after the input changed.
 
 New settings under `server`/`jobs`. Default values keep current single-user
 behaviour on an 8 GB machine. Public APIs gain 429/503 responses on saturation,
-which is compatible with existing clients.
+which is compatible with existing clients; the browser extension and ImageTrans
+integration must still treat 429/503 as retryable and honour `Retry-After`
+before this change is enabled by default.
 
 ## Acceptance
 

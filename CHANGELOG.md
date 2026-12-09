@@ -9,6 +9,8 @@
   when no source bytes exist.
 - Batch translation rejects an over-long model response instead of silently
   truncating it, so translations cannot be assigned to the wrong segment.
+- A per-request `output_format` is part of the render cache key, so a PNG
+  request cannot receive a cached JPEG.
 
 ## [0.1.22] — 2026-12-09
 
