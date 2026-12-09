@@ -21,8 +21,8 @@ class ImageDecodeError(ValueError):
 def sniff_image_type(data: bytes) -> str | None:
     """Return an image media type from magic bytes, or None.
 
-    Some CDNs (including MangaDex's) omit Content-Type on image responses, so
-    the fetcher cannot rely on the header alone.
+    Some CDNs omit Content-Type on image responses, so the fetcher cannot rely
+    on the header alone.
     """
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
