@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pageglyph"
-version = "0.1.20"
+version = "0.1.21"
 description = "Local-first translation for web pages, images, canvas, SVG and scanned PDFs."
 readme = "README.md"
 license = { text = "Apache-2.0" }
