@@ -180,8 +180,11 @@
     if (!state.settings.translateImages) return 0;
     const images = Array.from(root.querySelectorAll ? root.querySelectorAll("img") : []);
     let done = 0;
+    let processed = 0;
     for (const img of images) {
       if (stale(runId)) break;
+      processed += 1;
+      status("images", processed - 1, images.length);
       if (img.dataset.pgImage === "1" || isIgnored(img)) continue;
       if (!img.complete || !img.naturalWidth || !img.naturalHeight) continue;
       if (img.naturalWidth < state.settings.minImageSize || img.naturalHeight < state.settings.minImageSize) continue;
@@ -206,6 +209,7 @@
       img.dataset.pgImage = "1";
       img.dataset.pgIgnore = "1";
       done++;
+      status("images", processed, images.length);
       await tick();
     }
     return done;
@@ -225,8 +229,11 @@
       candidates.push(element);
     }
     let done = 0;
+    let processed = 0;
     for (const element of candidates) {
       if (stale(runId)) break;
+      processed += 1;
+      status("backgrounds", processed - 1, candidates.length);
       const background = window.getComputedStyle(element).backgroundImage || "";
       const match = background.match(/url\(["']?([^"')]+)["']?\)/i);
       if (!match) continue;
@@ -250,6 +257,7 @@
       element.dataset.pgBackground = "1";
       element.dataset.pgIgnore = "1";
       done++;
+      status("backgrounds", processed, candidates.length);
       await tick();
     }
     return done;
@@ -259,8 +267,11 @@
     if (!state.settings.translateCanvas) return 0;
     const canvases = Array.from(root.querySelectorAll ? root.querySelectorAll("canvas") : []);
     let done = 0;
+    let processed = 0;
     for (const canvas of canvases) {
       if (stale(runId)) break;
+      processed += 1;
+      status("canvas", processed - 1, canvases.length);
       if (canvas.dataset.pgCanvas === "1" || canvas.width < 80 || canvas.height < 60) continue;
       let dataUrl;
       try {
@@ -288,6 +299,7 @@
       state.canvases.set(canvas, original);
       canvas.dataset.pgCanvas = "1";
       done++;
+      status("canvas", processed, canvases.length);
     }
     return done;
   }
@@ -320,6 +332,7 @@
           done++;
         }
       });
+      status("svg", done, entries.length);
       await tick();
     }
     return done;

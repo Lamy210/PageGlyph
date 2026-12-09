@@ -102,6 +102,72 @@ button.danger { color: var(--danger); border-color: var(--danger); }
 .actions .primary, .actions .danger { min-height: 32px; }
 
 .status[data-kind="error"] { color: var(--danger); }
+.statusWrap { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  display: inline-block;
+  flex: 0 0 auto;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.toolbarTrack { height: 3px; background: var(--line); overflow: hidden; }
+.toolbarTrack[hidden] { display: none; }
+.toolbarTrack .progressBar { height: 100%; width: 0; background: var(--accent); transition: width 0.3s; }
+.progressTrack { flex: 1 1 auto; min-width: 80px; height: 5px; background: var(--line); border-radius: 999px; overflow: hidden; }
+.progressBar { height: 100%; width: 0; background: var(--accent); transition: width 0.3s; }
+.progressBar.indeterminate { width: 35%; animation: indeterminate 1.2s infinite linear; }
+.progressBar.working {
+  background: linear-gradient(90deg, var(--accent), #86d3ba, var(--accent));
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+@keyframes indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+.readerProgressRow {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--muted);
+}
+.readerActivity { display: inline-flex; align-items: center; gap: 6px; min-width: 240px; max-width: 560px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.readerProgressRow button { min-height: 24px; padding: 0 8px; font-size: 11px; }
+.readerLog {
+  flex: 0 0 auto;
+  max-height: 150px;
+  overflow: auto;
+  background: #0b0f0d;
+  color: #cfe8df;
+  padding: 8px 14px;
+  font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  border-bottom: 1px solid var(--line);
+}
+.readerLog[hidden] { display: none; }
+.pageLoading {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font: 12px/1.4 ui-sans-serif, system-ui, sans-serif;
+  pointer-events: none;
+}
+.mangaPage[data-state="loading"] .pageLoading { display: flex; }
+.pageLoading .elapsed { font-variant-numeric: tabular-nums; }
 
 .status {
   max-width: 220px;
