@@ -100,6 +100,11 @@ def main() -> int:
     parser.add_argument("--provider", default=None)
     parser.add_argument("--lang", default=None)
     parser.add_argument("--out", default=None)
+    parser.add_argument(
+        "--no-group",
+        action="store_true",
+        help="score raw engine lines instead of grouped reading order",
+    )
     args = parser.parse_args()
 
     settings = load_settings()
@@ -121,7 +126,14 @@ def main() -> int:
             max_side=settings.ocr.max_side,
         )
         elapsed = (time.perf_counter() - started) * 1000
+        ordered_lines = result.lines
         hypothesis = "".join(line.text for line in result.lines)
+        if not args.no_group and settings.ocr.group_lines:
+            from pageglyph.core.grouping import group_lines
+
+            groups, _stats = group_lines(list(result.lines))
+            ordered_lines = [line for group in groups for line in group.lines]
+            hypothesis = "".join(group.text for group in groups)
         reference = item["text"]
         distance = levenshtein(normalize(hypothesis), normalize(reference))
         ref_len = max(1, len(normalize(reference)))
@@ -137,7 +149,7 @@ def main() -> int:
                 "hypothesis": hypothesis,
                 "reference": reference,
                 **(
-                    region_metrics(result.lines, item["boxes"], item.get("order") or [])
+                    region_metrics(ordered_lines, item["boxes"], item.get("order") or [])
                     if item.get("boxes")
                     else {}
                 ),
