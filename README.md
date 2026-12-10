@@ -230,7 +230,7 @@ page_context = true       # inject a page-level consistency instruction
 provider = "auto"          # auto | rapidocr | vision | hybrid | tesseract
 languages = ["ja", "en"]
 line_reocr = true          # extra pass for Latin lines in long strips
-# use_coreml = true        # macOS onnxruntime CoreML; falls back to CPU
+# use_coreml = true        # opt-in; needs rapidocr>=3.7 and macOS CoreML EP
 
 [image]
 output_format = "jpeg"
@@ -246,6 +246,12 @@ enabled = true
 enabled = true
 allow_private_fetch = false  # SSRF guard; enable only for local test pages
 ```
+
+`ocr.use_coreml` is off by default: in the public PoC, 2 of 3 cases were slower
+than the CPU provider while the recognised text matched. Measure it on your
+own machine before enabling it. The option requires `rapidocr>=3.7` (the
+version that exposes the CoreML engine flag) and macOS `onnxruntime` with the
+CoreML execution provider; otherwise RapidOCR falls back to CPU.
 
 Translation rows are capped by `translate.cache_max_entries` (default
 200,000; 0 disables the cap) and the oldest entries are evicted first.

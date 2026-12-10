@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import platform
 import sys
 import types
 from typing import ClassVar
+
+import pytest
+from PIL import Image, ImageDraw, ImageFont
 
 from pageglyph.config import OcrSettings
 from pageglyph.ocr import build_ocr
@@ -52,3 +56,51 @@ def test_build_ocr_passes_the_coreml_setting():
 
     assert isinstance(engine, RapidOcrEngine)
     assert engine.use_coreml is True
+
+
+def _integration_image() -> Image.Image:
+    image = Image.new("RGB", (480, 200), "white")
+    draw = ImageDraw.Draw(image)
+    draw.text((20, 40), "Hello PageGlyph", font=ImageFont.load_default(size=36), fill="black")
+    return image
+
+
+def _session_providers(engine: object) -> list[str]:
+    session = getattr(getattr(engine, "session", None), "session", None)
+    assert session is not None
+    return list(session.get_providers())
+
+
+@pytest.mark.integration
+def test_real_rapidocr_accepts_the_coreml_key_and_selects_the_provider():
+    pytest.importorskip("rapidocr")
+    onnxruntime = pytest.importorskip("onnxruntime")
+    if platform.system() != "Darwin":
+        pytest.skip("CoreML is only available on macOS")
+    if "CoreMLExecutionProvider" not in onnxruntime.get_available_providers():
+        pytest.skip("onnxruntime was built without the CoreML provider")
+
+    engine = RapidOcrEngine(use_coreml=True)
+    engine._get_engine()
+    assert bool(engine._engine.cfg.EngineConfig.onnxruntime.use_coreml) is True
+
+    result = engine.recognize(_integration_image(), ["en"])
+    assert result.lines
+    for stage in (engine._engine.text_det, engine._engine.text_cls, engine._engine.text_rec):
+        assert "CoreMLExecutionProvider" in _session_providers(stage)
+
+
+@pytest.mark.integration
+def test_real_rapidocr_default_settings_keep_coreml_off():
+    pytest.importorskip("rapidocr")
+
+    engine = build_ocr(OcrSettings())
+    assert isinstance(engine, RapidOcrEngine)
+    assert engine.use_coreml is False
+    engine._get_engine()
+    assert bool(engine._engine.cfg.EngineConfig.onnxruntime.use_coreml) is False
+
+    result = engine.recognize(_integration_image(), ["en"])
+    assert result.lines
+    for stage in (engine._engine.text_det, engine._engine.text_cls, engine._engine.text_rec):
+        assert "CoreMLExecutionProvider" not in _session_providers(stage)
