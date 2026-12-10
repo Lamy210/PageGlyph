@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Segment-ID translation contract: structured providers receive stable IDs and
+  their responses are validated for missing, duplicate, unknown, reordered or
+  empty segments, with per-segment retry and no caching of rejected batches.
+- Translator cache identity now includes endpoint, decoding settings, extra
+  body fingerprint and prompt version.
+- HTTP clients are reused per translator; Ollama raw responses record load,
+  prompt-eval and eval durations in translation usage.
+
 ## [0.1.26] — 2026-12-10
 
 ### Fixed

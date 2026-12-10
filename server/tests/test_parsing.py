@@ -25,6 +25,41 @@ def test_parse_rejects_empty_translation():
         parse_json_translations('["a",""]', 2)
 
 
+def test_parse_segment_ids_ok():
+    content = '[{"id":"s0","text":"one"},{"id":"s1","text":"two"}]'
+    assert parse_json_translations(content, 2, expected_ids=["s0", "s1"]) == ["one", "two"]
+
+
+def test_parse_segment_ids_reorder_rejected():
+    content = '[{"id":"s1","text":"two"},{"id":"s0","text":"one"}]'
+    with pytest.raises(ValueError, match="segment ids mismatch"):
+        parse_json_translations(content, 2, expected_ids=["s0", "s1"])
+
+
+def test_parse_segment_ids_duplicate_rejected():
+    content = '[{"id":"s0","text":"one"},{"id":"s0","text":"uno"}]'
+    with pytest.raises(ValueError, match="duplicate"):
+        parse_json_translations(content, 2, expected_ids=["s0", "s1"])
+
+
+def test_parse_segment_ids_unknown_rejected():
+    content = '[{"id":"s0","text":"one"},{"id":"x9","text":"two"}]'
+    with pytest.raises(ValueError, match="segment ids mismatch"):
+        parse_json_translations(content, 2, expected_ids=["s0", "s1"])
+
+
+def test_parse_segment_ids_missing_rejected():
+    content = '[{"id":"s0","text":"one"}]'
+    with pytest.raises(ValueError):
+        parse_json_translations(content, 2, expected_ids=["s0", "s1"])
+
+
+def test_parse_segment_ids_empty_text_rejected():
+    content = '[{"id":"s0","text":"one"},{"id":"s1","text":""}]'
+    with pytest.raises(ValueError):
+        parse_json_translations(content, 2, expected_ids=["s0", "s1"])
+
+
 def test_parse_numbered_lines():
     assert parse_json_translations("1. hello\n2. world", 2) == ["hello", "world"]
 

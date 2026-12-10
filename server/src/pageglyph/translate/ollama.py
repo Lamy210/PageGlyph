@@ -80,8 +80,8 @@ class OllamaTranslator(OpenAICompatibleTranslator):
     def _chat(self, prompt: Any, *, want_json: bool = False) -> tuple[str, dict[str, Any]]:
         if not self._raw_template:
             return super()._chat(prompt, want_json=want_json)
-        content = self._generate_raw(prompt.user)
-        return content, {"segments": 1}
+        content, usage = self._generate_raw(prompt.user)
+        return content, usage
 
     def chat(self, messages: list[dict[str, Any]], **options: Any) -> dict[str, Any]:
         if not self._raw_template:
@@ -90,15 +90,15 @@ class OllamaTranslator(OpenAICompatibleTranslator):
         for message in messages:
             if message.get("role") == "user":
                 user = str(message.get("content", ""))
-        content = self._generate_raw(user)
+        content, usage = self._generate_raw(user)
         return {
             "content": content,
-            "usage": {},
+            "usage": usage,
             "model": self.model,
             "finish_reason": "stop",
         }
 
-    def _generate_raw(self, user: str) -> str:
+    def _generate_raw(self, user: str) -> tuple[str, dict[str, int]]:
         # Special markers from the official chat_template.jinja.  The GGUF
         # metadata that Ollama generates for Hy-MT3 is malformed, so PageGlyph
         # supplies the template itself and uses /api/generate raw mode.
@@ -115,13 +115,27 @@ class OllamaTranslator(OpenAICompatibleTranslator):
                 "stop": ["<｜hy_place▁holder▁no▁8｜>", "<｜hy_end▁of▁sentence｜>"],
             },
         }
-        with httpx.Client(timeout=self.timeout_s, trust_env=False) as client:
-            response = client.post(self.ollama_host + "/api/generate", json=payload)
+        response = self._http_client().post(self.ollama_host + "/api/generate", json=payload)
         response.raise_for_status()
-        text = str(response.json().get("response", "")).strip()
+        body = response.json()
+        text = str(body.get("response", "")).strip()
         if not text:
             raise TranslationError("Ollama returned an empty response")
-        return text
+        usage: dict[str, int] = {}
+        for key, label in (
+            ("load_duration", "load_ms"),
+            ("prompt_eval_duration", "prompt_eval_ms"),
+            ("eval_duration", "eval_ms"),
+            ("total_duration", "total_ms"),
+        ):
+            value = body.get(key)
+            if isinstance(value, (int, float)):
+                usage[label] = round(float(value) / 1_000_000)
+        for key in ("prompt_eval_count", "eval_count"):
+            value = body.get(key)
+            if isinstance(value, (int, float)):
+                usage[key] = int(value)
+        return text, usage
 
 
 def discover_model(host: str) -> str:

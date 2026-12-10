@@ -157,6 +157,9 @@ class TranslationRequest:
     target_lang: str = "en"
     context: str = ""
     glossary: dict[str, str] = field(default_factory=dict)
+    #: Optional stable IDs aligned with ``texts``.  When set, structured
+    #: providers must return the same IDs in the same order.
+    segment_ids: list[str] | None = None
 
 
 @dataclass
