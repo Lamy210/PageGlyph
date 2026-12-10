@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import sqlite3
+
+import pytest
+
 from pageglyph.core.cache import Cache, digest
 from pageglyph.core.types import OcrResult, Rect, TextLine
 
@@ -83,6 +87,23 @@ def test_translation_cache_capacity_evicts_oldest(tmp_path):
     found = cache.get_translations("e", "m", "ja", "en", ["s0", "s4"])
     assert "s4" in found
     assert "s0" not in found
+
+
+def test_failed_batch_write_leaves_no_partial_rows(tmp_path):
+    cache = Cache(tmp_path / "c.sqlite3", enabled=True)
+    with pytest.raises(sqlite3.IntegrityError):
+        cache.put_translations("e", "m", "ja", "en", {"ok": "fine", "bad": None})  # type: ignore[dict-item]
+    assert cache.get_translations("e", "m", "ja", "en", ["ok"]) == {}
+    cache.put_ocr(digest("ocr", b"image"), OcrResult(lines=[], engine="fake"))
+    assert cache.connection().execute("SELECT COUNT(*) FROM translations").fetchone()[0] == 0
+
+
+def test_committed_rows_survive_reopen(tmp_path):
+    cache = Cache(tmp_path / "c.sqlite3", enabled=True)
+    cache.put_translations("e", "m", "ja", "en", {"a": "b"})
+    cache.close()
+    reopened = Cache(tmp_path / "c.sqlite3", enabled=True)
+    assert reopened.get_translations("e", "m", "ja", "en", ["a"]) == {"a": "b"}
 
 
 def test_image_cache_capacity_evicts_oldest(tmp_path):

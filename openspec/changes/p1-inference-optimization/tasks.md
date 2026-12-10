@@ -42,5 +42,5 @@
 
 - [ ] Provider contract tests (Ollama, LM Studio, vLLM)
 - [ ] Retry/backoff and circuit breaker metrics
-- [ ] Crash-safe cache writes
+- [x] Crash-safe cache writes
 - [ ] Long-run soak test (500 images)
