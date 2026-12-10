@@ -49,9 +49,92 @@ class GroupingStats:
 def group_lines(
     lines: list[TextLine], *, max_lines_per_group: int = 12
 ) -> tuple[list[TextGroup], GroupingStats]:
-    lines = [line for line in lines if line.text.strip()]
-    if not lines:
+    usable = [line for line in lines if line.text.strip()]
+    if not usable:
         return [], GroupingStats()
+    slant = _estimate_slant_degrees(usable)
+    if slant is None:
+        return _group_lines_impl(usable, max_lines_per_group=max_lines_per_group)
+    # Virtual deskew: group in de-slanted coordinates, then restore the
+    # original rects/polygons so rendering geometry is untouched.
+    rotated = _rotate_lines(usable, -slant)
+    groups, stats = _group_lines_impl(rotated, max_lines_per_group=max_lines_per_group)
+    originals = {id(copy): original for copy, original in zip(rotated, usable, strict=True)}
+    for group in groups:
+        rects = []
+        for line in group.lines:
+            original = originals.get(id(line))
+            if original is not None:
+                line.rect = original.rect
+                line.polygon = original.polygon
+            rects.append(line.rect)
+        if rects:
+            merged = rects[0]
+            for rect in rects[1:]:
+                merged = merged.union(rect)
+            group.rect = merged
+        group.target_rect = None
+    return groups, stats
+
+
+def _estimate_slant_degrees(lines: list[TextLine]) -> float | None:
+    """Median baseline slant of horizontal lines, in degrees (image coords).
+
+    Returns None outside the actionable 2-20 degree band.
+    """
+    angles: list[float] = []
+    for line in lines:
+        if line.direction != "horizontal" or len(line.polygon) < 2:
+            continue
+        (x1, y1), (x2, y2) = line.polygon[0], line.polygon[1]
+        if x2 - x1 < max(20, line.rect.width * 0.5):
+            continue
+        angles.append(math.degrees(math.atan2(y2 - y1, x2 - x1)))
+    if len(angles) < 3:
+        return None
+    median_angle = statistics.median(angles)
+    if 2.0 <= abs(median_angle) <= 20.0:
+        return median_angle
+    return None
+
+
+def _rotate_lines(lines: list[TextLine], degrees: float) -> list[TextLine]:
+    import dataclasses
+
+    cx = statistics.median(line.rect.x + line.rect.width / 2 for line in lines)
+    cy = statistics.median(line.rect.y + line.rect.height / 2 for line in lines)
+    radians = math.radians(degrees)
+    cos_a, sin_a = math.cos(radians), math.sin(radians)
+
+    def rotate_point(x: float, y: float) -> tuple[float, float]:
+        dx, dy = x - cx, y - cy
+        return (cx + dx * cos_a - dy * sin_a, cy + dx * sin_a + dy * cos_a)
+
+    rotated: list[TextLine] = []
+    for line in lines:
+        corners = [
+            (line.rect.x, line.rect.y),
+            (line.rect.right, line.rect.y),
+            (line.rect.right, line.rect.bottom),
+            (line.rect.x, line.rect.bottom),
+        ]
+        points = [rotate_point(x, y) for x, y in corners]
+        xs = [p[0] for p in points]
+        ys = [p[1] for p in points]
+        rect = Rect(
+            round(min(xs)),
+            round(min(ys)),
+            max(1, round(max(xs) - min(xs))),
+            max(1, round(max(ys) - min(ys))),
+        )
+        polygon = [rotate_point(x, y) for x, y in (line.polygon or corners)]
+        rotated.append(dataclasses.replace(line, rect=rect, polygon=polygon))
+    return rotated
+
+
+def _group_lines_impl(
+    lines: list[TextLine], *, max_lines_per_group: int = 12
+) -> tuple[list[TextGroup], GroupingStats]:
     heights = [line.rect.height for line in lines] or [16]
     widths = [line.rect.width for line in lines] or [16]
     median_h = statistics.median(heights)
