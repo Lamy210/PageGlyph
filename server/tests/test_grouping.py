@@ -142,3 +142,21 @@ def test_vertical_bubble_does_not_merge_with_distant_caption():
         "左の列です",
         "下の説明文です。",
     ]
+
+
+def test_receipt_columns_rebuild_into_rows():
+    lines = [
+        line("1 REAL GANACHE", 175, 551, 199, 37),
+        line("16,500", 575, 545, 92, 43),
+        line("EGG TART", 199, 584, 123, 39),
+        line("13,000", 575, 580, 92, 40),
+        line("PIZZA TOAST", 193, 614, 168, 43),
+        line("16,000", 576, 614, 91, 40),
+        line("TOTAL 45,500", 200, 700, 260, 40),
+    ]
+    groups, _ = group_lines(lines)
+    texts = [group.text for group in groups]
+    assert "1 REAL GANACHE 16,500" in texts
+    assert "EGG TART 13,000" in texts
+    assert "PIZZA TOAST 16,000" in texts
+    assert texts.index("1 REAL GANACHE 16,500") < texts.index("EGG TART 13,000")

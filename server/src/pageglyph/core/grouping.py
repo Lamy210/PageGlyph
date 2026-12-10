@@ -144,6 +144,17 @@ def order_groups(groups: list[TextGroup]) -> list[TextGroup]:
     split = _split_columns(groups)
     if split is not None:
         columns, spanning = split
+        table_rows = _table_row_groups(columns)
+        if table_rows is not None:
+            # Receipts/tables: rebuild per-row groups, read across columns.
+            result = table_rows
+            for group in sorted(spanning, key=_row_order):
+                position = next(
+                    (i for i, other in enumerate(result) if other.rect.y > group.rect.y),
+                    len(result),
+                )
+                result.insert(position, group)
+            return result
         ordered_columns = columns if not vertical else list(reversed(columns))
         result = [group for column in ordered_columns for group in sorted(column, key=_row_order)]
         for group in sorted(spanning, key=_row_order):
@@ -160,6 +171,61 @@ def order_groups(groups: list[TextGroup]) -> list[TextGroup]:
 
 def _row_order(group: TextGroup) -> tuple[int, int]:
     return (group.rect.y, group.rect.x)
+
+
+def _table_row_groups(columns: list[list[TextGroup]]) -> list[TextGroup] | None:
+    """Rebuild per-row groups when two columns form a receipt/table.
+
+    Column grouping merges each receipt column into one tall group, losing
+    row pairing.  This triggers only when both columns hold at least three
+    lines, most left-column lines have a baseline-aligned partner in the
+    next column, and the columns' median line widths differ strongly
+    (label vs value), which excludes two-column prose and manga bubbles.
+    """
+    if len(columns) < 2:
+        return None
+    column_lines = [[line for group in column for line in group.lines] for column in columns[:2]]
+    if min(len(lines) for lines in column_lines) < 3:
+        return None
+    widths = [statistics.median(line.rect.width for line in lines) for lines in column_lines]
+    if min(widths) / max(widths) > 0.6:
+        return None
+
+    def cy(line: TextLine) -> float:
+        return line.rect.y + line.rect.height / 2
+
+    used: set[int] = set()
+    pairs: list[tuple[float, list[TextLine]]] = []
+    aligned = 0
+    for left in column_lines[0]:
+        best: TextLine | None = None
+        best_id = -1
+        best_diff = None
+        for idx, right in enumerate(column_lines[1]):
+            if idx in used:
+                continue
+            diff = abs(cy(left) - cy(right))
+            if diff <= 0.5 * min(left.rect.height, right.rect.height) and (
+                best_diff is None or diff < best_diff
+            ):
+                best, best_id, best_diff = right, idx, diff
+        if best is not None:
+            used.add(best_id)
+            aligned += 1
+            pairs.append((cy(left), [left, best]))
+        else:
+            pairs.append((cy(left), [left]))
+    if aligned / len(column_lines[0]) < 0.7:
+        return None
+    for idx, right in enumerate(column_lines[1]):
+        if idx not in used:
+            pairs.append((cy(right), [right]))
+    pairs.sort(key=lambda item: item[0])
+    groups: list[TextGroup] = []
+    for _center_y, lines in pairs:
+        # Pairs are already [left-column, right-column] in reading order.
+        groups.append(TextGroup.from_lines(lines, group_id=len(groups)))
+    return groups
 
 
 def _split_columns(
