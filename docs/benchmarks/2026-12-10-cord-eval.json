@@ -1,15 +1,15 @@
 {
   "files": 12,
   "detection_recall_mean": 0.867,
-  "cer_mean": 0.5372,
+  "cer_mean": 0.4889,
   "field_accuracy": 0.5833,
   "fields_considered": 12,
   "rows": [
     {
       "image": "fixtures/datasets/cord-val/cord-0000.jpg",
       "detection_recall": 0.75,
-      "cer": 0.6049,
-      "elapsed_ms": 7619.8,
+      "cer": 0.0247,
+      "elapsed_ms": 1887.5,
       "fields": {
         "total": true
       },
@@ -27,7 +27,7 @@
       "image": "fixtures/datasets/cord-val/cord-0001.jpg",
       "detection_recall": 0.8333,
       "cer": 0.5614,
-      "elapsed_ms": 6663.1,
+      "elapsed_ms": 1456.8,
       "fields": {
         "total": true
       },
@@ -45,7 +45,7 @@
       "image": "fixtures/datasets/cord-val/cord-0002.jpg",
       "detection_recall": 0.9,
       "cer": 0.5941,
-      "elapsed_ms": 4745.5,
+      "elapsed_ms": 932.4,
       "fields": {
         "total": true
       },
@@ -63,7 +63,7 @@
       "image": "fixtures/datasets/cord-val/cord-0003.jpg",
       "detection_recall": 0.8182,
       "cer": 0.4194,
-      "elapsed_ms": 4299.5,
+      "elapsed_ms": 1755.2,
       "fields": {
         "total": true
       },
@@ -81,7 +81,7 @@
       "image": "fixtures/datasets/cord-val/cord-0004.jpg",
       "detection_recall": 0.8182,
       "cer": 0.4,
-      "elapsed_ms": 2263.8,
+      "elapsed_ms": 676.0,
       "fields": {
         "total": false
       },
@@ -99,7 +99,7 @@
       "image": "fixtures/datasets/cord-val/cord-0005.jpg",
       "detection_recall": 1.0,
       "cer": 0.6034,
-      "elapsed_ms": 2029.0,
+      "elapsed_ms": 829.1,
       "fields": {
         "total": false
       },
@@ -117,7 +117,7 @@
       "image": "fixtures/datasets/cord-val/cord-0006.jpg",
       "detection_recall": 0.7273,
       "cer": 0.1275,
-      "elapsed_ms": 2196.2,
+      "elapsed_ms": 797.5,
       "fields": {
         "total": true
       },
@@ -135,7 +135,7 @@
       "image": "fixtures/datasets/cord-val/cord-0007.jpg",
       "detection_recall": 0.9,
       "cer": 0.8036,
-      "elapsed_ms": 3746.3,
+      "elapsed_ms": 1260.0,
       "fields": {
         "total": false
       },
@@ -153,7 +153,7 @@
       "image": "fixtures/datasets/cord-val/cord-0008.jpg",
       "detection_recall": 1.0,
       "cer": 0.7,
-      "elapsed_ms": 3139.7,
+      "elapsed_ms": 972.5,
       "fields": {
         "total": true
       },
@@ -171,7 +171,7 @@
       "image": "fixtures/datasets/cord-val/cord-0009.jpg",
       "detection_recall": 0.8333,
       "cer": 0.5686,
-      "elapsed_ms": 2475.2,
+      "elapsed_ms": 1040.7,
       "fields": {
         "total": false
       },
@@ -189,7 +189,7 @@
       "image": "fixtures/datasets/cord-val/cord-0010.jpg",
       "detection_recall": 1.0,
       "cer": 0.5538,
-      "elapsed_ms": 2051.8,
+      "elapsed_ms": 1007.8,
       "fields": {
         "total": true
       },
@@ -207,7 +207,7 @@
       "image": "fixtures/datasets/cord-val/cord-0011.jpg",
       "detection_recall": 0.8235,
       "cer": 0.5101,
-      "elapsed_ms": 2873.6,
+      "elapsed_ms": 1195.9,
       "fields": {
         "total": false
       },
@@ -223,5 +223,5 @@
     }
   ],
   "provider": "rapidocr",
-  "date": "2026-12-10T22:42:27+0900"
+  "date": "2026-12-10T23:18:10+0900"
 }

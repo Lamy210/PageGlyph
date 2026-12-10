@@ -91,6 +91,75 @@ def icdar2015_to_common(
     }
 
 
+def jawildtext_to_common(row: dict[str, Any], image_relpath: str) -> dict[str, Any]:
+    """Convert one llm-jp/jawildtext row (Apache-2.0) to the common schema."""
+    lines: list[dict[str, Any]] = []
+    for poly in row.get("polygons") or []:
+        points = [[round(float(x)), round(float(y))] for x, y in (poly.get("polygon") or [])]
+        if len(points) >= 3 and str(poly.get("text") or "").strip():
+            lines.append({"text": str(poly["text"]), "polygon": points})
+    fields: dict[str, Any] = {}
+    raw_fields = row.get("fields") or {}
+    total = (raw_fields.get("total_amount") or {}).get("value") or ""
+    digits = "".join(ch for ch in str(total) if ch.isdigit())
+    if digits:
+        fields["total"] = float(digits)
+    store = (raw_fields.get("store_name") or {}).get("value") or ""
+    if store:
+        fields["company"] = str(store)
+    return {
+        "image": image_relpath,
+        "source": "llm-jp/jawildtext",
+        "license": "Apache-2.0",
+        "split": "eval",
+        "lang": "ja",
+        "subset": row.get("subset", ""),
+        "lines": lines,
+        "fields": fields,
+    }
+
+
+def dump_jawildtext(
+    collected_path: Path, out_dir: Path, limit_per_subset: int = 6
+) -> list[dict[str, Any]]:
+    from PIL import Image
+
+    data = json.loads(collected_path.read_text(encoding="utf-8"))
+    rows: list[dict[str, Any]] = []
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for subset, items in data.items():
+        for index, row in enumerate(items[:limit_per_subset]):
+            image_data = row.get("image") or {}
+            source = image_data.get("src") or ""
+            name = f"{subset}-{index:02d}.jpg"
+            target = out_dir / name
+            if source.startswith("http"):
+                import urllib.request
+
+                request = urllib.request.Request(
+                    source, headers={"User-Agent": "PageGlyphResearch/0.1"}
+                )
+                blob = urllib.request.urlopen(request, timeout=120).read()
+                (out_dir / f".{name}.raw").write_bytes(blob)
+                image = Image.open(out_dir / f".{name}.raw").convert("RGB")
+            else:
+                image = Image.open(source).convert("RGB")
+            image.thumbnail((1600, 1600))
+            image.save(target, format="JPEG", quality=88)
+            common = jawildtext_to_common(row, f"fixtures/datasets/jawildtext/{name}")
+            # GT polygons are in original-image coordinates; scale them to the
+            # resized file actually written.
+            orig_w = int((row.get("image") or {}).get("width") or image.width)
+            orig_h = int((row.get("image") or {}).get("height") or image.height)
+            sx = image.width / max(1, orig_w)
+            sy = image.height / max(1, orig_h)
+            for line in common["lines"]:
+                line["polygon"] = [[round(x * sx), round(y * sy)] for x, y in line["polygon"]]
+            common["sha256"] = hashlib.sha256(target.read_bytes()).hexdigest()
+            rows.append(common)
+    return rows
+
+
 def our_manifest_to_common(path: Path) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for raw in path.read_text(encoding="utf-8").splitlines():
@@ -139,10 +208,23 @@ def dump_cord_subset(parquet_path: Path, out_dir: Path, limit: int) -> list[dict
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cord-parquet", default=None, help="path to cord-v1 validation parquet")
+    parser.add_argument("--jawildtext", default=None, help="path to collected jawildtext rows JSON")
     parser.add_argument("--cord-limit", type=int, default=12)
     parser.add_argument("--out-dir", default=str(ROOT / "fixtures" / "datasets" / "cord-val"))
     args = parser.parse_args()
     rows: list[dict[str, Any]] = []
+    if args.jawildtext:
+        jwt_rows = dump_jawildtext(
+            Path(args.jawildtext),
+            ROOT / "fixtures" / "datasets" / "jawildtext",
+        )
+        manifest = ROOT / "fixtures" / "datasets" / "jawildtext" / "manifest.jsonl"
+        manifest.write_text(
+            "\n".join(json.dumps(row, ensure_ascii=False) for row in jwt_rows) + "\n",
+            encoding="utf-8",
+        )
+        print(f"converted {len(jwt_rows)} jawildtext rows -> {manifest}")
+        rows += jwt_rows
     if args.cord_parquet:
         rows += dump_cord_subset(Path(args.cord_parquet), Path(args.out_dir), args.cord_limit)
         manifest = Path(args.out_dir) / "manifest.jsonl"

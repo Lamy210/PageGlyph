@@ -72,3 +72,25 @@ def test_icdar2015_conversion():
 
     assert row["lines"][0]["text"] == "Hello World"
     assert row["lines"][0]["polygon"] == [[10, 20], [110, 20], [110, 40], [10, 40]]
+
+
+def test_jawildtext_conversion():
+    module = load_module()
+    row = {
+        "subset": "receipt_kie",
+        "polygons": [
+            {"polygon": [[1, 2], [100, 2], [100, 20], [1, 20]], "text": "合計 1,234"},
+        ],
+        "fields": {
+            "total_amount": {"value": "1,234"},
+            "store_name": {"value": "テスト店"},
+        },
+    }
+
+    common = module.jawildtext_to_common(row, "fixtures/datasets/jawildtext/x.jpg")
+
+    assert common["source"] == "llm-jp/jawildtext"
+    assert common["license"] == "Apache-2.0"
+    assert common["lines"][0]["polygon"] == [[1, 2], [100, 2], [100, 20], [1, 20]]
+    assert common["fields"]["total"] == 1234.0
+    assert common["fields"]["company"] == "テスト店"

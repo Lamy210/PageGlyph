@@ -1,0 +1,335 @@
+{
+  "files": 18,
+  "detection_recall_mean": 0.8945,
+  "cer_mean": 0.2706,
+  "field_accuracy": 0.25,
+  "fields_considered": 12,
+  "rows": [
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-00.jpg",
+      "detection_recall": 0.4722,
+      "cer": 0.3612,
+      "elapsed_ms": 7756.9,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 70,
+        "kept": 70,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-01.jpg",
+      "detection_recall": 0.9375,
+      "cer": 0.3876,
+      "elapsed_ms": 3824.3,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 39,
+        "kept": 39,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-02.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.6929,
+      "elapsed_ms": 2818.0,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 20,
+        "kept": 20,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-03.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.209,
+      "elapsed_ms": 2635.7,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 10,
+        "kept": 10,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-04.jpg",
+      "detection_recall": 0.8333,
+      "cer": 0.5778,
+      "elapsed_ms": 1664.1,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 6,
+        "kept": 6,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9998,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-05.jpg",
+      "detection_recall": 0.8333,
+      "cer": 0.5778,
+      "elapsed_ms": 1814.6,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 6,
+        "kept": 6,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9998,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-00.jpg",
+      "detection_recall": 0.8571,
+      "cer": 0.0377,
+      "elapsed_ms": 1051.7,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 6,
+        "kept": 6,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-01.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.0392,
+      "elapsed_ms": 1005.8,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 4,
+        "kept": 4,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.5,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-02.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.0642,
+      "elapsed_ms": 1008.3,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 8,
+        "kept": 8,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-03.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.025,
+      "elapsed_ms": 713.9,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 5,
+        "kept": 5,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-04.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.2295,
+      "elapsed_ms": 1350.6,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 10,
+        "kept": 10,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9955,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-05.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.1228,
+      "elapsed_ms": 928.1,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 4,
+        "kept": 4,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.5,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-00.jpg",
+      "detection_recall": 0.88,
+      "cer": 0.3645,
+      "elapsed_ms": 2847.6,
+      "fields": {
+        "total": false,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 48,
+        "kept": 48,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-01.jpg",
+      "detection_recall": 0.8939,
+      "cer": 0.1927,
+      "elapsed_ms": 3713.4,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 65,
+        "kept": 65,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-02.jpg",
+      "detection_recall": 0.5217,
+      "cer": 0.4276,
+      "elapsed_ms": 2252.8,
+      "fields": {
+        "total": false,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 40,
+        "kept": 40,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-03.jpg",
+      "detection_recall": 0.9623,
+      "cer": 0.1859,
+      "elapsed_ms": 4410.4,
+      "fields": {
+        "total": false,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 112,
+        "kept": 112,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-04.jpg",
+      "detection_recall": 0.9714,
+      "cer": 0.2382,
+      "elapsed_ms": 2561.0,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 39,
+        "kept": 39,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-05.jpg",
+      "detection_recall": 0.9375,
+      "cer": 0.1371,
+      "elapsed_ms": 2845.9,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 39,
+        "kept": 39,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    }
+  ],
+  "provider": "hybrid",
+  "date": "2026-12-10T23:14:42+0900"
+}
