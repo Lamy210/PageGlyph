@@ -1,0 +1,78 @@
+[
+  {
+    "image": "fixtures/real/card-1.jpg",
+    "expected_kind": "business_card",
+    "predicted_kind": "business_card",
+    "cer": 0.047,
+    "lines": 4,
+    "quad_method": "none",
+    "skew_correction": -0.35,
+    "flags": [
+      "low_contrast"
+    ],
+    "hypothesis": "V. M. WilsanDIRECTOR C. M. WILSON & Co. PTY. LTD. 10 TROODE STREET, WEST PERTH"
+  },
+  {
+    "image": "fixtures/real/card-2.jpg",
+    "expected_kind": "business_card",
+    "predicted_kind": "business_card",
+    "cer": 0.0,
+    "lines": 4,
+    "quad_method": "approx",
+    "skew_correction": -0.99,
+    "flags": [],
+    "hypothesis": "Phone: 1580Kentucky Fried ChickenCol. Harland Sanders Corbin, Ky."
+  },
+  {
+    "image": "fixtures/real/receipt-1.jpg",
+    "expected_kind": "unknown",
+    "predicted_kind": "unknown",
+    "cer": null,
+    "lines": 1,
+    "quad_method": "approx",
+    "skew_correction": -8.53,
+    "flags": [],
+    "hypothesis": "OO"
+  },
+  {
+    "image": "fixtures/real/sign-1.jpg",
+    "expected_kind": "sign",
+    "predicted_kind": "document",
+    "cer": 0.075,
+    "lines": 5,
+    "quad_method": "approx",
+    "skew_correction": -1.14,
+    "flags": [
+      "noisy",
+      "inverted_polarity"
+    ],
+    "hypothesis": "araFlarenbergHarenbergHarembergschnitzler"
+  },
+  {
+    "image": "fixtures/real/sign-2.jpg",
+    "expected_kind": "sign",
+    "predicted_kind": "unknown",
+    "cer": 0.0,
+    "lines": 1,
+    "quad_method": "approx",
+    "skew_correction": -0.03,
+    "flags": [
+      "inverted_polarity"
+    ],
+    "hypothesis": "PETZHOLD"
+  },
+  {
+    "image": "fixtures/real/book-1.jpg",
+    "expected_kind": "document",
+    "predicted_kind": "unknown",
+    "cer": 1.0,
+    "lines": 0,
+    "quad_method": "approx",
+    "skew_correction": 0.37,
+    "flags": [
+      "noisy",
+      "inverted_polarity"
+    ],
+    "hypothesis": ""
+  }
+]
