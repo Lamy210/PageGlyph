@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.39] — 2026-12-11
+
+### Notes
+
+- HTTP endurance with real translation completed: 2130s, 106 requests,
+  0 errors, no monotonic RSS growth (see benchmark record).
+- Firefox extension E2E remains blocked by Marionette navigation
+  restrictions (verified attempts documented); the Firefox web-UI smoke
+  test remains the Firefox coverage.
+
 ## [0.1.38] — 2026-12-11
 
 ### Added
