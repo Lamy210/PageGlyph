@@ -1,0 +1,12 @@
+{"image": "fixtures/corpus/eval/eval-000.jpg", "lang": "ja", "text": "週末に映画を見ます。コーヒーが美味しいです。駅の近くに図書館があります。この本はとても面白いです。", "layout": "manga_page"}
+{"image": "fixtures/corpus/eval/eval-001.jpg", "lang": "ja", "text": "川の音が聞こえます。山の上から景色を見ます。駅の近くに図書館があります。", "layout": "vertical_page"}
+{"image": "fixtures/corpus/eval/eval-002.jpg", "lang": "ja", "text": "Corpus Screenshot Fixture川の音が聞こえます。明日は早く起きます。The train is a little late.The coffee tastes good.", "layout": "screenshot_page"}
+{"image": "fixtures/corpus/eval/eval-003.jpg", "lang": "ja", "text": "Two column corpus fixture駅の近くに図書館があります。週末に映画を見ます。買い物リストを確認します。駅の近くに図書館があります。新しいカフェができました。この本はとても面白いです。", "layout": "two_column_page"}
+{"image": "fixtures/corpus/eval/eval-004.jpg", "lang": "ja", "text": "買い物リストを確認します。散歩に行きましょう。この本はとても面白いです。星がきれいな夜です。", "layout": "manga_page"}
+{"image": "fixtures/corpus/eval/eval-005.jpg", "lang": "ja", "text": "静かな場所で本を読みます。この本はとても面白いです。駅の近くに図書館があります。", "layout": "vertical_page"}
+{"image": "fixtures/corpus/eval/eval-006.jpg", "lang": "ja", "text": "Corpus Screenshot Fixture星がきれいな夜です。静かな場所で本を読みます。There is a library near the station.The train is a little late.", "layout": "screenshot_page"}
+{"image": "fixtures/corpus/eval/eval-007.jpg", "lang": "ja", "text": "Two column corpus fixture買い物リストを確認します。川の音が聞こえます。山の上から景色を見ます。週末に映画を見ます。明日は早く起きます。山の上から景色を見ます。", "layout": "two_column_page"}
+{"image": "fixtures/corpus/eval/eval-008.jpg", "lang": "ja", "text": "新しいカフェができました。この本はとても面白いです。朝ごはんを食べました。週末に映画を見ます。", "layout": "manga_page"}
+{"image": "fixtures/corpus/eval/eval-009.jpg", "lang": "ja", "text": "週末に映画を見ます。電車が少し遅れています。掃除をして部屋を整えます。", "layout": "vertical_page"}
+{"image": "fixtures/corpus/eval/eval-010.jpg", "lang": "ja", "text": "Corpus Screenshot Fixture新しいカフェができました。この本はとても面白いです。I read a book in a quiet place.The coffee tastes good.", "layout": "screenshot_page"}
+{"image": "fixtures/corpus/eval/eval-011.jpg", "lang": "ja", "text": "Two column corpus fixture電車が少し遅れています。花が咲いて春になりました。新しい靴を買いました。この本はとても面白いです。山の上から景色を見ます。掃除をして部屋を整えます。", "layout": "two_column_page"}

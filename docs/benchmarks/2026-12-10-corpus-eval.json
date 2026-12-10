@@ -1,0 +1,141 @@
+{
+  "date": "2026-12-10T11:10:29+0900",
+  "provider": "hybrid",
+  "files": 12,
+  "cer_mean": 0.0704,
+  "cer_median": 0.0059,
+  "rows": [
+    {
+      "image": "fixtures/corpus/eval/eval-000.jpg",
+      "lang": "ja",
+      "engine": "rapidocr",
+      "lines": 6,
+      "ref_chars": 49,
+      "cer": 0.0816,
+      "elapsed_ms": 992.9,
+      "hypothesis": "週末に映画を見ます。コーヒーが美味しいです駅の近くに図書館があり °¥この本はとても面白いです。",
+      "reference": "週末に映画を見ます。コーヒーが美味しいです。駅の近くに図書館があります。この本はとても面白いです。"
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-001.jpg",
+      "lang": "ja",
+      "engine": "rapidocr",
+      "lines": 3,
+      "ref_chars": 36,
+      "cer": 0.0556,
+      "elapsed_ms": 224.2,
+      "hypothesis": "川の音が聞こえます山の上から景色を見ます駅の近くに図書館があります。",
+      "reference": "川の音が聞こえます。山の上から景色を見ます。駅の近くに図書館があります。"
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-002.jpg",
+      "lang": "ja",
+      "engine": "vision+rapidocr",
+      "lines": 5,
+      "ref_chars": 85,
+      "cer": 0.0118,
+      "elapsed_ms": 355.0,
+      "hypothesis": "Corpus Screenshot Fixture川の音が聞こえます。明日は早く起きます。The train Is a little late.The coffee tastes good.",
+      "reference": "Corpus Screenshot Fixture川の音が聞こえます。明日は早く起きます。The train is a little late.The coffee tastes good."
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-003.jpg",
+      "lang": "ja",
+      "engine": "vision+rapidocr",
+      "lines": 7,
+      "ref_chars": 99,
+      "cer": 0.0,
+      "elapsed_ms": 227.7,
+      "hypothesis": "Two column corpus fixture駅の近くに図書館があります。週末に映画を見ます。買い物リストを確認します。駅の近くに図書館があります。新しいカフェができました。この本はとても面白いです。",
+      "reference": "Two column corpus fixture駅の近くに図書館があります。週末に映画を見ます。買い物リストを確認します。駅の近くに図書館があります。新しいカフェができました。この本はとても面白いです。"
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-004.jpg",
+      "lang": "ja",
+      "engine": "rapidocr",
+      "lines": 6,
+      "ref_chars": 46,
+      "cer": 0.0,
+      "elapsed_ms": 317.2,
+      "hypothesis": "買い物リストを確認します。散歩に行きましょう。この本はとても面白いです。星がきれいな夜です。",
+      "reference": "買い物リストを確認します。散歩に行きましょう。この本はとても面白いです。星がきれいな夜です。"
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-005.jpg",
+      "lang": "ja",
+      "engine": "rapidocr",
+      "lines": 3,
+      "ref_chars": 40,
+      "cer": 0.625,
+      "elapsed_ms": 253.3,
+      "hypothesis": "この本はとても面白いです。 駅の近くに図書館があります。静かな場所で本を読みます",
+      "reference": "静かな場所で本を読みます。この本はとても面白いです。駅の近くに図書館があります。"
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-006.jpg",
+      "lang": "ja",
+      "engine": "vision+rapidocr",
+      "lines": 5,
+      "ref_chars": 98,
+      "cer": 0.0,
+      "elapsed_ms": 231.5,
+      "hypothesis": "Corpus Screenshot Fixture星がきれいな夜です。静かな場所で本を読みます。There is a library near the station.The train is a little late.",
+      "reference": "Corpus Screenshot Fixture星がきれいな夜です。静かな場所で本を読みます。There is a library near the station.The train is a little late."
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-007.jpg",
+      "lang": "ja",
+      "engine": "vision+rapidocr",
+      "lines": 7,
+      "ref_chars": 89,
+      "cer": 0.0,
+      "elapsed_ms": 204.8,
+      "hypothesis": "Two column corpus fixture買い物リストを確認します。川の音が聞こえます。山の上から景色を見ます。週末に映画を見ます。明日は早く起きます。山の上から景色を見ます。",
+      "reference": "Two column corpus fixture買い物リストを確認します。川の音が聞こえます。山の上から景色を見ます。週末に映画を見ます。明日は早く起きます。山の上から景色を見ます。"
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-008.jpg",
+      "lang": "ja",
+      "engine": "rapidocr",
+      "lines": 6,
+      "ref_chars": 47,
+      "cer": 0.0426,
+      "elapsed_ms": 356.4,
+      "hypothesis": "新しいカフェができました。この本はとても面白いで °朝ごはんを食べました。週末に映画を見ます。",
+      "reference": "新しいカフェができました。この本はとても面白いです。朝ごはんを食べました。週末に映画を見ます。"
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-009.jpg",
+      "lang": "ja",
+      "engine": "rapidocr",
+      "lines": 3,
+      "ref_chars": 35,
+      "cer": 0.0286,
+      "elapsed_ms": 315.3,
+      "hypothesis": "週末に映画を見ます電車が少し遅れています。掃除をして部屋を整えます。",
+      "reference": "週末に映画を見ます。電車が少し遅れています。掃除をして部屋を整えます。"
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-010.jpg",
+      "lang": "ja",
+      "engine": "vision+rapidocr",
+      "lines": 5,
+      "ref_chars": 93,
+      "cer": 0.0,
+      "elapsed_ms": 259.6,
+      "hypothesis": "Corpus Screenshot Fixture新しいカフェができました。この本はとても面白いです。Iread a book in a quiet place.The coffee tastes good.",
+      "reference": "Corpus Screenshot Fixture新しいカフェができました。この本はとても面白いです。I read a book in a quiet place.The coffee tastes good."
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-011.jpg",
+      "lang": "ja",
+      "engine": "vision+rapidocr",
+      "lines": 7,
+      "ref_chars": 96,
+      "cer": 0.0,
+      "elapsed_ms": 226.4,
+      "hypothesis": "Two column corpus fixture電車が少し遅れています。花が咲いて春になりました。新しい靴を買いました。この本はとても面白いです。山の上から景色を見ます。掃除をして部屋を整えます。",
+      "reference": "Two column corpus fixture電車が少し遅れています。花が咲いて春になりました。新しい靴を買いました。この本はとても面白いです。山の上から景色を見ます。掃除をして部屋を整えます。"
+    }
+  ]
+}
