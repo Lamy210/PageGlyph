@@ -156,7 +156,7 @@ explicit per-request ImageTrans `apis` host. The user-initiated
 ### Requirement: Remote image fetch
 
 `POST /api/v1/fetch-image` SHALL fetch an image for the browser extension when
-CORS blocks a direct fetch. It SHALL accept only HTTP(S), resolve the host and
+cross-origin CORS headers block a direct fetch. It SHALL accept only HTTP(S), resolve the host and
 reject loopback, private, link-local, multicast, reserved, CGNAT (including
 `100.64.0.0/10`) and unspecified addresses unless
 `server.allow_private_image_fetch` is enabled, validate the actual connected
