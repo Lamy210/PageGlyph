@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.36] — 2026-12-10
+
+### Fixed
+
+- Ollama model installs now verify the pulled manifest digest against the
+  catalogued SHA-256 pin (Hy-MT3-1.8B, Gemma 4 12B/E4B) and refuse mismatches.
+
+### Notes
+
+- RapidOCRLite PoC: no Pareto win over RapidOCR on the manga benchmark
+  (937ms vs 929ms) and alpha status; not adopted.
+- Receipt deskew measured ~0 degrees on skewed CORD receipts (failure is
+  faded thermal print/baseline drift, not rotation); virtual deskew not
+  implemented.
+
 ## [0.1.35] — 2026-12-10
 
 ### Added
