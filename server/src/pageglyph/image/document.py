@@ -49,7 +49,25 @@ def detect_quad(image: Image.Image) -> Quad | None:
                 approx = cv2.approxPolyDP(source, fraction * perimeter, True)
                 if len(approx) == 4 and cv2.isContourConvex(approx):
                     return order_quad(approx.reshape(4, 2))
+    # Fallback: extreme points of the largest contour's hull.  Always yields a
+    # quad when a large contour exists; corner accuracy is lower, so callers
+    # should treat it as lower-confidence than an approxPolyDP hit.
+    for contour in candidates:
+        if cv2.contourArea(contour) < 0.15 * image_area:
+            continue
+        hull = cv2.convexHull(contour).reshape(-1, 2).astype(np.float64)
+        return order_quad(hull)
     return None
+
+
+def quad_iou(a: Quad, b: Quad) -> float:
+    """Intersection-over-union of two convex quadrilaterals."""
+    pa = np.array(a, dtype=np.float32).reshape(-1, 1, 2)
+    pb = np.array(b, dtype=np.float32).reshape(-1, 1, 2)
+    inter_area, intersection = cv2.intersectConvexConvex(pa, pb)
+    inter_area = abs(float(inter_area)) if intersection is not None and len(intersection) else 0.0
+    union = abs(cv2.contourArea(pa)) + abs(cv2.contourArea(pb)) - inter_area
+    return float(inter_area / union) if union > 0 else 0.0
 
 
 def warp_quad(image: Image.Image, quad: Quad) -> Image.Image:

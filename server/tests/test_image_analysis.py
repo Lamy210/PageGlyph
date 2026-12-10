@@ -110,3 +110,51 @@ def test_estimate_skew_zero_for_level_text():
     assert abs(estimate_skew(image)) < 1.0
     assert deskew(image, 0.0) is image
     assert math.isfinite(float(estimate_skew(image)))
+
+
+def test_detect_quad_recovers_rotated_and_perspective_documents():
+    import cv2 as _cv2
+    import numpy as np
+    from PIL import Image as _Image
+
+    from pageglyph.image.document import detect_quad, quad_iou
+
+    def iou_for(image, gt):
+        detected = detect_quad(image)
+        assert detected is not None
+        return quad_iou(gt, detected)
+
+    # Rotation by +12 degrees (PIL, CCW) of an axis-aligned document.
+    canvas = _Image.new("RGB", (900, 700), (160, 160, 160))
+    draw = ImageDraw.Draw(canvas)
+    draw.rectangle((200, 150, 700, 550), fill="white", outline="black", width=4)
+    rotated = canvas.rotate(12, resample=_Image.Resampling.BICUBIC, fillcolor=(160, 160, 160))
+    # GT corners rotated about the image center by +12 degrees (PIL direction).
+    import math
+
+    def rot(point):
+        cx, cy = 450.0, 350.0
+        angle = math.radians(12)
+        x, y = point[0] - cx, point[1] - cy
+        # PIL rotate is counter-clockwise in image coordinates (y down):
+        return (
+            cx + x * math.cos(angle) + y * math.sin(angle),
+            cy - x * math.sin(angle) + y * math.cos(angle),
+        )
+
+    gt = tuple(rot(p) for p in [(200, 150), (700, 150), (700, 550), (200, 550)])
+    assert iou_for(rotated, gt) > 0.85
+
+    # Perspective: warp the document corners inward on one side.
+    src = np.array([[200, 150], [700, 150], [700, 550], [200, 550]], dtype=np.float32)
+    dst = np.array([[260, 190], [720, 130], [660, 580], [180, 520]], dtype=np.float32)
+    matrix = _cv2.getPerspectiveTransform(src, dst)
+    warped = _cv2.warpPerspective(
+        np.asarray(canvas),
+        matrix,
+        (900, 700),
+        borderMode=_cv2.BORDER_CONSTANT,
+        borderValue=(160, 160, 160),
+    )
+    perspective_gt = tuple((float(x), float(y)) for x, y in dst)
+    assert iou_for(_Image.fromarray(warped), perspective_gt) > 0.85
