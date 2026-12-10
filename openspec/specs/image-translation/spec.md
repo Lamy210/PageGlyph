@@ -61,10 +61,13 @@ translation, using text-size-relative thresholds, and preserve member lines.
 ### Requirement: Batch translation with context
 
 Groups from one image SHALL be translated in one batch, in reading order, and
-the model SHALL return the same number of segments. Structured providers SHALL
-receive stable segment IDs and SHALL return the same IDs in the same order;
-missing, duplicate, unknown, reordered or empty segments SHALL be rejected and
-retried per segment, never cached.
+the model SHALL return the same number of segments. When
+`translate.segment_ids` is enabled, structured providers SHALL receive stable
+segment IDs and SHALL return the same IDs in the same order. Missing, duplicate,
+unknown, reordered or empty segments SHALL be rejected and retried per segment,
+never cached. The default positional contract SHALL validate count and
+non-empty output (segment-ID mode is opt-in because it measurably costs output
+tokens on Hy-MT3).
 
 #### Scenario: batch count mismatch
 

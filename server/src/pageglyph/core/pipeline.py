@@ -201,7 +201,8 @@ class Pipeline:
         if missing:
             segment_ids = (
                 [f"s{index}" for index in range(len(missing))]
-                if getattr(translator, "supports_segment_ids", False)
+                if self.settings.translate.segment_ids
+                and getattr(translator, "supports_segment_ids", False)
                 else None
             )
             with self.scheduler.stage("translate", cancel_event=cancel_event):

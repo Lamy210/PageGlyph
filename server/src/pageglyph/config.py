@@ -113,6 +113,10 @@ class TranslateSettings(BaseModel):
     strategy: Literal["batched-json", "single"] = "batched-json"
     #: Ask OpenAI-compatible servers for JSON mode (not supported by every server).
     json_mode: bool = False
+    #: Send stable segment IDs and require structured ID responses.  Measured
+    #: ~2x slower on Hy-MT3 (more output tokens), so it is opt-in; the default
+    #: positional contract still validates count and non-empty output.
+    segment_ids: bool = False
     #: Inject a page-level consistency instruction into each request.
     page_context: bool = True
 

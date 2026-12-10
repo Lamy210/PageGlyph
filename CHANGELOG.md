@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.27] — 2026-12-10
 
 ### Security
 
@@ -31,7 +31,13 @@
 - Translator cache identity now includes endpoint, decoding settings, extra
   body fingerprint and prompt version.
 - HTTP clients are reused per translator; Ollama raw responses record load,
-  prompt-eval and eval durations in translation usage.
+  prompt-eval and eval durations in translation usage. Segment-ID mode is
+  opt-in (`translate.segment_ids`) because it measured ~2x output tokens/time
+  on Hy-MT3; see the 2026-12-10 P1 baseline.
+- Region-level OCR evaluation: ground-truth boxes and reading order in
+  `fixtures/ocr-eval.jsonl`, with detection recall/precision and pairwise
+  reading-order accuracy in `scripts/eval_ocr.py`.
+- A Firefox web-UI smoke E2E (`extension/tests/firefox-smoke-e2e.mjs`).
 
 ## [0.1.26] — 2026-12-10
 

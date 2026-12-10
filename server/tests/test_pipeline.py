@@ -249,7 +249,28 @@ def test_translation_cache_uses_model_revision(pipeline, fake_translator):
     assert fake_translator.calls == [["A"], ["A"]]
 
 
+def test_pipeline_segment_ids_off_by_default(pipeline):
+    seen = {}
+
+    class Structured(Translator):
+        name = "structured-off"
+        model = "s-1"
+        supports_segment_ids = True
+
+        def _translate(self, request: TranslationRequest) -> TranslationResult:
+            seen["ids"] = request.segment_ids
+            return TranslationResult(
+                texts=[f"[{text}]" for text in request.texts],
+                engine=self.name,
+                model=self.model,
+            )
+
+    pipeline.translate_texts(["A"], source_lang="en", target_lang="ja", translator=Structured())
+    assert seen["ids"] is None
+
+
 def test_pipeline_assigns_segment_ids_for_structured_translators(pipeline):
+    pipeline.settings.translate.segment_ids = True
     seen = {}
 
     class Structured(Translator):
