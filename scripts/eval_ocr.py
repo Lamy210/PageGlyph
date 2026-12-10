@@ -47,6 +47,53 @@ def levenshtein(left: str, right: str) -> int:
     return previous[-1]
 
 
+def region_metrics(lines, boxes, order) -> dict[str, float]:
+    """Region-level detection and reading-order metrics against GT boxes.
+
+    A predicted line belongs to a GT box when at least half of the line's area
+    lies inside the box.  Recall is the fraction of GT boxes containing a
+    line; precision is the fraction of predicted lines inside any GT box.
+    Reading-order accuracy is pairwise over GT boxes matched in predicted
+    sequence order.
+    """
+
+    def contains(box, line) -> bool:
+        bx, by, bw, bh = box
+        rect = line.rect
+        ix = max(0, min(bx + bw, rect.right) - max(bx, rect.x))
+        iy = max(0, min(by + bh, rect.bottom) - max(by, rect.y))
+        area = max(1, rect.width * rect.height)
+        return (ix * iy) / area >= 0.5
+
+    matched_sequence: list[int] = []
+    inside = 0
+    for line in lines:
+        hit = next((i for i, box in enumerate(boxes) if contains(box, line)), None)
+        if hit is not None:
+            inside += 1
+            if hit not in matched_sequence:
+                matched_sequence.append(hit)
+    recall = len(matched_sequence) / len(boxes) if boxes else 0.0
+    precision = inside / len(lines) if lines else 0.0
+    accuracy = 1.0
+    if order and len(matched_sequence) > 1:
+        correct = 0
+        total = 0
+        positions = {box_id: idx for idx, box_id in enumerate(order)}
+        sequence = [b for b in matched_sequence if b in positions]
+        for i in range(len(sequence)):
+            for j in range(i + 1, len(sequence)):
+                total += 1
+                if positions[sequence[i]] < positions[sequence[j]]:
+                    correct += 1
+        accuracy = correct / total if total else 1.0
+    return {
+        "detection_recall": round(recall, 4),
+        "detection_precision": round(precision, 4),
+        "reading_order_accuracy": round(accuracy, 4),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest", default=str(ROOT / "fixtures" / "ocr-eval.jsonl"))
@@ -89,6 +136,11 @@ def main() -> int:
                 "elapsed_ms": round(elapsed, 1),
                 "hypothesis": hypothesis,
                 "reference": reference,
+                **(
+                    region_metrics(result.lines, item["boxes"], item.get("order") or [])
+                    if item.get("boxes")
+                    else {}
+                ),
             }
         )
     summary = {
@@ -97,6 +149,11 @@ def main() -> int:
         "files": len(rows),
         "cer_mean": round(statistics.mean(row["cer"] for row in rows), 4) if rows else 0,
         "cer_median": round(statistics.median(row["cer"] for row in rows), 4) if rows else 0,
+        **{
+            key: round(statistics.mean(row[key] for row in rows if key in row), 4)
+            for key in ("detection_recall", "detection_precision", "reading_order_accuracy")
+            if any(key in row for row in rows)
+        },
         "rows": rows,
     }
     text = json.dumps(summary, ensure_ascii=False, indent=2)
