@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 class HybridOcrEngine(OcrEngine):
     name = "hybrid"
     #: Bump when the routing rule changes.
-    routing_version = 1
+    routing_version = 2
 
     def __init__(self, *, fast: OcrEngine, robust: OcrEngine) -> None:
         self.fast = fast
@@ -57,4 +57,23 @@ class HybridOcrEngine(OcrEngine):
             **getattr(self.robust, "last_diagnostics", {}),
             "route": "robust",
         }
+        if not result.lines and getattr(self.fast, "available", True):
+            # Last-resort: the primary route found nothing (e.g. horizontal
+            # Latin text on a portrait page routed to the robust engine).
+            # Accept the fast engine's result only when it finds text; the
+            # empty primary result is otherwise preserved.
+            try:
+                fallback = self.fast.recognize(image, languages)
+            except Exception as exc:
+                log.debug("fallback OCR failed: %s", exc)
+                return result
+            if fallback.lines:
+                fallback.engine = f"{self.fast.name}+{self.robust.name}"
+                self.last_diagnostics = {
+                    **getattr(self.fast, "last_diagnostics", {}),
+                    "route": "fallback",
+                    "primary_engine": self.robust.name,
+                    "primary_lines": 0,
+                }
+                return fallback
         return result
