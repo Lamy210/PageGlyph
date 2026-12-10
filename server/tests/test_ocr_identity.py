@@ -51,7 +51,7 @@ def test_hybrid_identity_includes_children_and_routing():
 
     identity = engine.cache_identity
 
-    assert "hybrid-v1" in identity
+    assert f"hybrid-v{engine.routing_version}" in identity
     assert "fast=vision|os" in identity
     assert "robust=rapidocr|pkg" in identity
 
