@@ -126,3 +126,19 @@ def test_vertical_without_gutter_falls_back_right_to_left():
     ]
     groups, _ = group_lines(lines)
     assert [group.text for group in groups] == ["right bubble", "left bubble"]
+
+
+def test_vertical_bubble_does_not_merge_with_distant_caption():
+    # Corpus eval-005 geometry: tall vertical columns inflate the page median
+    # height, which previously merged the left column with the caption below.
+    lines = [
+        line("右の列です", 562, 105, 36, 389, direction="vertical"),
+        line("左の列です", 280, 83, 39, 425, direction="vertical"),
+        line("下の説明文です。", 95, 657, 384, 37),
+    ]
+    groups, _ = group_lines(lines)
+    assert [group.text for group in groups] == [
+        "右の列です",
+        "左の列です",
+        "下の説明文です。",
+    ]
