@@ -341,7 +341,17 @@ class Pipeline:
         groups: list[TextGroup] = []
         if ocr_result.lines:
             if self.settings.ocr.group_lines:
-                groups, _stats = group_lines(ocr_result.lines)
+                panel_rects = None
+                vertical_majority = sum(
+                    line.direction == "vertical" for line in ocr_result.lines
+                ) * 2 > len(ocr_result.lines)
+                if template in {"manga", "webtoon"} or vertical_majority:
+                    from pageglyph.image.panels import detect_panels
+
+                    detected = detect_panels(decoded.image)
+                    if len(detected) >= 2:
+                        panel_rects = detected
+                groups, _stats = group_lines(ocr_result.lines, panels=panel_rects)
             else:
                 groups = [
                     TextGroup.from_lines([line], group_id=i)
