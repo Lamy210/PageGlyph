@@ -69,6 +69,53 @@ def test_imagetrans_apis_allows_local_host_for_loopback_install():
     assert translator is not None
 
 
+def test_segment_id_batch_prompt_includes_ids():
+    translator = StubOpenAI()
+    prompt = translator.batch_prompt(
+        TranslationRequest(
+            texts=["a", "b"],
+            source_lang="en",
+            target_lang="ja",
+            segment_ids=["s0", "s1"],
+        )
+    )
+    assert '"id": "s0"' in prompt.user
+    assert '"id": "s1"' in prompt.user
+
+
+def test_segment_id_batch_response_is_validated():
+    translator = StubOpenAI()
+    translator.strategy = "batched-json"
+    original = translator._chat
+
+    def chat(prompt, *, want_json=False):
+        if "Segments:" in prompt.user or '"id"' in prompt.user:
+            return '[{"id":"s1","text":"two"},{"id":"s0","text":"one"}]', {}
+        return original(prompt, want_json=want_json)
+
+    translator._chat = chat  # type: ignore[method-assign]
+    result = translator.translate(
+        TranslationRequest(
+            texts=["a", "b"],
+            source_lang="en",
+            target_lang="ja",
+            segment_ids=["s0", "s1"],
+        )
+    )
+    # The mismatched batch is rejected and retried per segment (positional).
+    assert result.texts == ["hello", "hello"]
+
+
+def test_cache_identity_tracks_endpoint_and_extra_body():
+    first = StubOpenAI()
+    second = OpenAICompatibleTranslator(
+        base_url="http://127.0.0.1:9999/v1", model="stub", extra_body={"x": 1}
+    )
+
+    assert first.cache_identity != second.cache_identity
+    assert "127.0.0.1" in second.cache_identity
+
+
 def test_hymt_profile_is_detected():
     translator = OpenAICompatibleTranslator(
         base_url="http://127.0.0.1:11434/v1",

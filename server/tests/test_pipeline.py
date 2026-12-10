@@ -249,6 +249,54 @@ def test_translation_cache_uses_model_revision(pipeline, fake_translator):
     assert fake_translator.calls == [["A"], ["A"]]
 
 
+def test_pipeline_assigns_segment_ids_for_structured_translators(pipeline):
+    seen = {}
+
+    class Structured(Translator):
+        name = "structured"
+        model = "s-1"
+        supports_segment_ids = True
+
+        def _translate(self, request: TranslationRequest) -> TranslationResult:
+            seen["ids"] = list(request.segment_ids or [])
+            return TranslationResult(
+                texts=[f"[{text}]" for text in request.texts],
+                engine=self.name,
+                model=self.model,
+            )
+
+    translator = Structured()
+    translations, _used, _called = pipeline.translate_texts(
+        ["A", "B", "A"], source_lang="en", target_lang="ja", translator=translator
+    )
+
+    assert translations == ["[A]", "[B]", "[A]"]
+    assert seen["ids"] == ["s0", "s1"]
+
+
+def test_empty_translation_is_rejected_and_not_cached(pipeline):
+    class Empty(Translator):
+        name = "empty"
+        model = "e-1"
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def _translate(self, request: TranslationRequest) -> TranslationResult:
+            self.calls += 1
+            return TranslationResult(
+                texts=[""] * len(request.texts), engine=self.name, model=self.model
+            )
+
+    translator = Empty()
+    for _ in range(2):
+        with pytest.raises(TranslationError):
+            pipeline.translate_texts(
+                ["A"], source_lang="en", target_lang="ja", translator=translator
+            )
+    assert translator.calls == 2
+
+
 def test_per_request_glossary_is_forwarded_and_cached(pipeline, fake_translator):
     fake_translator.mapping = {"A": "one"}
 

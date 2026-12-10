@@ -61,7 +61,10 @@ translation, using text-size-relative thresholds, and preserve member lines.
 ### Requirement: Batch translation with context
 
 Groups from one image SHALL be translated in one batch, in reading order, and
-the model SHALL return the same number of segments.
+the model SHALL return the same number of segments. Structured providers SHALL
+receive stable segment IDs and SHALL return the same IDs in the same order;
+missing, duplicate, unknown, reordered or empty segments SHALL be rejected and
+retried per segment, never cached.
 
 #### Scenario: batch count mismatch
 
@@ -69,6 +72,14 @@ the model SHALL return the same number of segments.
 - **THEN** the pipeline retries each segment individually
 - **AND** never silently shifts translations between boxes.
 - **AND** an over-long response is never truncated to fit the request.
+
+#### Scenario: segment ID mismatch
+
+- **WHEN** a structured batch response has missing, duplicate, unknown or
+  reordered IDs, or an empty translation
+- **THEN** the batch is rejected
+- **AND** each segment is retried individually
+- **AND** no pair from the rejected batch is cached.
 
 ### Requirement: Text removal
 

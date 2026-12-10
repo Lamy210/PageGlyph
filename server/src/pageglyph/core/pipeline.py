@@ -169,7 +169,7 @@ class Pipeline:
         if not texts:
             return [], translator, False
         effective_glossary = glossary if glossary is not None else self._glossary
-        variant = self._cache_variant(context, effective_glossary)
+        variant = self._cache_variant(context, effective_glossary, translator)
         if source == "auto":
             guessed = detect(" ".join(texts))
             if guessed not in {"auto", "unknown"}:
@@ -191,6 +191,11 @@ class Pipeline:
                 seen.add(text)
                 missing.append(text)
         if missing:
+            segment_ids = (
+                [f"s{index}" for index in range(len(missing))]
+                if getattr(translator, "supports_segment_ids", False)
+                else None
+            )
             with self.scheduler.stage("translate", cancel_event=cancel_event):
                 result = translator.translate(
                     TranslationRequest(
@@ -199,6 +204,7 @@ class Pipeline:
                         target_lang=target,
                         context=context,
                         glossary=effective_glossary,
+                        segment_ids=segment_ids,
                     )
                 )
             produced = dict(zip(missing, result.texts, strict=True))
@@ -275,7 +281,7 @@ class Pipeline:
                 template,
                 digest("context", context_note),
                 self._glossary_variant,
-                self._translation_variant(),
+                self._translation_variant(active_translator),
                 fmt,
                 json.dumps(self.settings.image.model_dump(), sort_keys=True),
                 json.dumps(self.settings.ocr.model_dump(), sort_keys=True),
@@ -362,7 +368,7 @@ class Pipeline:
             translate_ms = (time.perf_counter() - translate_started) * 1000
             check_cancel()
             report("translate", len(groups), len(groups))
-            for group, text in zip(groups, translated, strict=False):
+            for group, text in zip(groups, translated, strict=True):
                 group.target = text
             if on_details:
                 on_details(
@@ -487,10 +493,12 @@ class Pipeline:
             "targetLang": target,
         }
 
-    def _translation_variant(self) -> str:
+    def _translation_variant(self, translator: Translator | None = None) -> str:
         settings = self.settings.translate
+        identity = translator.cache_identity if translator is not None else ""
         return digest(
             "translate",
+            __version__,
             settings.model_revision,
             settings.temperature,
             settings.max_tokens,
@@ -498,9 +506,15 @@ class Pipeline:
             settings.strategy,
             settings.json_mode,
             settings.page_context,
+            identity,
         )
 
-    def _cache_variant(self, context: str, glossary: dict[str, str] | None = None) -> str:
+    def _cache_variant(
+        self,
+        context: str,
+        glossary: dict[str, str] | None = None,
+        translator: Translator | None = None,
+    ) -> str:
         glossary_variant = digest(
             "glossary",
             json.dumps(
@@ -509,7 +523,11 @@ class Pipeline:
                 ensure_ascii=False,
             ),
         )
-        return glossary_variant + ":" + digest("context", context, self._translation_variant())[:16]
+        return (
+            glossary_variant
+            + ":"
+            + digest("context", context, self._translation_variant(translator))[:16]
+        )
 
     def _context_note(self, template: str, explicit: str) -> str:
         notes: list[str] = []
@@ -545,6 +563,14 @@ class Pipeline:
         )
 
     def close(self) -> None:
+        translator = self._translator
+        if translator is not None:
+            close = getattr(translator, "close", None)
+            if callable(close):
+                try:
+                    close()
+                except Exception:
+                    log.debug("translator close failed", exc_info=True)
         self.cache.close()
 
 

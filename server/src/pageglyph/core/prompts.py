@@ -7,6 +7,9 @@ from dataclasses import dataclass
 
 from pageglyph.core.lang import display_name
 
+#: Bump when prompt wording changes; part of the translation cache identity.
+PROMPT_VERSION = 1
+
 SYSTEM_TRANSLATE = (
     "You are a professional translator for comics, images and web pages. "
     "Translate faithfully into the requested language. Preserve meaning, tone, "
@@ -44,6 +47,7 @@ def build_batch_prompt(
     *,
     context: str = "",
     glossary: dict[str, str] | None = None,
+    segment_ids: list[str] | None = None,
 ) -> PromptBundle:
     target = display_name(target_lang)
     source = (
@@ -57,8 +61,22 @@ def build_batch_prompt(
     if glossary:
         pairs = "; ".join(f"{src} => {dst}" for src, dst in list(glossary.items())[:100])
         instructions.append(f"Use these term translations exactly: {pairs}")
-    payload = json.dumps(texts, ensure_ascii=False)
     instructions.append("Segments:")
+    if segment_ids:
+        payload = json.dumps(
+            [
+                {"id": segment_id, "text": text}
+                for segment_id, text in zip(segment_ids, texts, strict=True)
+            ],
+            ensure_ascii=False,
+        )
+        instructions.append(payload)
+        instructions.append(
+            'Return ONLY a JSON array of objects {"id": ..., "text": ...} with exactly '
+            "the same ids, in the same order. No markdown, no explanations."
+        )
+        return PromptBundle(system=SYSTEM_BATCH, user="\n".join(instructions))
+    payload = json.dumps(texts, ensure_ascii=False)
     instructions.append(payload)
     return PromptBundle(system=SYSTEM_BATCH, user="\n".join(instructions))
 
@@ -117,6 +135,7 @@ def build_hymt_batch_prompt(
     *,
     context: str = "",
     glossary: dict[str, str] | None = None,
+    segment_ids: list[str] | None = None,
 ) -> PromptBundle:
     target = display_name(target_lang)
     lines: list[str] = []
@@ -125,6 +144,27 @@ def build_hymt_batch_prompt(
         for src, dst in list(glossary.items())[:100]:
             lines.append(f"`{src}` translates to `{dst}`")
         lines.append("")
+    if segment_ids:
+        lines.append(
+            f"Translate the following text into {target}. The text is a JSON array of "
+            'objects with "id" and "text". Translate every segment and return ONLY a '
+            'JSON array of objects {"id": ..., "text": ...} with exactly the same ids '
+            "and order, without any additional explanation:"
+        )
+        if context:
+            lines.append("")
+            lines.append(f"Background information (do not translate): {context[:1500]}")
+        lines.append("")
+        lines.append(
+            json.dumps(
+                [
+                    {"id": segment_id, "text": text}
+                    for segment_id, text in zip(segment_ids, texts, strict=True)
+                ],
+                ensure_ascii=False,
+            )
+        )
+        return PromptBundle(system=HYMT_SYSTEM, user="\n".join(lines))
     lines.append(
         f"Translate the following text into {target}. The text is a JSON array of "
         "segments. Translate every segment and return ONLY a JSON array of strings "

@@ -9,8 +9,11 @@ sets ``translate.allow_external`` (or supplies a host via the ImageTrans
 from __future__ import annotations
 
 import ipaddress
+import json
 import logging
+import threading
 import time
+from hashlib import sha256
 from typing import Any
 from urllib.parse import urlparse
 
@@ -19,7 +22,12 @@ import httpx
 from pageglyph.core.prompts import is_hymt_model
 from pageglyph.core.types import TranslationRequest, TranslationResult
 
-from .base import TranslationError, Translator, parse_json_translations
+from .base import (
+    TranslationError,
+    Translator,
+    chunk_segments,
+    parse_json_translations,
+)
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +60,37 @@ def chat_endpoint(base_url: str) -> str:
 
 class OpenAICompatibleTranslator(Translator):
     name = "openai"
+    supports_segment_ids = True
+
+    @property
+    def cache_identity(self) -> str:
+        parsed = urlparse(self.base_url)
+        endpoint = f"{parsed.scheme}://{parsed.hostname or ''}:{parsed.port or ''}"
+        extra = sha256(
+            json.dumps(self.extra_body, sort_keys=True, ensure_ascii=False, default=str).encode()
+        ).hexdigest()[:12]
+        key_fp = sha256(self.api_key.encode()).hexdigest()[:8] if self.api_key else ""
+        return (
+            f"{super().cache_identity}|{endpoint}|temp={self.temperature}"
+            f"|max_tokens={self.max_tokens}|strategy={self.strategy}"
+            f"|batch={self.batch_size}|maxchars={self.max_input_chars}"
+            f"|json_mode={self.json_mode}|extra={extra}|key={key_fp}"
+        )
+
+    def _http_client(self) -> httpx.Client:
+        client = self.__dict__.get("_shared_client")
+        if client is None:
+            with self._client_lock:
+                client = self.__dict__.get("_shared_client")
+                if client is None:
+                    client = httpx.Client(timeout=self.timeout_s, trust_env=False)
+                    self.__dict__["_shared_client"] = client
+        return client
+
+    def close(self) -> None:
+        client = self.__dict__.pop("_shared_client", None)
+        if client is not None:
+            client.close()
 
     def __init__(
         self,
@@ -83,6 +122,7 @@ class OpenAICompatibleTranslator(Translator):
         self.strategy = strategy
         self.allow_external = allow_external
         self.json_mode = json_mode
+        self._client_lock = threading.Lock()
         self.prompt_profile = prompt_profile or ("hymt" if is_hymt_model(model) else "generic")
         # Gemma 4 enables thinking by default.  Translation wants the answer,
         # not a reasoning trace (and a small token budget can otherwise return
@@ -100,16 +140,19 @@ class OpenAICompatibleTranslator(Translator):
     def _translate(self, request: TranslationRequest) -> TranslationResult:
         if self.strategy == "single":
             return self._translate_single(request)
-        chunks = _chunk_texts(request.texts, self.batch_size, self.max_input_chars)
+        chunks = chunk_segments(
+            request.texts, request.segment_ids, self.batch_size, self.max_input_chars
+        )
         outputs: list[str] = []
         usage: dict[str, int] = {}
-        for chunk in chunks:
+        for chunk, chunk_ids in chunks:
             chunk_request = TranslationRequest(
                 texts=chunk,
                 source_lang=request.source_lang,
                 target_lang=request.target_lang,
                 context=request.context,
                 glossary=request.glossary,
+                segment_ids=chunk_ids,
             )
             try:
                 result = self._translate_batch(chunk_request)
@@ -157,7 +200,9 @@ class OpenAICompatibleTranslator(Translator):
         prompt = self.batch_prompt(request)
         content, raw_usage = self._chat(prompt, want_json=self.json_mode)
         try:
-            translations = parse_json_translations(content, len(request.texts))
+            translations = parse_json_translations(
+                content, len(request.texts), expected_ids=request.segment_ids
+            )
         except ValueError as exc:
             raise TranslationError(f"malformed batch response: {exc}") from exc
         return TranslationResult(
@@ -182,7 +227,12 @@ class OpenAICompatibleTranslator(Translator):
             content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
         if not str(content).strip():
             raise TranslationError("translation model returned an empty response")
-        return str(content), data.get("usage") or {}
+        usage = dict(data.get("usage") or {})
+        for key in ("http_ms", "retry_ms", "http_attempts"):
+            value = data.pop(f"_pg_{key}", None)
+            if value is not None:
+                usage[key] = int(value)
+        return str(content), usage
 
     def chat(self, messages: list[dict[str, Any]], **options: Any) -> dict[str, Any]:
         data = self._request(
@@ -227,20 +277,32 @@ class OpenAICompatibleTranslator(Translator):
             headers["Authorization"] = f"Bearer {self.api_key}"
         url = chat_endpoint(self.base_url)
         last_error: Exception | None = None
+        http_ms = 0.0
+        retry_ms = 0.0
         for attempt in range(3):
+            started = time.perf_counter()
             try:
-                with httpx.Client(timeout=self.timeout_s, trust_env=False) as client:
-                    response = client.post(url, headers=headers, json=payload)
+                response = self._http_client().post(url, headers=headers, json=payload)
+                http_ms += (time.perf_counter() - started) * 1000
                 if response.status_code in {429, 500, 502, 503, 504} and attempt < 2:
                     delay = float(response.headers.get("Retry-After", "1") or 1)
-                    time.sleep(min(delay, 10))
+                    sleep_s = min(delay, 10)
+                    retry_ms += sleep_s * 1000
+                    time.sleep(sleep_s)
                     continue
                 response.raise_for_status()
-                return response.json()
+                body = response.json()
+                if isinstance(body, dict):
+                    body["_pg_http_ms"] = round(http_ms)
+                    body["_pg_retry_ms"] = round(retry_ms)
+                    body["_pg_http_attempts"] = attempt + 1
+                return body
             except (httpx.HTTPError, KeyError, ValueError) as exc:
                 last_error = exc
                 if attempt < 2:
-                    time.sleep(0.5 * (attempt + 1))
+                    delay = 0.5 * (attempt + 1)
+                    retry_ms += delay * 1000
+                    time.sleep(delay)
                     continue
         if isinstance(last_error, httpx.HTTPStatusError):
             body = last_error.response.text[:300]
@@ -248,20 +310,3 @@ class OpenAICompatibleTranslator(Translator):
                 f"{self.name} HTTP {last_error.response.status_code}: {body}"
             ) from last_error
         raise TranslationError(f"{self.name} request failed: {last_error}") from last_error
-
-
-def _chunk_texts(texts: list[str], batch_size: int, max_chars: int) -> list[list[str]]:
-    chunks: list[list[str]] = []
-    current: list[str] = []
-    current_chars = 0
-    for text in texts:
-        size = len(text)
-        if current and (len(current) >= batch_size or current_chars + size > max_chars):
-            chunks.append(current)
-            current = []
-            current_chars = 0
-        current.append(text)
-        current_chars += size
-    if current:
-        chunks.append(current)
-    return chunks
