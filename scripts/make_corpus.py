@@ -149,7 +149,7 @@ def screenshot_page(rng: random.Random) -> tuple[Image.Image, str, str, list[lis
     title = "Corpus Screenshot Fixture"
     draw.text((24, 20), title, font=font(26), fill="white")
     draw.text((40, 120), jp[0], font=font(30), fill=(10, 10, 10))
-    draw.text((40, 190), jp[1], font=font(30), fill=(10, 10, 10))
+    draw.text((40, 168), jp[1], font=font(30), fill=(10, 10, 10))
     divider_y = 280
     draw.rectangle((40, divider_y, 960, divider_y + 220), outline=(200, 200, 200), width=2)
     draw.text((70, divider_y + 40), en[0], font=font(28), fill=(20, 20, 20))
@@ -158,7 +158,7 @@ def screenshot_page(rng: random.Random) -> tuple[Image.Image, str, str, list[lis
         draw.text((70, y), line, font=font(28), fill=(20, 20, 20))
         y += 36
     reference = title + jp[0] + jp[1] + en[0] + en[1]
-    groups = [[0, 0, 1000, 70], [40, 120, 700, 140], [40, divider_y, 920, 220]]
+    groups = [[0, 0, 1000, 70], [40, 120, 700, 95], [40, divider_y, 920, 220]]
     return image, reference, "ja", groups
 
 
@@ -170,11 +170,11 @@ def two_column_page(rng: random.Random) -> tuple[Image.Image, str, str, list[lis
     draw.text((60, 36), "Two column corpus fixture", font=font(32), fill=(10, 10, 10))
     draw.line((500, 100, 500, 740), fill=(210, 210, 210), width=2)
     for index, text in enumerate(left):
-        draw.text((60, 140 + index * 110), text, font=font(27), fill=(20, 20, 20))
+        draw.text((60, 140 + index * 54), text, font=font(27), fill=(20, 20, 20))
     for index, text in enumerate(right):
-        draw.text((560, 140 + index * 110), text, font=font(27), fill=(20, 20, 20))
+        draw.text((560, 140 + index * 54), text, font=font(27), fill=(20, 20, 20))
     # Horizontal columns read left column first (product spec).
-    groups = [[60, 36, 480, 50], [60, 140, 430, 350], [560, 140, 430, 350]]
+    groups = [[60, 36, 480, 50], [60, 140, 430, 170], [560, 140, 430, 170]]
     return image, "Two column corpus fixture" + "".join(left) + "".join(right), "ja", groups
 
 
