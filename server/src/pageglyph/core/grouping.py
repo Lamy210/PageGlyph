@@ -47,14 +47,18 @@ class GroupingStats:
 
 
 def group_lines(
-    lines: list[TextLine], *, max_lines_per_group: int = 12
+    lines: list[TextLine],
+    *,
+    max_lines_per_group: int = 12,
+    panels: list[tuple[int, int, int, int]] | None = None,
 ) -> tuple[list[TextGroup], GroupingStats]:
     usable = [line for line in lines if line.text.strip()]
     if not usable:
         return [], GroupingStats()
     slant = _estimate_slant_degrees(usable)
     if slant is None:
-        return _group_lines_impl(usable, max_lines_per_group=max_lines_per_group)
+        groups, stats = _group_lines_impl(usable, max_lines_per_group=max_lines_per_group)
+        return _order_by_panels(groups, panels), stats
     # Virtual deskew: group in de-slanted coordinates, then restore the
     # original rects/polygons so rendering geometry is untouched.
     rotated = _rotate_lines(usable, -slant)
@@ -74,7 +78,32 @@ def group_lines(
                 merged = merged.union(rect)
             group.rect = merged
         group.target_rect = None
-    return groups, stats
+    return _order_by_panels(groups, panels), stats
+
+
+def _order_by_panels(
+    groups: list[TextGroup], panels: list[tuple[int, int, int, int]] | None
+) -> list[TextGroup]:
+    """Stable-reorder groups into panel order (panels pre-sorted by caller)."""
+    if not panels or len(panels) < 2:
+        return groups
+
+    def panel_key(indexed: tuple[int, TextGroup]) -> tuple[int, int]:
+        position, group = indexed
+        cx = group.rect.x + group.rect.width / 2
+        cy = group.rect.y + group.rect.height / 2
+        best: tuple[int, int] | None = None
+        for panel_index, (x, y, w, h) in enumerate(panels):
+            if x <= cx <= x + w and y <= cy <= y + h and (best is None or w * h < best[1]):
+                best = (panel_index, w * h)
+        return (best[0] if best else len(panels), position)
+
+    ordered = [group for _pos, group in sorted(enumerate(groups), key=panel_key)]
+    for index, group in enumerate(ordered):
+        group.id = index
+        for line in group.lines:
+            line.group_id = index
+    return ordered
 
 
 def _estimate_slant_degrees(lines: list[TextLine]) -> float | None:
