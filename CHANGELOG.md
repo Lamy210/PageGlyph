@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Security
+
+- Web proxy and image fetches now pin the validated IP at connect time: DNS is
+  resolved and checked inside the connection backend and only validated IP
+  literals are dialed, while the hostname remains the TLS SNI/cert name, Host
+  header and pool origin. A rebinding second resolution is rejected with 403
+  before any request is sent.
+
 ### Added
 
 - Segment-ID translation contract: structured providers receive stable IDs and

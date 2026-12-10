@@ -37,6 +37,7 @@ from pageglyph.core.lang import normalize
 from pageglyph.core.netguard import (
     FetchError,
     blocked_address,
+    pinned_async_client,
     validate_peer,
     validate_public_url,
 )
@@ -104,8 +105,8 @@ async def _download_image(url: str, settings: Any, *, referer: str = "") -> tupl
     headers = {"User-Agent": "PageGlyph image fetcher"}
     if referer and "\r" not in referer and "\n" not in referer:
         headers["Referer"] = referer
-    async with httpx.AsyncClient(
-        timeout=timeout, follow_redirects=False, trust_env=False
+    async with pinned_async_client(
+        allow_private=settings.server.allow_private_image_fetch, timeout=timeout
     ) as client:
         current = url
         for _ in range(4):

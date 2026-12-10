@@ -26,7 +26,12 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pageglyph import __version__
 from pageglyph.api.deps import SettingsDep, WebAuthDep
 from pageglyph.core.lang import NAMES
-from pageglyph.core.netguard import FetchError, validate_peer, validate_public_url
+from pageglyph.core.netguard import (
+    FetchError,
+    pinned_async_client,
+    validate_peer,
+    validate_public_url,
+)
 
 log = logging.getLogger(__name__)
 
@@ -128,8 +133,8 @@ async def fetch_html(url: str, settings: Any) -> tuple[str, str]:
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.8",
     }
-    async with httpx.AsyncClient(
-        timeout=timeout, follow_redirects=False, trust_env=False
+    async with pinned_async_client(
+        allow_private=settings.web.allow_private_fetch, timeout=timeout
     ) as client:
         current = url
         for _ in range(max(1, settings.web.max_redirects) + 1):
