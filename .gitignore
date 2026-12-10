@@ -40,3 +40,6 @@ Thumbs.db
 extension/vendor/
 server/src/pageglyph/web/lab/vendor/
 extension/.paddleocr-entry.mjs
+
+# Downloaded dataset images (regenerate via scripts/dataset_adapter.py)
+fixtures/datasets/
