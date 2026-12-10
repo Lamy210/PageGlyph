@@ -143,7 +143,10 @@ CGNAT (including `100.64.0.0/10`) and unspecified addresses unless
 `server.allow_private_image_fetch` is enabled, re-validate every redirect,
 validate the actual connected peer before reading the body, cap the redirect
 count and response size, accept only `image/*`, and never log the URL. Outbound
-clients SHALL NOT inherit `HTTP(S)_PROXY` from the environment.
+clients SHALL NOT inherit `HTTP(S)_PROXY` from the environment. The web proxy
+and image fetcher SHALL resolve and validate at connect time and dial only the
+validated IP literal; the original hostname remains the TLS SNI/certification
+name, Host header and pool origin.
 
 #### Scenario: private address
 

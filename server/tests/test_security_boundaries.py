@@ -169,5 +169,57 @@ def test_peer_validation_allows_private_when_opted_in():
     validate_peer({"network_stream": FakeStream(("127.0.0.1", 80))}, allow_private=True)
 
 
+def test_pinned_backend_rejects_private_resolution(monkeypatch):
+    import asyncio
+
+    import pageglyph.core.netguard as netguard
+
+    monkeypatch.setattr(netguard.socket, "getaddrinfo", _resolver("10.0.0.5"))
+    backend = netguard.PinnedBackend(allow_private=False)
+
+    with pytest.raises(netguard._BlockedPeerError):
+        asyncio.run(backend.connect_tcp("example.test", 443))
+
+
+def test_pinned_backend_dials_validated_ip(monkeypatch):
+    import asyncio
+
+    import pageglyph.core.netguard as netguard
+
+    monkeypatch.setattr(netguard.socket, "getaddrinfo", _resolver("93.184.216.34"))
+    dialed = []
+
+    async def fake_connect(self, host, port, timeout=None, local_address=None, socket_options=None):
+        dialed.append(host)
+        return object()
+
+    monkeypatch.setattr(netguard.httpcore.AnyIOBackend, "connect_tcp", fake_connect)
+    backend = netguard.PinnedBackend(allow_private=False)
+
+    asyncio.run(backend.connect_tcp("example.test", 443))
+
+    assert dialed == ["93.184.216.34"]
+
+
+def test_pinned_backend_rejects_rebinding_second_resolution(monkeypatch):
+    import asyncio
+
+    import pageglyph.core.netguard as netguard
+
+    calls = {"count": 0}
+
+    def flaky_resolver(*args, **kwargs):
+        calls["count"] += 1
+        address = "93.184.216.34" if calls["count"] == 1 else "192.168.1.1"
+        return [(2, 1, 6, "", (address, 443))]
+
+    monkeypatch.setattr(netguard.socket, "getaddrinfo", flaky_resolver)
+    assert netguard.validate_public_url("https://example.test/")
+
+    backend = netguard.PinnedBackend(allow_private=False)
+    with pytest.raises(netguard._BlockedPeerError):
+        asyncio.run(backend.connect_tcp("example.test", 443))
+
+
 def test_peer_validation_tolerates_missing_transport_info():
     validate_peer({})
