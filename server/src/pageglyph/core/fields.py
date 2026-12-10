@@ -57,7 +57,7 @@ def extract_fields(lines: list[TextLine]) -> dict[str, Any]:
             amounts = [m for m in AMOUNT_RE.finditer(text) if _amount(m.group(1)) is not None]
             if amounts:
                 put("total", _amount(amounts[-1].group(1)), line)
-        if any(hint in text for hint in _COMPANY_HINTS):
+        if any(hint in lowered or hint in text for hint in _COMPANY_HINTS):
             put("company", text.strip(), line)
         date = DATE_RE.search(text)
         if date:

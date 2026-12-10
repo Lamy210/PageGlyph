@@ -60,3 +60,17 @@ def test_classify_unknown_without_text():
 
     profile = analyze_image(Image.new("RGB", (400, 400), "white"))
     assert classify_image(profile, [])["kind"] == "unknown"
+
+
+def test_company_hint_is_case_insensitive_and_postal_ignores_phone():
+    lines = [
+        line("C. M. WILSON & CO. PTY. LTD.", 0),
+        line("TEL 03-2556-5751", 30),
+        line("〒669-5814", 60),
+    ]
+
+    fields = extract_fields(lines)
+
+    assert fields["company"]["value"] == "C. M. WILSON & CO. PTY. LTD."
+    assert fields["postal_code"]["value"] == "〒669-5814"
+    assert fields["phone"]["value"] == "03-2556-5751"

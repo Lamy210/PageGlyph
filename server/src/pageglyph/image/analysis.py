@@ -27,6 +27,7 @@ class ImageProfile:
     edge_density: float
     rectangular_regions: int
     top_band_mean: float
+    top_band_std: float
     noise_proxy: float
     dark_pixel_ratio: float
     inverted_polarity: bool
@@ -45,6 +46,7 @@ class ImageProfile:
             "edgeDensity": round(self.edge_density, 4),
             "rectangularRegions": self.rectangular_regions,
             "topBandMean": round(self.top_band_mean, 1),
+            "topBandStd": round(self.top_band_std, 1),
             "noiseProxy": round(self.noise_proxy, 2),
             "darkPixelRatio": round(self.dark_pixel_ratio, 4),
             "invertedPolarity": self.inverted_polarity,
@@ -79,10 +81,14 @@ def analyze_image(image: Image.Image) -> ImageProfile:
             continue
         approx = cv2.approxPolyDP(contour, 0.02 * cv2.arcLength(contour, True), True)
         # Rounded rectangles (speech bubbles, cards) approximate to >4 points.
-        if 4 <= len(approx) <= 10 and cv2.isContourConvex(approx):
+        # Require high extent so circles (rolls, wheels) do not count.
+        _x, _y, bw, bh = cv2.boundingRect(contour)
+        extent = cv2.contourArea(contour) / max(1, bw * bh)
+        if 4 <= len(approx) <= 10 and cv2.isContourConvex(approx) and extent >= 0.85:
             rectangular += 1
     top_strip = gray[: max(1, int(gray.shape[0] * 0.12)), :]
     top_band_mean = float(top_strip.mean())
+    top_band_std = float(top_strip.std())
     _otsu, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     # Contrast as the Otsu class-mean difference: percentile ranges collapse
     # when ink covers <5% of pixels (sparse text), class means do not.
@@ -122,6 +128,7 @@ def analyze_image(image: Image.Image) -> ImageProfile:
         edge_density=edge_density,
         rectangular_regions=rectangular,
         top_band_mean=top_band_mean,
+        top_band_std=top_band_std,
         noise_proxy=noise_proxy,
         dark_pixel_ratio=dark_ratio,
         inverted_polarity=inverted,

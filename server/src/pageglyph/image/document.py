@@ -32,6 +32,16 @@ def order_quad(points: np.ndarray) -> Quad:
 
 def detect_quad(image: Image.Image) -> Quad | None:
     """Largest document-like quadrilateral, or None when none is confident."""
+    quad, _method = detect_quad_detailed(image)
+    return quad
+
+
+def detect_quad_detailed(image: Image.Image) -> tuple[Quad | None, str]:
+    """Quad plus how it was found: "approx", "hull" (low confidence) or "none".
+
+    The hull fallback fires for any large contour (including non-documents
+    like paper rolls), so callers should treat "hull" results as advisory.
+    """
     rgb = np.asarray(image.convert("RGB"))
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     blur = cv2.GaussianBlur(gray, (5, 5), 0)
@@ -48,7 +58,7 @@ def detect_quad(image: Image.Image) -> Quad | None:
             for fraction in (0.01, 0.015, 0.02, 0.03, 0.04, 0.05):
                 approx = cv2.approxPolyDP(source, fraction * perimeter, True)
                 if len(approx) == 4 and cv2.isContourConvex(approx):
-                    return order_quad(approx.reshape(4, 2))
+                    return order_quad(approx.reshape(4, 2)), "approx"
     # Fallback: extreme points of the largest contour's hull.  Always yields a
     # quad when a large contour exists; corner accuracy is lower, so callers
     # should treat it as lower-confidence than an approxPolyDP hit.
@@ -56,8 +66,8 @@ def detect_quad(image: Image.Image) -> Quad | None:
         if cv2.contourArea(contour) < 0.15 * image_area:
             continue
         hull = cv2.convexHull(contour).reshape(-1, 2).astype(np.float64)
-        return order_quad(hull)
-    return None
+        return order_quad(hull), "hull"
+    return None, "none"
 
 
 def quad_iou(a: Quad, b: Quad) -> float:

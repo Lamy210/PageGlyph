@@ -1,0 +1,6 @@
+{"image": "fixtures/real/card-1.jpg", "kind": "business_card", "lang": "en", "text": "W. M. Wilson DIRECTOR C. M. WILSON & CO. PTY. LTD. 10 TROODE STREET, WEST PERTH", "fields": {"company": "C. M. WILSON & CO. PTY. LTD."}, "source": "File:WMW business card.png", "license": "Public domain"}
+{"image": "fixtures/real/card-2.jpg", "kind": "business_card", "lang": "en", "text": "Phone: 1580 Kentucky Fried Chicken Col. Harland Sanders Corbin, Ky.", "fields": {}, "source": "File:Colonel Sanders' business card, c. late 1940s.jpg", "license": "Public domain"}
+{"image": "fixtures/real/receipt-1.jpg", "kind": "unknown", "lang": "en", "text": "", "fields": {}, "source": "File:Thermal paper rolls with red alert line.jpg", "license": "CC BY-SA 4.0"}
+{"image": "fixtures/real/sign-1.jpg", "kind": "sign", "lang": "en", "text": "ara Harenberg Harenberg Harenberg schnitzler", "fields": {}, "source": "File:Münster, Prinzipalmarkt -- 2014 -- 4516-20-2.jpg", "license": "CC BY-SA 4.0"}
+{"image": "fixtures/real/sign-2.jpg", "kind": "sign", "lang": "en", "text": "PETZHOLD", "fields": {}, "source": "File:Münster, Prinzipalmarkt, Arkaden -- 2021 -- 8931-3.jpg", "license": "CC BY-SA 4.0"}
+{"image": "fixtures/real/book-1.jpg", "kind": "document", "lang": "en", "text": "Hanna", "fields": {}, "source": "File:Hanna book cover.jpg", "license": "Public domain"}
