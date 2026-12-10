@@ -230,6 +230,7 @@ page_context = true       # inject a page-level consistency instruction
 provider = "auto"          # auto | rapidocr | vision | hybrid | tesseract
 languages = ["ja", "en"]
 line_reocr = true          # extra pass for Latin lines in long strips
+# use_coreml = true        # macOS onnxruntime CoreML; falls back to CPU
 
 [image]
 output_format = "jpeg"
