@@ -156,7 +156,7 @@ explicit per-request ImageTrans `apis` host. The user-initiated
 ### Requirement: Remote image fetch
 
 `POST /api/v1/fetch-image` SHALL fetch an image for the browser extension when
-cross-origin CORS headers block a direct fetch. It SHALL accept only HTTP(S),
+CORS blocks a direct fetch. It SHALL accept only HTTP(S), resolve the host and
 reject loopback, private, link-local, multicast, reserved, CGNAT (including
 `100.64.0.0/10`) and unspecified addresses unless
 `server.allow_private_image_fetch` is enabled, validate the actual connected
@@ -189,14 +189,14 @@ only `image/*`, and never log the URL.
 
 #### Scenario: environment proxy is not inherited
 
-- **WHEN** an outbound client is created for the web proxy or image fetcher
+- **WHEN** an outbound client is created
 - **THEN** it SHALL NOT inherit `HTTP(S)_PROXY` from the environment.
 
 #### Scenario: validated IP literal dialed
 
 - **WHEN** the web proxy or image fetcher connects
-- **THEN** it resolves and validates at connect time and dials only the
-  validated IP literal
+- **THEN** it resolves the host, validates it at connect time, and dials
+  only the validated IP literal
 - **AND** the original hostname remains the TLS SNI/certification name, Host
   header and pool origin.
 

@@ -125,8 +125,8 @@ marked failed, never completed.
 ### Requirement: Digital text PDFs
 
 The pipeline SHOULD extract embedded text for digital PDFs and skip OCR where
-it is reliable, while rendered-page layout SHALL still be used for
-typesetting.
+it is reliable; when it does so, rendered-page layout SHALL still be used
+for typesetting.
 
 #### Scenario: born-digital PDF
 
