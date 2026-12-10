@@ -44,3 +44,18 @@ def test_region_metrics_missed_box():
 
     assert result["detection_recall"] == 0.5
     assert result["detection_precision"] == 1.0
+
+
+def test_grouping_f1_perfect_and_partial():
+    module = load_module()
+    gt = [(0, 0, 100, 40), (0, 100, 100, 40)]
+
+    perfect = module.grouping_f1([(0, 0, 100, 40), (0, 100, 100, 40)], gt)
+    assert perfect["grouping_f1"] == 1.0
+
+    partial = module.grouping_f1([(0, 0, 100, 40)], gt)
+    assert partial["grouping_recall"] == 0.5
+    assert partial["grouping_precision"] == 1.0
+
+    none = module.grouping_f1([(500, 500, 100, 40)], gt)
+    assert none["grouping_f1"] == 0.0
