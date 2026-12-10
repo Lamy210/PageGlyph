@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.1.33] — 2026-12-10
+
+### Added
+
+- Dataset adapters for CORD (CC BY 4.0) and ICDAR 2015 into a common
+  evaluation manifest, plus a detection/CER/field benchmark runner.
+  CORD validation subset: detection recall 0.867, total-field accuracy 0.583.
+- OCR engine diagnostics (raw boxes / dropped reasons) on the diagnostics
+  endpoint, distinguishing detection from recognition failures.
+- Hybrid OCR fallback: when the robust engine finds nothing, the fast
+  engine gets one attempt (accepted only when it finds text).
+
+### Notes
+
+- Det/rec hybrid PoC: bundled Small+Small remains Pareto-optimal
+  (tiny-det, medium-det and medium-rec mixes measured worse or slower).
+- Manga-OCR/handwriting-specific models were not adopted: they need a torch
+  dependency (~200MB) and suitable real evaluation data this corpus lacks.
+
 ## [0.1.32] — 2026-12-10
 
 ### Added
