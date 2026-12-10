@@ -32,6 +32,7 @@ from pageglyph.api.deps import (
     set_monitor_summary,
 )
 from pageglyph.core import models as model_registry
+from pageglyph.core.fields import extract_fields
 from pageglyph.core.grouping import group_lines
 from pageglyph.core.jobs import JobCancelled, JobRejected
 from pageglyph.core.lang import normalize
@@ -43,6 +44,7 @@ from pageglyph.core.netguard import (
     validate_public_url,
 )
 from pageglyph.core.pipeline import Pipeline
+from pageglyph.image.analysis import analyze_image
 from pageglyph.image.debug import annotate
 from pageglyph.image.io import ImageDecodeError, decode_image, sniff_image_type
 from pageglyph.pdf.jobs import TERMINAL
@@ -517,6 +519,8 @@ async def diagnostics_image(
         "success": True,
         "width": decoded.width,
         "height": decoded.height,
+        "imageProfile": analyze_image(decoded.image).to_dict(),
+        "fields": extract_fields(lines),
         "sourceLang": normalize(source_lang),
         "targetLang": target,
         "engine": engine,

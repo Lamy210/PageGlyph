@@ -1,0 +1,111 @@
+"""Image quality analysis for routing (blur, contrast, noise, polarity).
+
+Metrics are computed on a normalized grayscale copy (long side ~1000px) so
+thresholds are scale-stable.  They produce advisory flags only; nothing here
+rejects an image or alters the default OCR path.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+from PIL import Image
+
+
+@dataclass
+class ImageProfile:
+    width: int
+    height: int
+    megapixels: float
+    aspect: float
+    mean_luminance: float
+    contrast: float
+    laplacian_var: float
+    laplacian_var_normalized: float
+    edge_density: float
+    noise_proxy: float
+    dark_pixel_ratio: float
+    inverted_polarity: bool
+    flags: list[str]
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "width": self.width,
+            "height": self.height,
+            "megapixels": round(self.megapixels, 3),
+            "aspect": round(self.aspect, 3),
+            "meanLuminance": round(self.mean_luminance, 1),
+            "contrast": round(self.contrast, 1),
+            "laplacianVar": round(self.laplacian_var, 1),
+            "laplacianVarNormalized": round(self.laplacian_var_normalized, 6),
+            "edgeDensity": round(self.edge_density, 4),
+            "noiseProxy": round(self.noise_proxy, 2),
+            "darkPixelRatio": round(self.dark_pixel_ratio, 4),
+            "invertedPolarity": self.inverted_polarity,
+            "flags": list(self.flags),
+        }
+
+
+def _normalized_gray(image: Image.Image) -> np.ndarray:
+    rgb = np.asarray(image.convert("RGB"))
+    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    longest = max(gray.shape)
+    if longest > 1000:
+        scale = 1000 / longest
+        gray = cv2.resize(
+            gray,
+            (max(1, round(gray.shape[1] * scale)), max(1, round(gray.shape[0] * scale))),
+            interpolation=cv2.INTER_AREA,
+        )
+    return gray
+
+
+def analyze_image(image: Image.Image) -> ImageProfile:
+    gray = _normalized_gray(image)
+    lap_var = float(cv2.Laplacian(gray, cv2.CV_64F, ksize=3).var())
+    edges = cv2.Canny(gray, 50, 150)
+    edge_density = float(np.count_nonzero(edges)) / gray.size
+    _otsu, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    # Contrast as the Otsu class-mean difference: percentile ranges collapse
+    # when ink covers <5% of pixels (sparse text), class means do not.
+    dark_mean = float(gray[binary == 0].mean()) if np.any(binary == 0) else 0.0
+    light_mean = float(gray[binary > 0].mean()) if np.any(binary > 0) else 255.0
+    contrast = abs(light_mean - dark_mean)
+    denoised = cv2.medianBlur(gray, 3)
+    noise_proxy = float((gray.astype(np.float32) - denoised.astype(np.float32)).std())
+    dark_ratio = float(np.count_nonzero(binary == 0)) / binary.size
+    border = np.concatenate([gray[0, :], gray[-1, :], gray[:, 0], gray[:, -1]])
+    inverted = float(np.median(border)) < 90
+
+    flags: list[str] = []
+    if lap_var < 100:
+        flags.append("blurry")
+    elif lap_var < 500:
+        flags.append("soft_focus")
+    if contrast < 80:
+        flags.append("low_contrast")
+    if noise_proxy > 12 and edge_density > 0.15:
+        flags.append("noisy")
+    if edge_density < 0.005:
+        flags.append("very_low_detail")
+    if inverted:
+        flags.append("inverted_polarity")
+
+    width, height = image.size
+    return ImageProfile(
+        width=width,
+        height=height,
+        megapixels=width * height / 1_000_000,
+        aspect=round(width / max(1, height), 4),
+        mean_luminance=float(gray.mean()),
+        contrast=contrast,
+        laplacian_var=lap_var,
+        laplacian_var_normalized=lap_var / max(contrast, 1.0) ** 2,
+        edge_density=edge_density,
+        noise_proxy=noise_proxy,
+        dark_pixel_ratio=dark_ratio,
+        inverted_polarity=inverted,
+        flags=flags,
+    )
