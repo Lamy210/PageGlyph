@@ -18,7 +18,12 @@ from typing import Any
 from pageglyph.core.prompts import is_hymt_model
 from pageglyph.core.types import TranslationRequest, TranslationResult
 
-from .base import TranslationError, Translator, parse_json_translations
+from .base import (
+    TranslationError,
+    Translator,
+    chunk_segments,
+    parse_json_translations,
+)
 
 log = logging.getLogger(__name__)
 
@@ -27,6 +32,15 @@ DEFAULT_MLX_MODEL = "mlx-community/Qwen3-4B-Instruct-2507-4bit"
 
 class MLXTranslator(Translator):
     name = "mlx"
+    supports_segment_ids = True
+
+    @property
+    def cache_identity(self) -> str:
+        return (
+            f"{super().cache_identity}|temp={self.temperature}"
+            f"|max_tokens={self.max_tokens}|strategy={self.strategy}"
+            f"|batch={self.batch_size}|maxchars={self.max_input_chars}"
+        )
 
     def __init__(
         self,
@@ -80,20 +94,23 @@ class MLXTranslator(Translator):
         if self.strategy == "single":
             return self._translate_single(request)
         outputs: list[str] = []
-        chunks = _chunks(request.texts, self.batch_size, self.max_input_chars)
-        for chunk in chunks:
+        chunks = chunk_segments(
+            request.texts, request.segment_ids, self.batch_size, self.max_input_chars
+        )
+        for chunk, chunk_ids in chunks:
             chunk_request = TranslationRequest(
                 texts=chunk,
                 source_lang=request.source_lang,
                 target_lang=request.target_lang,
                 context=request.context,
                 glossary=request.glossary,
+                segment_ids=chunk_ids,
             )
             try:
                 content = self._generate(
                     self.batch_prompt(chunk_request).system, self.batch_prompt(chunk_request).user
                 )
-                outputs.extend(parse_json_translations(content, len(chunk)))
+                outputs.extend(parse_json_translations(content, len(chunk), expected_ids=chunk_ids))
             except Exception as exc:
                 log.warning("MLX batch failed, falling back to single segments: %s", exc)
                 for text in chunk:
@@ -213,18 +230,3 @@ class MLXTranslator(Translator):
         if not text.strip():
             raise TranslationError("MLX returned an empty response")
         return text
-
-
-def _chunks(texts: list[str], batch_size: int, max_chars: int) -> list[list[str]]:
-    chunks: list[list[str]] = []
-    current: list[str] = []
-    chars = 0
-    for text in texts:
-        if current and (len(current) >= batch_size or chars + len(text) > max_chars):
-            chunks.append(current)
-            current, chars = [], 0
-        current.append(text)
-        chars += len(text)
-    if current:
-        chunks.append(current)
-    return chunks

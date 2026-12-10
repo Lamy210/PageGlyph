@@ -146,8 +146,8 @@ async def translate(request: Request, pipeline: PipelineDep, settings: SettingsD
     callback = params.get("callback") or ""
     return_type = (params.get("type") or "").lower()
 
+    translator = pipeline.translator_for_request(apis) if apis else None
     try:
-        translator = pipeline.translator_for_request(apis) if apis else None
         result = await run_cancellable(
             request,
             pipeline.translate_image,
@@ -174,6 +174,11 @@ async def translate(request: Request, pipeline: PipelineDep, settings: SettingsD
     except Exception as exc:
         log.exception("unexpected translate failure")
         return _with_cors(JSONResponse({"success": False, "message": f"internal error: {exc}"}))
+    finally:
+        if translator is not None:
+            close = getattr(translator, "close", None)
+            if callable(close):
+                close()
 
     set_monitor_summary(
         request,
