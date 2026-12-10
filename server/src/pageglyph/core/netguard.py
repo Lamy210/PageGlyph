@@ -28,9 +28,27 @@ class FetchError(Exception):
 
 
 def blocked_address(address: str) -> bool:
+    return _blocked_ip(_parse_ip(address))
+
+
+def _parse_ip(address: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
     try:
-        ip = ipaddress.ip_address(address.split("%", 1)[0])
+        return ipaddress.ip_address(address.split("%", 1)[0])
     except ValueError:
+        return None
+
+
+def _blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address | None) -> bool:
+    if ip is None:
+        return True
+    if isinstance(ip, ipaddress.IPv6Address):
+        # Unwrap transition mechanisms that embed an IPv4 address.
+        embedded = ip.ipv4_mapped or ip.sixtofour or ip.teredo
+        if embedded is not None:
+            return _blocked_ip(embedded[1] if isinstance(embedded, tuple) else embedded)
+        if ip in ipaddress.ip_network("64:ff9b::/96"):
+            return _blocked_ip(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF))
+    if ip.is_multicast:
         return True
     # ``is_global`` covers CGNAT (100.64.0.0/10, including cloud metadata
     # 100.100.100.200), documentation, reserved and other non-public ranges.
@@ -56,9 +74,13 @@ def validate_public_url(
     host = parsed.hostname
     if not host:
         raise FetchError("URL has no host")
+    try:
+        explicit_port = parsed.port
+    except ValueError as exc:
+        raise FetchError("invalid URL port", 400) from exc
     if allow_private:
         return url
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    port = explicit_port or (443 if parsed.scheme == "https" else 80)
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except socket.gaierror as exc:

@@ -184,6 +184,7 @@ def translator_from_imagetrans_apis(
         max_input_chars=settings.max_input_chars,
         strategy=settings.strategy,
         allow_external=True,
+        allow_private_fetch=allow_private,
         json_mode=bool(config.get("json_mode", settings.json_mode)),
     )
 

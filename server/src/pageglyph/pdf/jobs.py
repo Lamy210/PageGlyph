@@ -8,8 +8,10 @@ is never reported as complete.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
+import os
 import shutil
 import threading
 import time
@@ -26,6 +28,19 @@ from pageglyph.translate.base import TranslationCancelled
 log = logging.getLogger(__name__)
 
 TERMINAL = {"completed", "failed", "cancelled", "partial"}
+
+
+def _fsync_dir(path: Path) -> None:
+    try:
+        fd = os.open(path, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
 
 
 @dataclass
@@ -76,6 +91,7 @@ class PdfJobStore:
         self._threads: dict[str, threading.Thread] = {}
         self._load()
         self._prune()
+        self._closed = False
 
     # -- public API ----------------------------------------------------
     def create(
@@ -103,6 +119,10 @@ class PdfJobStore:
         )
         event = threading.Event()
         with self._lock:
+            if self._closed:
+                raise JobRejected(
+                    "pdf", status=503, retry_after=5.0, reason="server is shutting down"
+                )
             pending = sum(1 for item in self._records.values() if item.status not in TERMINAL)
             if pending >= self.max_active + self.max_queued:
                 raise JobRejected(
@@ -136,7 +156,15 @@ class PdfJobStore:
         )
         with self._lock:
             self._threads[job_id] = thread
-        thread.start()
+        try:
+            thread.start()
+        except RuntimeError as exc:
+            with self._lock:
+                self._records.pop(job_id, None)
+                self._events.pop(job_id, None)
+                self._threads.pop(job_id, None)
+            shutil.rmtree(directory, ignore_errors=True)
+            raise RuntimeError(f"could not start PDF job: {exc}") from exc
         return job
 
     def get(self, job_id: str) -> PdfJob | None:
@@ -144,15 +172,34 @@ class PdfJobStore:
             return self._records.get(job_id)
 
     def list(self) -> list[PdfJob]:
+        self._prune()
         with self._lock:
             return sorted(self._records.values(), key=lambda job: job.created, reverse=True)
 
     def result_path(self, job_id: str) -> Path | None:
+        self._prune()
         job = self.get(job_id)
         if job is None or job.status != "completed" or not job.has_result:
             return None
         path = self.root / job_id / "result.pdf"
         return path if path.is_file() else None
+
+    def read_result(self, job_id: str) -> bytes | None:
+        """Read a completed result while holding the lock.
+
+        The route serves these bytes, so a concurrent delete/prune cannot turn
+        a checked path into a 500 between check and open.
+        """
+        self._prune()
+        with self._lock:
+            job = self._records.get(job_id)
+            if job is None or job.status != "completed" or not job.has_result:
+                return None
+            path = self.root / job_id / "result.pdf"
+            try:
+                return path.read_bytes()
+            except OSError:
+                return None
 
     def cancel(self, job_id: str) -> PdfJob | None:
         with self._lock:
@@ -169,11 +216,34 @@ class PdfJobStore:
                 event.set()
         return job
 
-    def shutdown(self) -> None:
-        for event in list(self._events.values()):
+    def shutdown(self, timeout: float = 10.0) -> None:
+        with self._lock:
+            self._closed = True
+            events = list(self._events.values())
+            threads = list(self._threads.values())
+            pending = [job for job in self._records.values() if job.status not in TERMINAL]
+        for event in events:
             event.set()
-        for thread in list(self._threads.values()):
-            thread.join(timeout=2.0)
+        deadline = time.monotonic() + max(0.0, timeout)
+        for thread in threads:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            thread.join(timeout=remaining)
+        # Workers still running after the deadline cannot be killed (native
+        # calls); mark them failed explicitly so a later completion cannot
+        # publish a result through a closing pipeline. Daemon threads exit
+        # with the process.
+        with self._lock:
+            for job in pending:
+                current = self._records.get(job.id)
+                if current is not None and current.status not in TERMINAL:
+                    current.status = "failed"
+                    current.error = "server shut down before the job completed"
+                    current.has_result = False
+                    current.updated = time.time()
+                    with contextlib.suppress(OSError):
+                        self._save(current)
 
     # -- worker --------------------------------------------------------
     def _run(
@@ -199,6 +269,9 @@ class PdfJobStore:
                 break
         try:
             self._execute(job_id, data, pipeline, settings, event)
+        except Exception as exc:  # persistence/thread failures must not strand the job
+            log.exception("PDF job worker failed for %s", job_id)
+            self._finish(job_id, "failed", error=str(exc))
         finally:
             self._running.release()
 
@@ -260,7 +333,13 @@ class PdfJobStore:
         directory = self.root / job_id
         result = directory / "result.pdf"
         try:
-            result.write_bytes(output)
+            temporary = directory / "result.pdf.tmp"
+            with temporary.open("wb") as handle:
+                handle.write(output)
+                handle.flush()
+                os.fsync(handle.fileno())
+            temporary.replace(result)
+            _fsync_dir(directory)
         except OSError as exc:
             self._finish(job_id, "failed", error=f"could not write result: {exc}")
             return
@@ -268,7 +347,11 @@ class PdfJobStore:
             current = self._records.get(job_id)
             if current is None:
                 return
-            if event.is_set() or current.status in {"cancelling", "cancelled"}:
+            if (
+                event.is_set()
+                or current.status in {"cancelling", "cancelled"}
+                or current.status in TERMINAL
+            ):
                 current.status = "cancelled"
                 current.has_result = False
                 current.updated = time.time()
@@ -364,10 +447,12 @@ class PdfJobStore:
         directory.mkdir(parents=True, exist_ok=True)
         target = directory / "meta.json"
         temporary = directory / "meta.json.tmp"
-        temporary.write_text(
-            json.dumps(asdict(job), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
+        with temporary.open("w", encoding="utf-8") as handle:
+            handle.write(json.dumps(asdict(job), ensure_ascii=False, indent=2) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
         temporary.replace(target)
+        _fsync_dir(directory)
 
     def _prune(self) -> None:
         cutoff = time.time() - self.ttl_days * 86400 if self.ttl_days else 0.0

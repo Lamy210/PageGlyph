@@ -19,6 +19,11 @@ from pageglyph.core.pipeline import Pipeline
 
 T = TypeVar("T")
 
+
+class BodyTooLarge(Exception):
+    """Raised by the body-size middleware while a route reads the body."""
+
+
 _LOOPBACK_CLIENTS = {"127.0.0.1", "::1", "localhost", "testclient"}
 _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 

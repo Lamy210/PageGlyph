@@ -450,6 +450,17 @@ def test_content_digest_includes_palette():
     assert wrap(first).content_digest != wrap(second).content_digest
 
 
+def test_render_cache_hit_restores_groups(pipeline):
+    first = pipeline.translate_image(_raw_less_image("white"), source_lang="ja", target_lang="en")
+    second = pipeline.translate_image(_raw_less_image("white"), source_lang="ja", target_lang="en")
+
+    assert first.cached is False
+    assert second.cached is True
+    assert len(second.groups) == len(first.groups) > 0
+    assert len(second.lines) > 0
+    assert second.groups[0].target == first.groups[0].target
+
+
 def test_render_cache_distinguishes_output_format(pipeline):
     jpeg = pipeline.translate_image(
         _raw_less_image("white"), source_lang="ja", target_lang="en", output_format="jpeg"

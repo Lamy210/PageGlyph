@@ -83,7 +83,13 @@ class OpenAICompatibleTranslator(Translator):
             with self._client_lock:
                 client = self.__dict__.get("_shared_client")
                 if client is None:
-                    client = httpx.Client(timeout=self.timeout_s, trust_env=False)
+                    from pageglyph.core.netguard import PinnedHTTPTransport
+
+                    client = httpx.Client(
+                        transport=PinnedHTTPTransport(allow_private=self._allow_private_fetch),
+                        timeout=self.timeout_s,
+                        trust_env=False,
+                    )
                     self.__dict__["_shared_client"] = client
         return client
 
@@ -109,6 +115,7 @@ class OpenAICompatibleTranslator(Translator):
         provider_label: str | None = None,
         json_mode: bool = False,
         prompt_profile: str = "",
+        allow_private_fetch: bool | None = None,
     ) -> None:
         self.base_url = base_url
         self.model = model
@@ -122,6 +129,9 @@ class OpenAICompatibleTranslator(Translator):
         self.strategy = strategy
         self.allow_external = allow_external
         self.json_mode = json_mode
+        self._allow_private_fetch = (
+            is_local_url(base_url) if allow_private_fetch is None else allow_private_fetch
+        )
         self._client_lock = threading.Lock()
         self.prompt_profile = prompt_profile or ("hymt" if is_hymt_model(model) else "generic")
         # Gemma 4 enables thinking by default.  Translation wants the answer,

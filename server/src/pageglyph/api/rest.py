@@ -14,13 +14,14 @@ from urllib.parse import urljoin
 
 import httpx
 from fastapi import APIRouter, File, Form, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import JSONResponse, Response
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from pageglyph import __version__
 from pageglyph.api.deps import (
     AdminDep,
     AuthDep,
+    BodyTooLarge,
     JobAuthDep,
     PipelineDep,
     SettingsDep,
@@ -158,7 +159,7 @@ async def _download_image(url: str, settings: Any, *, referer: str = "") -> tupl
                     return bytes(buffer), media_type
             except httpx.TimeoutException as exc:
                 raise ImageFetchError("image fetch timed out", 504) from exc
-            except httpx.HTTPError as exc:
+            except (httpx.HTTPError, httpx.InvalidURL) as exc:
                 raise ImageFetchError("image fetch failed", 502) from exc
         raise ImageFetchError("too many image redirects", 502)
 
@@ -221,6 +222,8 @@ async def fetch_image(request: Request, settings: SettingsDep, auth: AuthDep) ->
     del auth
     try:
         body = await request.json()
+    except BodyTooLarge:
+        raise
     except Exception:
         return _error("invalid JSON body")
     url = body.get("url")
@@ -254,6 +257,8 @@ async def translate_text(request: Request, pipeline: PipelineDep, auth: AuthDep)
     del auth
     try:
         body = await request.json()
+    except BodyTooLarge:
+        raise
     except Exception:
         return _error("invalid JSON body")
     texts = body.get("texts")
@@ -331,6 +336,8 @@ async def translate_image(
     else:
         try:
             body = await request.json()
+        except BodyTooLarge:
+            raise
         except Exception:
             return _error("invalid JSON body")
         data = body.get("image") or body.get("src")
@@ -433,6 +440,8 @@ async def diagnostics_image(
     else:
         try:
             body = await request.json()
+        except BodyTooLarge:
+            raise
         except Exception:
             return _error("invalid JSON body")
         data = body.get("image") or body.get("src")
@@ -689,16 +698,16 @@ async def pdf_job_status(request: Request, job_id: str, auth: JobAuthDep) -> JSO
 @router.get("/translate/pdf/jobs/{job_id}/result")
 async def pdf_job_result(request: Request, job_id: str, auth: JobAuthDep) -> Response:
     del auth
-    path = request.app.state.pdf_jobs.result_path(job_id)
-    if path is None:
+    data = request.app.state.pdf_jobs.read_result(job_id)
+    if data is None:
         job = request.app.state.pdf_jobs.get(job_id)
         if job is None:
             return _error("job not found", 404, "not_found")
         return _error(f"job is {job.status}", 409, "not_ready")
-    return FileResponse(
-        path,
+    return Response(
+        content=data,
         media_type="application/pdf",
-        filename=f"pageglyph-{job_id}.pdf",
+        headers={"Content-Disposition": f'attachment; filename="pageglyph-{job_id}.pdf"'},
     )
 
 

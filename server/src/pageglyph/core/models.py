@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -84,6 +85,7 @@ CATALOG: tuple[ModelSpec, ...] = (
         size="~2.2 GB 4-bit",
         backend="mlx",
         hf_repo="mlx-community/Qwen3-4B-Instruct-2507-4bit",
+        hf_revision="50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b",
         note="Zero-config MLX fallback when Ollama is not installed.",
     ),
     ModelSpec(
@@ -93,6 +95,7 @@ CATALOG: tuple[ModelSpec, ...] = (
         size="~1 GB 4-bit",
         backend="mlx",
         hf_repo="mlx-community/Qwen3-1.7B-4bit",
+        hf_revision="3b1b1768f8f8cf8351c712464f906e86c2b8269e",
         note="Smallest useful general model for low-memory machines.",
     ),
     ModelSpec(
@@ -137,6 +140,7 @@ CATALOG: tuple[ModelSpec, ...] = (
         size="~2.5 GB 4-bit",
         backend="mlx",
         hf_repo="mlx-community/translategemma-4b-it-4bit",
+        hf_revision="5788ec08c047f3f2e17808101b8d9566ac930d58",
         note="High quality, but not Apache-2.0; requires accepting Google's terms.",
         revision="4bit",
         languages=("ja", "en"),
@@ -177,7 +181,11 @@ def installed_mlx_models(settings: Settings) -> list[str]:
         candidates = sorted(path for path in root.iterdir() if path.is_dir())
     except OSError:
         return []
-    return [path.name for path in candidates if _is_complete_mlx(path)]
+    return [
+        path.name
+        for path in candidates
+        if not path.name.startswith(".") and ".tmp-" not in path.name and _is_complete_mlx(path)
+    ]
 
 
 def _mlx_dir_name(alias: str) -> str:
@@ -188,17 +196,60 @@ def is_gated(spec: ModelSpec) -> bool:
     return spec.status == "gated"
 
 
-def _is_complete_mlx(path: Path) -> bool:
-    if not path.is_dir() or not (path / "config.json").is_file():
+def _valid_safetensors(path: Path) -> bool:
+    try:
+        size = path.stat().st_size
+        if size < 16:
+            return False
+        with path.open("rb") as handle:
+            header_len = int.from_bytes(handle.read(8), "little")
+            if header_len <= 0 or 8 + header_len > size:
+                return False
+            header = json.loads(handle.read(header_len).decode("utf-8"))
+        return isinstance(header, dict) and bool(header)
+    except (OSError, ValueError, UnicodeDecodeError):
         return False
-    has_weights = (
-        any(path.glob("*.safetensors"))
-        or any(path.glob("*.npz"))
-        or any(path.glob("*.bin"))
-        or (path / "model.safetensors.index.json").is_file()
-    )
+
+
+def _has_valid_weights(path: Path) -> bool:
+    shards = sorted(path.glob("*.safetensors"))
+    if shards:
+        return all(_valid_safetensors(shard) for shard in shards)
+    index = path / "model.safetensors.index.json"
+    if index.is_file() and index.stat().st_size > 0:
+        try:
+            listed = set(
+                json.loads(index.read_text(encoding="utf-8")).get("weight_map", {}).values()
+            )
+        except (OSError, ValueError, AttributeError):
+            return False
+        return bool(listed) and all(
+            (path / name).is_file() and (path / name).stat().st_size > 0 for name in listed
+        )
+    for pattern in ("*.npz", "*.bin"):
+        for candidate in path.glob(pattern):
+            try:
+                if candidate.stat().st_size > 0:
+                    return True
+            except OSError:
+                continue
+    return False
+
+
+def _is_complete_mlx(path: Path) -> bool:
+    if not path.is_dir():
+        return False
+    config = path / "config.json"
+    try:
+        if config.stat().st_size == 0:
+            return False
+        parsed = json.loads(config.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(parsed, dict) or not parsed:
+        return False
     has_tokenizer = any(
-        (path / name).is_file()
+        (path / name).is_file() and (path / name).stat().st_size > 0
         for name in (
             "tokenizer.json",
             "tokenizer.model",
@@ -207,7 +258,7 @@ def _is_complete_mlx(path: Path) -> bool:
             "merges.txt",
         )
     )
-    return has_weights and has_tokenizer
+    return _has_valid_weights(path) and has_tokenizer
 
 
 def _remove_path(path: Path) -> None:
@@ -256,14 +307,30 @@ def install(
         # an interrupted install never looks complete and concurrent installs
         # cannot corrupt the final directory.
         temporary = target.with_name(f".{target.name}.tmp-{uuid.uuid4().hex[:8]}")
+        backup = target.with_name(f".{target.name}.old-{uuid.uuid4().hex[:8]}")
+        moved_aside = False
         try:
             _download_mlx_repo(spec, temporary)
             if not _is_complete_mlx(temporary):
                 raise RuntimeError("model download did not produce a complete MLX directory")
-            _remove_path(target)
-            os.replace(temporary, target)
+            if target.is_dir() and not target.is_symlink():
+                os.replace(target, backup)
+                moved_aside = True
+            else:
+                _remove_path(target)
+            try:
+                os.replace(temporary, target)
+            except BaseException:
+                if moved_aside and not target.exists():
+                    os.replace(backup, target)
+                    moved_aside = False
+                raise
+            if moved_aside:
+                _remove_path(backup)
         except BaseException:
             _remove_path(temporary)
+            if moved_aside and backup.exists() and not target.exists():
+                os.replace(backup, target)
             raise
         return str(target)
     raise ValueError(f"unknown backend {backend!r}")
@@ -284,6 +351,8 @@ def recommendation(settings: Settings) -> str:
         path = settings.home / "models" / _mlx_dir_name(spec.alias)
         if _is_complete_mlx(path):
             return str(path)
+    gated_names = {_mlx_dir_name(spec.alias) for spec in CATALOG if is_gated(spec)}
     for name in installed_mlx_models(settings):
-        return str(settings.home / "models" / name)
+        if name not in gated_names:
+            return str(settings.home / "models" / name)
     return ""

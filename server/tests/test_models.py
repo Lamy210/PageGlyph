@@ -44,9 +44,12 @@ def test_mlx_install_replaces_incomplete_directory(settings, monkeypatch):
     (target / "partial.bin").write_text("broken", encoding="utf-8")
 
     def fake_download(model_spec, destination):
+        import struct
+
         destination.mkdir(parents=True)
-        (destination / "config.json").write_text("{}", encoding="utf-8")
-        (destination / "model.safetensors").write_text("weights", encoding="utf-8")
+        (destination / "config.json").write_text('{"model_type":"test"}', encoding="utf-8")
+        header = b'{"__metadata__":{"format":"pt"}}'
+        (destination / "model.safetensors").write_bytes(struct.pack("<Q", len(header)) + header)
         (destination / "tokenizer.json").write_text("{}", encoding="utf-8")
 
     monkeypatch.setattr(models, "_download_mlx_repo", fake_download)
@@ -64,7 +67,7 @@ def test_mlx_install_rejects_incomplete_download(settings, monkeypatch):
 
     def fake_download(model_spec, destination):
         destination.mkdir(parents=True)
-        (destination / "config.json").write_text("{}", encoding="utf-8")
+        (destination / "config.json").write_text('{"model_type":"test"}', encoding="utf-8")
 
     monkeypatch.setattr(models, "_download_mlx_repo", fake_download)
 
@@ -100,4 +103,28 @@ def test_recommendation_skips_webllm_and_partial_dirs(settings, monkeypatch):
     monkeypatch.setattr(models, "installed_ollama_models", lambda host=None: [])
 
     assert models.installed_mlx_models(settings) == []
+    assert models.recommendation(settings) == ""
+
+
+def test_mlx_completeness_rejects_empty_weights(settings):
+    target = settings.home / "models" / "qwen3_4b-4bit"
+    target.mkdir(parents=True)
+    (target / "config.json").write_text('{"model_type":"test"}', encoding="utf-8")
+    (target / "model.safetensors").write_bytes(b"")
+    (target / "tokenizer.json").write_text("{}", encoding="utf-8")
+
+    assert models._is_complete_mlx(target) is False
+
+
+def test_recommendation_skips_manually_installed_gated_dir(settings, monkeypatch):
+    import struct
+
+    gated = settings.home / "models" / "translategemma_4b-4bit"
+    gated.mkdir(parents=True)
+    (gated / "config.json").write_text('{"model_type":"test"}', encoding="utf-8")
+    header = b'{"__metadata__":{"format":"pt"}}'
+    (gated / "model.safetensors").write_bytes(struct.pack("<Q", len(header)) + header)
+    (gated / "tokenizer.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(models, "installed_ollama_models", lambda host=None: [])
+
     assert models.recommendation(settings) == ""

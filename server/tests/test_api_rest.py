@@ -98,6 +98,24 @@ def test_request_body_limit_rejects_oversized_payload(settings, pipeline):
     assert response.json()["error"]["type"] == "too_large"
 
 
+def test_chunked_body_limit_returns_413(settings, pipeline):
+    settings.server.max_upload_mb = 1
+    app = create_app(settings, pipeline)
+
+    def chunks():
+        yield b"x" * (2 * 1024 * 1024)
+        yield b"x" * (2 * 1024 * 1024)
+
+    with TestClient(app) as limited:
+        response = limited.post(
+            "/api/v1/translate/text",
+            content=chunks(),
+            headers={"content-type": "application/json"},
+        )
+
+    assert response.status_code == 413
+
+
 def test_openai_models(client):
     body = client.get("/v1/models").json()
     assert body["object"] == "list"
