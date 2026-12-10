@@ -73,6 +73,18 @@ Link clicks inside the proxied page SHALL be routed to the shell so navigation
 continues through the proxy. Same-document `pushState`/`popstate` SHALL update
 the URL bar without leaving the shell.
 
+#### Scenario: link navigation
+
+- **WHEN** a link inside the proxied page is clicked
+- **THEN** navigation is routed to the shell so navigation continues through
+  the proxy.
+
+#### Scenario: same-document navigation
+
+- **WHEN** the proxied page performs a same-document
+  `pushState`/`popstate` navigation
+- **THEN** the URL bar is updated without leaving the shell.
+
 ### Requirement: Optional WebLLM
 
 The shell MAY translate text with an in-browser WebLLM model when the model

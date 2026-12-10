@@ -29,16 +29,8 @@ Loopback requests SHALL work without a token only when `server.public` is false.
 A public server SHALL require a bearer token or `X-PageGlyph-Token` for every
 API request, including loopback-looking requests that arrive through a
 same-host reverse proxy. Public binding without a token SHALL be refused at
-startup.
-
-Administration endpoints (`/api/v1/config`, `/api/v1/status`, `/api/v1/cache/*`
-and `/api/v1/diagnostics/*`) SHALL additionally reject requests whose `Host` is
-not a loopback name, `server.host`, or an entry in `server.allowed_hosts` when
-the server is not public. They SHALL reject cross-origin browser requests,
-including `null` origins, unless the origin is loopback, listed in
-`server.cors_origins`, or same-origin. Compatibility endpoints SHALL keep
-accepting extension origins so ImageTrans and the browser extension continue to
-work.
+startup. Administration endpoints SHALL reject untrusted `Host` values and
+cross-origin browser requests as described in the scenarios.
 
 #### Scenario: LAN attacker
 
@@ -81,6 +73,27 @@ work.
 - **WHEN** a public server receives `src=/path/on/server` or `/v1/ocr` with a
   local file path
 - **THEN** the request is rejected without reading the file.
+
+#### Scenario: administration endpoint scope
+
+- **WHEN** a request reaches an administration endpoint (`/api/v1/config`,
+  `/api/v1/status`, `/api/v1/cache/*` or `/api/v1/diagnostics/*`)
+- **THEN** the `Host` and origin checks for administration apply
+- **AND** compatibility endpoints keep accepting extension origins so
+  ImageTrans and the browser extension continue to work.
+
+#### Scenario: trusted Host values
+
+- **WHEN** the server is not public and a request's `Host` is not a loopback
+  name, `server.host`, or an entry in `server.allowed_hosts`
+- **THEN** the administration request is rejected.
+
+#### Scenario: cross-origin and null origins
+
+- **WHEN** a browser request to an administration endpoint is cross-origin,
+  including a `null` origin, and the origin is neither loopback, listed in
+  `server.cors_origins`, nor same-origin
+- **THEN** the request is rejected.
 
 ### Requirement: Request body limits
 
@@ -144,15 +157,11 @@ explicit per-request ImageTrans `apis` host. The user-initiated
 
 `POST /api/v1/fetch-image` SHALL fetch an image for the browser extension when
 cross-origin CORS headers block a direct fetch. It SHALL accept only HTTP(S),
-resolve the host and reject loopback, private, link-local, multicast, reserved,
-CGNAT (including `100.64.0.0/10`) and unspecified addresses unless
-`server.allow_private_image_fetch` is enabled, re-validate every redirect,
-validate the actual connected peer before reading the body, cap the redirect
-count and response size, accept only `image/*`, and never log the URL. Outbound
-clients SHALL NOT inherit `HTTP(S)_PROXY` from the environment. The web proxy
-and image fetcher SHALL resolve and validate at connect time and dial only the
-validated IP literal; the original hostname remains the TLS SNI/certification
-name, Host header and pool origin.
+reject loopback, private, link-local, multicast, reserved, CGNAT (including
+`100.64.0.0/10`) and unspecified addresses unless
+`server.allow_private_image_fetch` is enabled, validate the actual connected
+peer before reading the body, cap the redirect count and response size, accept
+only `image/*`, and never log the URL.
 
 #### Scenario: private address
 
@@ -172,6 +181,24 @@ name, Host header and pool origin.
 - **WHEN** the remote image exceeds `server.max_upload_mb`
 - **THEN** the response is 413
 - **AND** the partial body is discarded.
+
+#### Scenario: redirect to a private address
+
+- **WHEN** a fetch is redirected
+- **THEN** every redirect target is re-validated before it is followed.
+
+#### Scenario: environment proxy is not inherited
+
+- **WHEN** an outbound client is created for the web proxy or image fetcher
+- **THEN** it SHALL NOT inherit `HTTP(S)_PROXY` from the environment.
+
+#### Scenario: validated IP literal dialed
+
+- **WHEN** the web proxy or image fetcher connects
+- **THEN** it resolves and validates at connect time and dials only the
+  validated IP literal
+- **AND** the original hostname remains the TLS SNI/certification name, Host
+  header and pool origin.
 
 ### Requirement: Dependency and model licence policy
 
