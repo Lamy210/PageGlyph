@@ -60,12 +60,7 @@ Long PDFs SHALL be runnable as background jobs through
 downloadable result and cancellation through `/api/v1/translate/pdf/jobs/{id}`,
 `/result` and `DELETE`. Job metadata and results SHALL persist under the
 PageGlyph home directory. An unfinished job found after a restart SHALL be
-marked failed, never completed, and SHALL be resumable: each completed page is
-checkpointed under the job directory and `POST .../jobs/{id}/resume` reuses
-those pages without re-translating them. The store SHALL bound active and
-queued jobs, apply a retention age, keep a bounded number of recent jobs, and
-allow a terminal job to be deleted. A cancel that races with completion SHALL
-end as `cancelled` and SHALL NOT publish a result.
+marked failed, never completed.
 
 #### Scenario: resume after failure
 
@@ -108,10 +103,30 @@ end as `cancelled` and SHALL NOT publish a result.
 - **THEN** the response is 409
 - **AND** no partial PDF is returned.
 
+#### Scenario: resume reuses checkpointed pages
+
+- **WHEN** a failed job is resumed through `POST .../jobs/{id}/resume`
+- **THEN** each completed page checkpointed under the job directory is reused
+  without re-translating it
+- **AND** only unfinished pages are rendered and translated.
+
+#### Scenario: bounded store and retention
+
+- **WHEN** the job store is operated
+- **THEN** active and queued jobs are bounded
+- **AND** a retention age is applied and a bounded number of recent jobs is kept.
+
+#### Scenario: cancel races completion
+
+- **WHEN** a cancel races with completion
+- **THEN** the job ends as `cancelled`
+- **AND** no result is published.
+
 ### Requirement: Digital text PDFs
 
 The pipeline SHOULD extract embedded text for digital PDFs and skip OCR where
-it is reliable, while still using rendered-page layout for typesetting.
+it is reliable; when it does so, rendered-page layout SHALL still be used
+for typesetting.
 
 #### Scenario: born-digital PDF
 

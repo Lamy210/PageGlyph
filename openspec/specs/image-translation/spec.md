@@ -66,8 +66,7 @@ the model SHALL return the same number of segments. When
 segment IDs and SHALL return the same IDs in the same order. Missing, duplicate,
 unknown, reordered or empty segments SHALL be rejected and retried per segment,
 never cached. The default positional contract SHALL validate count and
-non-empty output (segment-ID mode is opt-in because it measurably costs output
-tokens on Hy-MT3).
+non-empty output.
 
 #### Scenario: batch count mismatch
 
@@ -83,6 +82,13 @@ tokens on Hy-MT3).
 - **THEN** the batch is rejected
 - **AND** each segment is retried individually
 - **AND** no pair from the rejected batch is cached.
+
+#### Scenario: segment-ID mode is opt-in
+
+- **WHEN** `translate.segment_ids` is not enabled
+- **THEN** the default positional contract is used
+- **AND** segment-ID mode remains opt-in because it measurably costs output
+  tokens on Hy-MT3.
 
 ### Requirement: Text removal
 

@@ -121,11 +121,7 @@ Image uploads SHALL be bounded by `server.max_upload_mb`. OCR, translation and
 rendering SHALL each run behind a configurable concurrency limit with a bounded
 waiter queue (`jobs.*`). A request beyond the waiter limit SHALL receive HTTP
 429; a request that waits longer than `jobs.queue_timeout_s` SHALL receive HTTP
-503 with a `Retry-After` header. Client disconnect and request timeout SHALL set
-a cancellation signal that is observed while queued and between stages, and a
-late result from a cancelled request SHALL be discarded. Stage counts (active,
-queued, completed, cancelled, rejected) SHALL be exposed on `/api/v1/status`
-and `/metrics`.
+503 with a `Retry-After` header.
 
 #### Scenario: oversized upload
 
@@ -150,3 +146,16 @@ and `/metrics`.
 - **THEN** the cancellation signal is set
 - **AND** the next stage is not started
 - **AND** the result is discarded.
+
+#### Scenario: cancellation while queued
+
+- **WHEN** the client disconnects or a request times out while queued, or a
+  cancellation signal is set between stages
+- **THEN** the cancellation signal is observed
+- **AND** a late result from the cancelled request is discarded.
+
+#### Scenario: stage counts observable
+
+- **WHEN** an operator reads `/api/v1/status` or `/metrics`
+- **THEN** stage counts (active, queued, completed, cancelled, rejected) are
+  exposed.

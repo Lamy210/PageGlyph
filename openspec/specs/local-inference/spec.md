@@ -60,10 +60,7 @@ The server SHALL expose a model catalogue at `GET /api/v1/models` with alias,
 name, licence, size, backend, revision, languages, precision, quality profile
 and status (`approved`, `experimental`, `gated`). Restricted models SHALL be
 marked `gated`, SHALL NOT be installed automatically, and SHALL require an
-explicit opt-in to install. MLX installs SHALL download the pre-quantised model
-repository atomically and SHALL validate weights and tokenizer before reporting
-success; partial directories and non-model directories such as the WebLLM
-bundle SHALL NOT be reported as installed or recommended.
+explicit opt-in to install.
 
 #### Scenario: gated model
 
@@ -77,6 +74,18 @@ bundle SHALL NOT be reported as installed or recommended.
 - **WHEN** a benchmark or cache decision needs the model revision
 - **THEN** the catalogue exposes a revision string or an empty value when the
   upstream does not provide a stable one.
+
+#### Scenario: MLX install is atomic and validated
+
+- **WHEN** an MLX model is installed
+- **THEN** the pre-quantised model repository is downloaded atomically
+- **AND** weights and tokenizer are validated before success is reported.
+
+#### Scenario: partial or non-model directory is not installed
+
+- **WHEN** an install leaves a partial directory, or a non-model directory
+  such as the WebLLM bundle is present
+- **THEN** it SHALL NOT be reported as installed or recommended.
 
 ### Requirement: Model licensing
 
