@@ -120,7 +120,7 @@ def jawildtext_to_common(row: dict[str, Any], image_relpath: str) -> dict[str, A
 
 
 def dump_jawildtext(
-    collected_path: Path, out_dir: Path, limit_per_subset: int = 6
+    collected_path: Path, out_dir: Path, limit_per_subset: int = 30
 ) -> list[dict[str, Any]]:
     from PIL import Image
 
