@@ -9,13 +9,16 @@ and simple curl/scripts.
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import logging
 import secrets
+import tempfile
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, WebSocket
 from fastapi.responses import (
     HTMLResponse,
     JSONResponse,
@@ -24,17 +27,21 @@ from fastapi.responses import (
     Response,
 )
 from starlette.datastructures import UploadFile as StarletteUploadFile
+from starlette.websockets import WebSocketDisconnect
 
 from pageglyph import __version__
 from pageglyph.api.deps import (
+    DesktopRelayDep,
     PipelineDep,
     SettingsDep,
     details_callback,
+    get_desktop_relay,
     progress_callback,
     record_timings,
     run_cancellable,
     set_monitor_summary,
 )
+from pageglyph.api.desktop_relay import DesktopRelayHub
 from pageglyph.core.jobs import JobCancelled, JobRejected
 from pageglyph.core.pipeline import result_to_imagetrans
 from pageglyph.image.io import ImageDecodeError
@@ -114,6 +121,219 @@ def _with_cors(response: Response) -> Response:
     return response
 
 
+def _finalize_translate(
+    payload: dict[str, Any],
+    *,
+    return_type: str,
+    callback: str,
+    image_bytes: bytes | None,
+    media_type: str,
+) -> Response:
+    if return_type == "html":
+        if not image_bytes:
+            return _with_cors(PlainTextResponse("image output is disabled (withoutImage=true)"))
+        encoded = base64.b64encode(image_bytes).decode("ascii")
+        html = f'<img src="data:{media_type};base64,{encoded}" alt="result" />'
+        return _with_cors(HTMLResponse(html))
+    if callback:
+        return _with_cors(
+            Response(
+                content=f"{callback}({json.dumps(payload, ensure_ascii=False)})",
+                media_type="text/html",
+            )
+        )
+    return _with_cors(JSONResponse(payload))
+
+
+def _ws_param_bool(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _result_success(params: dict[str, Any]) -> bool:
+    if "success" in params:
+        return _ws_param_bool(params["success"])
+    return any(key in params for key in ("imgMap", "regionMap", "output"))
+
+
+def _result_map(params: dict[str, Any], *keys: str) -> dict[str, Any]:
+    for key in keys:
+        value = params.get(key)
+        if isinstance(value, dict):
+            return value
+        if isinstance(value, str) and value.strip():
+            try:
+                parsed = json.loads(value)
+            except ValueError:
+                continue
+            if isinstance(parsed, dict):
+                return parsed
+    return {}
+
+
+_MIME_BY_SUFFIX = {
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+}
+_SUFFIX_BY_MIME = {"image/png": ".png", "image/webp": ".webp", "image/jpeg": ".jpg"}
+
+
+def _materialize_image_arg(value: str, settings, stem: str) -> tuple[str, Path | None]:
+    """Decode a data URI to a temp file for the desktop (it opens file paths)."""
+    if not value.startswith("data:"):
+        return value, None
+    header, _, payload = value.partition(",")
+    mime = header[5:].split(";")[0].strip().lower()
+    try:
+        raw = base64.b64decode(payload, validate=False)
+    except ValueError:
+        return value, None
+    directory = Path(settings.home) / "relay-tmp"
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"{stem}-{secrets.token_hex(6)}{_SUFFIX_BY_MIME.get(mime, '.bin')}"
+    path.write_bytes(raw)
+    return str(path), path
+
+
+def _read_relay_output(value: str, settings) -> tuple[bytes, str] | None:
+    """Read a desktop ``output`` file, restricted to temp/home directories.
+
+    The path comes from a WebSocket client; reading arbitrary paths would let
+    a client disclose server files. Files outside the allowed roots are
+    ignored (the result is returned without ``img``).
+    """
+    if not value:
+        return None
+    try:
+        resolved = Path(value).resolve()
+        roots = [Path(settings.home).resolve(), Path(tempfile.gettempdir()).resolve()]
+        if not any(resolved == root or root in resolved.parents for root in roots):
+            return None
+        if not resolved.is_file():
+            return None
+        max_bytes = max(1, settings.server.max_upload_mb) * 1024 * 1024
+        if resolved.stat().st_size > max_bytes:
+            return None
+        data = resolved.read_bytes()
+    except OSError:
+        return None
+    return data, _MIME_BY_SUFFIX.get(resolved.suffix.lower(), "image/jpeg")
+
+
+async def _relay_translate_response(
+    request: Request,
+    settings,
+    params: dict[str, str],
+    *,
+    src: str,
+    source_lang: str,
+    target_lang: str,
+    without_image: bool,
+    return_type: str,
+    callback: str,
+) -> Response | None:
+    """Dispatch to a registered desktop instance; ``None`` means use local."""
+    hub = get_desktop_relay(request)
+    reservation = hub.reserve(params.get("displayName") or "default", params.get("password") or "")
+    if reservation is None:
+        return None
+    arg_src = src
+    cleanup: Path | None = None
+    if _truthy(params.get("saveToFile")) and src.startswith("data:"):
+        arg_src, cleanup = _materialize_image_arg(src, settings, "translate")
+    args = [
+        arg_src,
+        source_lang,
+        target_lang,
+        params.get("withoutImage", ""),
+        params.get("workflow", ""),
+        params.get("projectSettings", ""),
+        params.get("apis", ""),
+        params.get("template", ""),
+    ]
+    try:
+        result = await hub.dispatch(
+            reservation, "Translate", args, timeout=settings.server.request_timeout_s
+        )
+    finally:
+        if cleanup is not None:
+            with contextlib.suppress(OSError):
+                cleanup.unlink(missing_ok=True)
+    if result is None:
+        log.warning("desktop relay unavailable for /translate; falling back to local pipeline")
+        return None
+    if not _result_success(result):
+        message = str(result.get("message") or "desktop instance failed to translate")
+        return _with_cors(JSONResponse({"success": False, "message": message}))
+    payload: dict[str, Any] = {
+        "success": True,
+        "imgMap": _result_map(result, "imgMap", "imgMapString"),
+    }
+    image_bytes: bytes | None = None
+    media_type = "image/jpeg"
+    if not without_image:
+        got = _read_relay_output(str(result.get("output") or ""), settings)
+        if got is not None:
+            image_bytes, media_type = got
+            payload["img"] = base64.b64encode(image_bytes).decode("ascii")
+    boxes = payload["imgMap"].get("boxes")
+    set_monitor_summary(
+        request,
+        cached=False,
+        engine="desktop-relay",
+        boxes=len(boxes) if isinstance(boxes, list) else 0,
+    )
+    return _finalize_translate(
+        payload,
+        return_type=return_type,
+        callback=callback,
+        image_bytes=image_bytes,
+        media_type=media_type,
+    )
+
+
+async def _relay_region_response(
+    request: Request,
+    settings,
+    params: dict[str, str],
+    *,
+    data: str,
+    source_lang: str,
+    target_lang: str,
+) -> Response | None:
+    """Dispatch a region job to a desktop instance; ``None`` means use local."""
+    hub = get_desktop_relay(request)
+    reservation = hub.reserve(params.get("displayName") or "default", params.get("password") or "")
+    if reservation is None:
+        return None
+    arg, cleanup = _materialize_image_arg(data, settings, "region")
+    try:
+        result = await hub.dispatch(
+            reservation,
+            "TranslateRegion",
+            [arg, source_lang, target_lang],
+            timeout=settings.server.request_timeout_s,
+        )
+    finally:
+        if cleanup is not None:
+            with contextlib.suppress(OSError):
+                cleanup.unlink(missing_ok=True)
+    if result is None:
+        log.warning(
+            "desktop relay unavailable for /translateRegion; falling back to local pipeline"
+        )
+        return None
+    if not _result_success(result):
+        message = str(result.get("message") or "desktop instance failed to translate")
+        return _with_cors(JSONResponse({"success": False, "message": message}))
+    region = _result_map(result, "regionMap", "regionMapString")
+    set_monitor_summary(request, cached=False, engine="desktop-relay")
+    return _with_cors(JSONResponse({"success": True, "regionMap": region}))
+
+
 @router.options("/{path:path}")
 async def imagemtrans_options(path: str) -> Response:
     return _with_cors(Response(status_code=204))
@@ -145,6 +365,20 @@ async def translate(request: Request, pipeline: PipelineDep, settings: SettingsD
         output_format = None
     callback = params.get("callback") or ""
     return_type = (params.get("type") or "").lower()
+
+    relayed = await _relay_translate_response(
+        request,
+        settings,
+        params,
+        src=src,
+        source_lang=source_lang,
+        target_lang=target_lang,
+        without_image=without_image,
+        return_type=return_type,
+        callback=callback,
+    )
+    if relayed is not None:
+        return relayed
 
     translator = pipeline.translator_for_request(apis) if apis else None
     try:
@@ -206,20 +440,13 @@ async def translate(request: Request, pipeline: PipelineDep, settings: SettingsD
             "targetLang": result.target_lang,
         }
     )
-    if return_type == "html":
-        if not result.image:
-            return _with_cors(PlainTextResponse("image output is disabled (withoutImage=true)"))
-        encoded = base64.b64encode(result.image).decode("ascii")
-        html = f'<img src="data:{result.media_type};base64,{encoded}" alt="result" />'
-        return _with_cors(HTMLResponse(html))
-    if callback:
-        return _with_cors(
-            Response(
-                content=f"{callback}({json.dumps(payload, ensure_ascii=False)})",
-                media_type="text/html",
-            )
-        )
-    return _with_cors(JSONResponse(payload))
+    return _finalize_translate(
+        payload,
+        return_type=return_type,
+        callback=callback,
+        image_bytes=result.image or None,
+        media_type=result.media_type,
+    )
 
 
 @router.post("/translateRegion")
@@ -242,6 +469,11 @@ async def translate_region(
         )
     source_lang = params.get("sourceLang") or settings.translate.source_lang
     target_lang = params.get("targetLang") or settings.translate.target_lang
+    relayed = await _relay_region_response(
+        request, settings, params, data=data, source_lang=source_lang, target_lang=target_lang
+    )
+    if relayed is not None:
+        return relayed
     try:
         region = await run_cancellable(
             request,
@@ -278,19 +510,110 @@ async def upload_image(request: Request) -> Response:
 
 
 @router.get("/list")
-async def list_instances() -> Response:
-    return _with_cors(
-        JSONResponse(
-            [
-                {
-                    "name": "pageglyph",
-                    "displayName": "default",
-                    "running": False,
-                    "version": IMAGETRANS_API_VERSION,
-                }
-            ]
+async def list_instances(hub: DesktopRelayDep) -> Response:
+    entries = [
+        {
+            "name": "pageglyph",
+            "displayName": "default",
+            "running": False,
+            "version": IMAGETRANS_API_VERSION,
+        }
+    ]
+    entries.extend(hub.list_entries())
+    return _with_cors(JSONResponse(entries))
+
+
+def _websocket_allowed(websocket: WebSocket, settings) -> bool:
+    origin = websocket.headers.get("origin", "")
+    if origin:
+        parsed = urlparse(origin)
+        host = (parsed.hostname or "").lower()
+        request_host = (websocket.headers.get("host", "").split(":")[0] or "").strip("[]").lower()
+        if (
+            host
+            and host not in {"127.0.0.1", "::1", "localhost", "testserver"}
+            and parsed.scheme != "chrome-extension"
+            and host != request_host
+        ):
+            return False
+    if settings.server.public:
+        token = settings.server.api_token
+        auth = websocket.headers.get("authorization", "")
+        supplied = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+        if not supplied:
+            supplied = websocket.query_params.get("token", "")
+        return bool(
+            token is not None
+            and supplied
+            and secrets.compare_digest(supplied, token.get_secret_value())
         )
-    )
+    return True
+
+
+def _ws_secret_ok(settings, name: str, secret: str) -> bool:
+    """Enforce the optional ``ws_secret`` file for ``default*`` names."""
+    if not name.startswith("default"):
+        return True
+    try:
+        expected = (Path(settings.home) / "ws_secret").read_text(encoding="utf-8").strip()
+    except OSError:
+        return True
+    if not expected:
+        return True
+    return secrets.compare_digest(secret, expected)
+
+
+@router.websocket("/imagetrans")
+async def desktop_relay_ws(websocket: WebSocket) -> None:
+    # HTTP ``Request`` dependencies are not injected for WebSocket routes, so
+    # resolve settings/hub from app state directly.
+    settings = websocket.app.state.settings
+    hub = getattr(websocket.app.state, "desktop_relay", None)
+    if hub is None:
+        hub = DesktopRelayHub()
+        websocket.app.state.desktop_relay = hub
+    if not _websocket_allowed(websocket, settings):
+        await websocket.close(code=4403)
+        return
+    await websocket.accept()
+    instance = hub.connect(websocket)
+    try:
+        while True:
+            text = await websocket.receive_text()
+            try:
+                message = json.loads(text)
+            except ValueError:
+                log.warning("desktop relay: malformed frame ignored")
+                continue
+            if not isinstance(message, dict) or message.get("type") != "event":
+                continue
+            event = str(message.get("event") or "")
+            raw_params = message.get("params")
+            params = raw_params if isinstance(raw_params, dict) else {}
+            if event == "set_name_and_password":
+                name = str(params.get("name") or "")
+                secret = str(params.get("secret") or "")
+                if not _ws_secret_ok(settings, name, secret):
+                    await websocket.close(code=1008)
+                    return
+                await hub.register(instance, name, str(params.get("password") or ""))
+            elif event == "set_running":
+                hub.set_running(instance, _ws_param_bool(params.get("running")))
+            elif event == "keep_alive":
+                await websocket.send_text(
+                    json.dumps({"etype": "runFunction", "prop": "heartbeatReceived", "value": None})
+                )
+            elif event == "set_translated":
+                hub.complete(instance, params)
+            elif event == "close_server":
+                # No unauthenticated remote shutdown by default.
+                log.info("desktop relay: close_server received and ignored")
+            else:
+                log.debug("desktop relay: unknown event %r ignored", event)
+    except (WebSocketDisconnect, RuntimeError):
+        pass
+    finally:
+        hub.disconnect(instance)
 
 
 @router.get("/version")
