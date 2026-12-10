@@ -1,9 +1,12 @@
 {
-  "date": "2026-12-10T20:21:54+0900",
+  "date": "2026-12-10T20:46:56+0900",
   "provider": "hybrid",
   "files": 12,
   "cer_mean": 0.0204,
   "cer_median": 0.0059,
+  "grouping_precision": 0.7571,
+  "grouping_recall": 1.0,
+  "grouping_f1": 0.8375,
   "rows": [
     {
       "image": "fixtures/corpus/eval/eval-000.jpg",
@@ -12,9 +15,12 @@
       "lines": 6,
       "ref_chars": 49,
       "cer": 0.0816,
-      "elapsed_ms": 972.4,
+      "elapsed_ms": 1154.2,
       "hypothesis": "週末に映画を見ます。コーヒーが美味しいです駅の近くに図書館があり °¥この本はとても面白いです。",
-      "reference": "週末に映画を見ます。コーヒーが美味しいです。駅の近くに図書館があります。この本はとても面白いです。"
+      "reference": "週末に映画を見ます。コーヒーが美味しいです。駅の近くに図書館があります。この本はとても面白いです。",
+      "grouping_precision": 1.0,
+      "grouping_recall": 1.0,
+      "grouping_f1": 1.0
     },
     {
       "image": "fixtures/corpus/eval/eval-001.jpg",
@@ -23,9 +29,12 @@
       "lines": 3,
       "ref_chars": 36,
       "cer": 0.0556,
-      "elapsed_ms": 293.3,
+      "elapsed_ms": 431.7,
       "hypothesis": "川の音が聞こえます山の上から景色を見ます駅の近くに図書館があります。",
-      "reference": "川の音が聞こえます。山の上から景色を見ます。駅の近くに図書館があります。"
+      "reference": "川の音が聞こえます。山の上から景色を見ます。駅の近くに図書館があります。",
+      "grouping_precision": 1.0,
+      "grouping_recall": 1.0,
+      "grouping_f1": 1.0
     },
     {
       "image": "fixtures/corpus/eval/eval-002.jpg",
@@ -34,9 +43,12 @@
       "lines": 5,
       "ref_chars": 85,
       "cer": 0.0118,
-      "elapsed_ms": 375.6,
+      "elapsed_ms": 425.0,
       "hypothesis": "Corpus Screenshot Fixture川の音が聞こえます。明日は早く起きます。The train Is a little late.The coffee tastes good.",
-      "reference": "Corpus Screenshot Fixture川の音が聞こえます。明日は早く起きます。The train is a little late.The coffee tastes good."
+      "reference": "Corpus Screenshot Fixture川の音が聞こえます。明日は早く起きます。The train is a little late.The coffee tastes good.",
+      "grouping_precision": 0.6,
+      "grouping_recall": 1.0,
+      "grouping_f1": 0.75
     },
     {
       "image": "fixtures/corpus/eval/eval-003.jpg",
@@ -45,9 +57,12 @@
       "lines": 7,
       "ref_chars": 99,
       "cer": 0.0,
-      "elapsed_ms": 232.1,
+      "elapsed_ms": 281.7,
       "hypothesis": "Two column corpus fixture駅の近くに図書館があります。週末に映画を見ます。買い物リストを確認します。駅の近くに図書館があります。新しいカフェができました。この本はとても面白いです。",
-      "reference": "Two column corpus fixture駅の近くに図書館があります。週末に映画を見ます。買い物リストを確認します。駅の近くに図書館があります。新しいカフェができました。この本はとても面白いです。"
+      "reference": "Two column corpus fixture駅の近くに図書館があります。週末に映画を見ます。買い物リストを確認します。駅の近くに図書館があります。新しいカフェができました。この本はとても面白いです。",
+      "grouping_precision": 0.4286,
+      "grouping_recall": 1.0,
+      "grouping_f1": 0.6
     },
     {
       "image": "fixtures/corpus/eval/eval-004.jpg",
@@ -56,9 +71,12 @@
       "lines": 6,
       "ref_chars": 46,
       "cer": 0.0,
-      "elapsed_ms": 501.8,
+      "elapsed_ms": 813.7,
       "hypothesis": "買い物リストを確認します。散歩に行きましょう。この本はとても面白いです。星がきれいな夜です。",
-      "reference": "買い物リストを確認します。散歩に行きましょう。この本はとても面白いです。星がきれいな夜です。"
+      "reference": "買い物リストを確認します。散歩に行きましょう。この本はとても面白いです。星がきれいな夜です。",
+      "grouping_precision": 1.0,
+      "grouping_recall": 1.0,
+      "grouping_f1": 1.0
     },
     {
       "image": "fixtures/corpus/eval/eval-005.jpg",
@@ -67,9 +85,12 @@
       "lines": 3,
       "ref_chars": 40,
       "cer": 0.025,
-      "elapsed_ms": 646.4,
+      "elapsed_ms": 545.5,
       "hypothesis": "静かな場所で本を読みますこの本はとても面白いです。駅の近くに図書館があります。",
-      "reference": "静かな場所で本を読みます。この本はとても面白いです。駅の近くに図書館があります。"
+      "reference": "静かな場所で本を読みます。この本はとても面白いです。駅の近くに図書館があります。",
+      "grouping_precision": 1.0,
+      "grouping_recall": 1.0,
+      "grouping_f1": 1.0
     },
     {
       "image": "fixtures/corpus/eval/eval-006.jpg",
@@ -78,9 +99,12 @@
       "lines": 5,
       "ref_chars": 98,
       "cer": 0.0,
-      "elapsed_ms": 271.3,
+      "elapsed_ms": 278.9,
       "hypothesis": "Corpus Screenshot Fixture星がきれいな夜です。静かな場所で本を読みます。There is a library near the station.The train is a little late.",
-      "reference": "Corpus Screenshot Fixture星がきれいな夜です。静かな場所で本を読みます。There is a library near the station.The train is a little late."
+      "reference": "Corpus Screenshot Fixture星がきれいな夜です。静かな場所で本を読みます。There is a library near the station.The train is a little late.",
+      "grouping_precision": 0.6,
+      "grouping_recall": 1.0,
+      "grouping_f1": 0.75
     },
     {
       "image": "fixtures/corpus/eval/eval-007.jpg",
@@ -89,9 +113,12 @@
       "lines": 7,
       "ref_chars": 89,
       "cer": 0.0,
-      "elapsed_ms": 375.3,
+      "elapsed_ms": 232.8,
       "hypothesis": "Two column corpus fixture買い物リストを確認します。川の音が聞こえます。山の上から景色を見ます。週末に映画を見ます。明日は早く起きます。山の上から景色を見ます。",
-      "reference": "Two column corpus fixture買い物リストを確認します。川の音が聞こえます。山の上から景色を見ます。週末に映画を見ます。明日は早く起きます。山の上から景色を見ます。"
+      "reference": "Two column corpus fixture買い物リストを確認します。川の音が聞こえます。山の上から景色を見ます。週末に映画を見ます。明日は早く起きます。山の上から景色を見ます。",
+      "grouping_precision": 0.4286,
+      "grouping_recall": 1.0,
+      "grouping_f1": 0.6
     },
     {
       "image": "fixtures/corpus/eval/eval-008.jpg",
@@ -100,9 +127,12 @@
       "lines": 6,
       "ref_chars": 47,
       "cer": 0.0426,
-      "elapsed_ms": 590.9,
+      "elapsed_ms": 828.0,
       "hypothesis": "新しいカフェができました。この本はとても面白いで °朝ごはんを食べました。週末に映画を見ます。",
-      "reference": "新しいカフェができました。この本はとても面白いです。朝ごはんを食べました。週末に映画を見ます。"
+      "reference": "新しいカフェができました。この本はとても面白いです。朝ごはんを食べました。週末に映画を見ます。",
+      "grouping_precision": 1.0,
+      "grouping_recall": 1.0,
+      "grouping_f1": 1.0
     },
     {
       "image": "fixtures/corpus/eval/eval-009.jpg",
@@ -111,9 +141,12 @@
       "lines": 3,
       "ref_chars": 35,
       "cer": 0.0286,
-      "elapsed_ms": 473.2,
+      "elapsed_ms": 492.3,
       "hypothesis": "週末に映画を見ます電車が少し遅れています。掃除をして部屋を整えます。",
-      "reference": "週末に映画を見ます。電車が少し遅れています。掃除をして部屋を整えます。"
+      "reference": "週末に映画を見ます。電車が少し遅れています。掃除をして部屋を整えます。",
+      "grouping_precision": 1.0,
+      "grouping_recall": 1.0,
+      "grouping_f1": 1.0
     },
     {
       "image": "fixtures/corpus/eval/eval-010.jpg",
@@ -122,9 +155,12 @@
       "lines": 5,
       "ref_chars": 93,
       "cer": 0.0,
-      "elapsed_ms": 303.7,
+      "elapsed_ms": 298.9,
       "hypothesis": "Corpus Screenshot Fixture新しいカフェができました。この本はとても面白いです。Iread a book in a quiet place.The coffee tastes good.",
-      "reference": "Corpus Screenshot Fixture新しいカフェができました。この本はとても面白いです。I read a book in a quiet place.The coffee tastes good."
+      "reference": "Corpus Screenshot Fixture新しいカフェができました。この本はとても面白いです。I read a book in a quiet place.The coffee tastes good.",
+      "grouping_precision": 0.6,
+      "grouping_recall": 1.0,
+      "grouping_f1": 0.75
     },
     {
       "image": "fixtures/corpus/eval/eval-011.jpg",
@@ -133,9 +169,12 @@
       "lines": 7,
       "ref_chars": 96,
       "cer": 0.0,
-      "elapsed_ms": 227.4,
+      "elapsed_ms": 309.4,
       "hypothesis": "Two column corpus fixture電車が少し遅れています。花が咲いて春になりました。新しい靴を買いました。この本はとても面白いです。山の上から景色を見ます。掃除をして部屋を整えます。",
-      "reference": "Two column corpus fixture電車が少し遅れています。花が咲いて春になりました。新しい靴を買いました。この本はとても面白いです。山の上から景色を見ます。掃除をして部屋を整えます。"
+      "reference": "Two column corpus fixture電車が少し遅れています。花が咲いて春になりました。新しい靴を買いました。この本はとても面白いです。山の上から景色を見ます。掃除をして部屋を整えます。",
+      "grouping_precision": 0.4286,
+      "grouping_recall": 1.0,
+      "grouping_f1": 0.6
     }
   ]
 }

@@ -113,7 +113,7 @@ def draw_bubble(draw, box, text: str, *, vertical: bool = False) -> None:
         y += 34
 
 
-def manga_page(rng: random.Random) -> tuple[Image.Image, str, str]:
+def manga_page(rng: random.Random) -> tuple[Image.Image, str, str, list[list[int]]]:
     texts = rng.sample(JP, 4)
     image = Image.new("RGB", (900, 1100), rng.choice(BACKGROUNDS))
     draw = ImageDraw.Draw(image)
@@ -123,10 +123,11 @@ def manga_page(rng: random.Random) -> tuple[Image.Image, str, str]:
         draw_bubble(draw, box, text)
     # Grouped reading order is column-wise left-to-right (product spec):
     # left column top-to-bottom, then right column.
-    return image, texts[0] + texts[2] + texts[1] + texts[3], "ja"
+    groups = [[60, 60, 350, 220], [60, 340, 350, 260], [490, 80, 350, 220], [490, 380, 350, 260]]
+    return image, texts[0] + texts[2] + texts[1] + texts[3], "ja", groups
 
 
-def vertical_page(rng: random.Random) -> tuple[Image.Image, str, str]:
+def vertical_page(rng: random.Random) -> tuple[Image.Image, str, str, list[list[int]]]:
     texts = rng.sample(JP, 3)
     image = Image.new("RGB", (700, 1000), rng.choice(BACKGROUNDS))
     draw = ImageDraw.Draw(image)
@@ -135,10 +136,11 @@ def vertical_page(rng: random.Random) -> tuple[Image.Image, str, str]:
     draw_bubble(draw, (370, 90, 600, 500), texts[1], vertical=True)
     draw_bubble(draw, (80, 640, 620, 900), texts[2])
     # Japanese vertical reading order: right column first.
-    return image, texts[1] + texts[0] + texts[2], "ja"
+    groups = [[370, 90, 230, 410], [80, 70, 240, 490], [80, 640, 540, 260]]
+    return image, texts[1] + texts[0] + texts[2], "ja", groups
 
 
-def screenshot_page(rng: random.Random) -> tuple[Image.Image, str, str]:
+def screenshot_page(rng: random.Random) -> tuple[Image.Image, str, str, list[list[int]]]:
     jp = rng.sample(JP, 2)
     en = rng.sample(EN, 2)
     image = Image.new("RGB", (1000, 700), rng.choice(BACKGROUNDS))
@@ -156,10 +158,11 @@ def screenshot_page(rng: random.Random) -> tuple[Image.Image, str, str]:
         draw.text((70, y), line, font=font(28), fill=(20, 20, 20))
         y += 36
     reference = title + jp[0] + jp[1] + en[0] + en[1]
-    return image, reference, "ja"
+    groups = [[0, 0, 1000, 70], [40, 120, 700, 140], [40, divider_y, 920, 220]]
+    return image, reference, "ja", groups
 
 
-def two_column_page(rng: random.Random) -> tuple[Image.Image, str, str]:
+def two_column_page(rng: random.Random) -> tuple[Image.Image, str, str, list[list[int]]]:
     left = rng.sample(JP, 3)
     right = rng.sample(JP, 3)
     image = Image.new("RGB", (1000, 800), rng.choice(BACKGROUNDS))
@@ -171,7 +174,8 @@ def two_column_page(rng: random.Random) -> tuple[Image.Image, str, str]:
     for index, text in enumerate(right):
         draw.text((560, 140 + index * 110), text, font=font(27), fill=(20, 20, 20))
     # Horizontal columns read left column first (product spec).
-    return image, "Two column corpus fixture" + "".join(left) + "".join(right), "ja"
+    groups = [[60, 36, 480, 50], [60, 140, 430, 350], [560, 140, 430, 350]]
+    return image, "Two column corpus fixture" + "".join(left) + "".join(right), "ja", groups
 
 
 BUILDERS = [manga_page, vertical_page, screenshot_page, two_column_page]
@@ -184,7 +188,7 @@ def build_split(name: str, count: int, seed: int) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
     for index in range(count):
         builder = BUILDERS[index % len(BUILDERS)]
-        image, reference, lang = builder(rng)
+        image, reference, lang, groups = builder(rng)
         filename = f"{name}-{index:03d}.jpg"
         image.save(directory / filename, format="JPEG", quality=88)
         rows.append(
@@ -193,6 +197,7 @@ def build_split(name: str, count: int, seed: int) -> list[dict[str, object]]:
                 "lang": lang,
                 "text": reference,
                 "layout": builder.__name__,
+                "groups": groups,
             }
         )
     (directory / "manifest.jsonl").write_text(

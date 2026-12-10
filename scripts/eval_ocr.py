@@ -47,6 +47,62 @@ def levenshtein(left: str, right: str) -> int:
     return previous[-1]
 
 
+def grouping_f1(group_rects, gt_boxes) -> dict[str, float]:
+    """Match predicted groups to GT regions by IoU or center containment.
+
+    GT boxes are layout regions (bubbles/columns), while predicted group
+    rects are unions of OCR line rects (the text block inside the bubble), so
+    strict IoU understates assignment correctness.  A pair matches when
+    IoU >= 0.3 or either center lies inside the other rect.
+    """
+
+    def iou(a, b) -> float:
+        ax, ay, aw, ah = a
+        bx, by, bw, bh = b
+        ix = max(0, min(ax + aw, bx + bw) - max(ax, bx))
+        iy = max(0, min(ay + ah, by + bh) - max(ay, by))
+        inter = ix * iy
+        union = aw * ah + bw * bh - inter
+        return inter / union if union > 0 else 0.0
+
+    def center_inside(inner, outer) -> bool:
+        cx = inner[0] + inner[2] / 2
+        cy = inner[1] + inner[3] / 2
+        return outer[0] <= cx <= outer[0] + outer[2] and outer[1] <= cy <= outer[1] + outer[3]
+
+    def score(pred, gt) -> float:
+        value = iou(pred, gt)
+        if value >= 0.3 or center_inside(pred, gt) or center_inside(gt, pred):
+            return max(value, 0.3)
+        return value
+
+    pairs = sorted(
+        (
+            (score(pred, gt), pi, gi)
+            for pi, pred in enumerate(group_rects)
+            for gi, gt in enumerate(gt_boxes)
+        ),
+        reverse=True,
+    )
+    used_pred: set[int] = set()
+    used_gt: set[int] = set()
+    matched = 0
+    for score, pi, gi in pairs:
+        if score < 0.3 or pi in used_pred or gi in used_gt:
+            continue
+        used_pred.add(pi)
+        used_gt.add(gi)
+        matched += 1
+    precision = matched / len(group_rects) if group_rects else 0.0
+    recall = matched / len(gt_boxes) if gt_boxes else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    return {
+        "grouping_precision": round(precision, 4),
+        "grouping_recall": round(recall, 4),
+        "grouping_f1": round(f1, 4),
+    }
+
+
 def region_metrics(lines, boxes, order) -> dict[str, float]:
     """Region-level detection and reading-order metrics against GT boxes.
 
@@ -128,12 +184,13 @@ def main() -> int:
         elapsed = (time.perf_counter() - started) * 1000
         ordered_lines = result.lines
         hypothesis = "".join(line.text for line in result.lines)
+        predicted_groups: list = []
         if not args.no_group and settings.ocr.group_lines:
             from pageglyph.core.grouping import group_lines
 
-            groups, _stats = group_lines(list(result.lines))
-            ordered_lines = [line for group in groups for line in group.lines]
-            hypothesis = "".join(group.text for group in groups)
+            predicted_groups, _stats = group_lines(list(result.lines))
+            ordered_lines = [line for group in predicted_groups for line in group.lines]
+            hypothesis = "".join(group.text for group in predicted_groups)
         reference = item["text"]
         distance = levenshtein(normalize(hypothesis), normalize(reference))
         ref_len = max(1, len(normalize(reference)))
@@ -153,6 +210,17 @@ def main() -> int:
                     if item.get("boxes")
                     else {}
                 ),
+                **(
+                    grouping_f1(
+                        [
+                            (g.rect.x, g.rect.y, g.rect.width, g.rect.height)
+                            for g in predicted_groups
+                        ],
+                        item["groups"],
+                    )
+                    if item.get("groups") and predicted_groups
+                    else {}
+                ),
             }
         )
     summary = {
@@ -163,7 +231,14 @@ def main() -> int:
         "cer_median": round(statistics.median(row["cer"] for row in rows), 4) if rows else 0,
         **{
             key: round(statistics.mean(row[key] for row in rows if key in row), 4)
-            for key in ("detection_recall", "detection_precision", "reading_order_accuracy")
+            for key in (
+                "detection_recall",
+                "detection_precision",
+                "reading_order_accuracy",
+                "grouping_precision",
+                "grouping_recall",
+                "grouping_f1",
+            )
             if any(key in row for row in rows)
         },
         "rows": rows,
