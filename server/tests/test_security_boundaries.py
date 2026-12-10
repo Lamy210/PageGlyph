@@ -221,5 +221,26 @@ def test_pinned_backend_rejects_rebinding_second_resolution(monkeypatch):
         asyncio.run(backend.connect_tcp("example.test", 443))
 
 
+def test_blocked_address_unwraps_nat64_and_multicast():
+    from pageglyph.core.netguard import blocked_address
+
+    assert blocked_address("64:ff9b::127.0.0.1") is True
+    assert blocked_address("64:ff9b::93.184.216.34") is False
+    assert blocked_address("224.0.0.1") is True
+    assert blocked_address("ff02::1") is True
+
+
+def test_invalid_port_is_fetch_error_400():
+    from pageglyph.core.netguard import FetchError as _FetchError
+    from pageglyph.core.netguard import validate_public_url as _validate
+
+    try:
+        _validate("http://example.test:99999/x.png", allow_private=True)
+    except _FetchError as exc:
+        assert exc.status == 400
+    else:
+        raise AssertionError("invalid port was accepted")
+
+
 def test_peer_validation_tolerates_missing_transport_info():
     validate_peer({})

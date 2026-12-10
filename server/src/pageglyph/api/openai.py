@@ -17,6 +17,7 @@ from starlette.datastructures import UploadFile
 from pageglyph import __version__
 from pageglyph.api.deps import (
     AuthDep,
+    BodyTooLarge,
     PipelineDep,
     SettingsDep,
     progress_callback,
@@ -68,6 +69,8 @@ async def chat_completions(request: Request, pipeline: PipelineDep, auth: AuthDe
     del auth
     try:
         body = await request.json()
+    except BodyTooLarge:
+        raise
     except Exception:
         return _error("invalid JSON body", 400, "invalid_request_error")
     messages = body.get("messages")
@@ -154,6 +157,8 @@ async def translate(request: Request, pipeline: PipelineDep, auth: AuthDep) -> J
     del auth
     try:
         body = await request.json()
+    except BodyTooLarge:
+        raise
     except Exception:
         return _error("invalid JSON body", 400, "invalid_request_error")
     texts = body.get("texts")
@@ -227,6 +232,8 @@ async def ocr(
     else:
         try:
             body = await request.json()
+        except BodyTooLarge:
+            raise
         except Exception:
             return _error("invalid JSON body", 400, "invalid_request_error")
         data = body.get("image") or body.get("src")

@@ -24,7 +24,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from pageglyph import __version__
-from pageglyph.api.deps import SettingsDep, WebAuthDep
+from pageglyph.api.deps import BodyTooLarge, SettingsDep, WebAuthDep
 from pageglyph.core.lang import NAMES
 from pageglyph.core.netguard import (
     FetchError,
@@ -177,7 +177,7 @@ async def fetch_html(url: str, settings: Any) -> tuple[str, str]:
                     return text, str(response.url)
             except httpx.TimeoutException as exc:
                 raise FetchError("upstream timed out", 504) from exc
-            except httpx.HTTPError as exc:
+            except (httpx.HTTPError, httpx.InvalidURL) as exc:
                 raise FetchError("could not fetch the page", 502) from exc
         raise FetchError("too many redirects", 502)
 
@@ -299,6 +299,8 @@ async def web_session(request: Request, settings: SettingsDep) -> JSONResponse:
     """
     try:
         body = await request.json()
+    except BodyTooLarge:
+        raise
     except Exception:
         body = {}
     token = settings.server.api_token

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import json
 import logging
@@ -21,7 +22,14 @@ from pageglyph.core.grouping import group_lines
 from pageglyph.core.jobs import JobScheduler
 from pageglyph.core.lang import detect, normalize, ocr_languages_for
 from pageglyph.core.prompts import PAGE_CONTEXT_NOTE
-from pageglyph.core.types import OcrResult, PageResult, TextGroup, TranslationRequest
+from pageglyph.core.types import (
+    OcrResult,
+    PageResult,
+    Rect,
+    TextGroup,
+    TextLine,
+    TranslationRequest,
+)
 from pageglyph.image.inpaint import remove_text
 from pageglyph.image.io import DecodedImage, decode_image, encode_image
 from pageglyph.image.render import draw_groups
@@ -294,12 +302,13 @@ class Pipeline:
                 except json.JSONDecodeError:
                     meta = {}
                 if isinstance(meta, dict) and meta.get("imgMap"):
+                    restored_groups = _restore_groups(meta.get("groups") or [])
                     report("cached")
                     return PageResult(
                         image=b"" if without_image else image_bytes,
                         media_type="" if without_image else media_type,
-                        lines=[],
-                        groups=[],
+                        lines=[line for group in restored_groups for line in group.lines],
+                        groups=restored_groups,
                         source_lang=meta.get("sourceLang", source),
                         target_lang=target,
                         engine=meta.get("engine", ""),
@@ -422,6 +431,7 @@ class Pipeline:
                 json.dumps(
                     {
                         "imgMap": result.img_map(),
+                        "groups": [group.to_dict() for group in result.groups],
                         "engine": engine_name,
                         "model": model_name,
                         "sourceLang": source,
@@ -572,6 +582,68 @@ class Pipeline:
                 except Exception:
                     log.debug("translator close failed", exc_info=True)
         self.cache.close()
+
+
+def _restore_groups(payload: object) -> list[TextGroup]:
+    """Rebuild groups serialized by ``TextGroup.to_dict`` (best effort)."""
+    if not isinstance(payload, list):
+        return []
+    groups: list[TextGroup] = []
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        lines: list[TextLine] = []
+        for raw in item.get("lines") or []:
+            if not isinstance(raw, dict):
+                continue
+            geo = raw.get("geometry") or {}
+            try:
+                rect = Rect(
+                    int(geo.get("X", 0)),
+                    int(geo.get("Y", 0)),
+                    max(1, int(geo.get("width", 1))),
+                    max(1, int(geo.get("height", 1))),
+                )
+            except (TypeError, ValueError):
+                continue
+            line = TextLine(
+                text=str(raw.get("text") or ""),
+                rect=rect,
+                target=str(raw.get("target") or ""),
+            )
+            target_geo = raw.get("targetGeometry")
+            if isinstance(target_geo, dict):
+                with contextlib.suppress(TypeError, ValueError):
+                    line.target_rect = Rect(
+                        int(target_geo.get("X", rect.x)),
+                        int(target_geo.get("Y", rect.y)),
+                        max(1, int(target_geo.get("width", rect.width))),
+                        max(1, int(target_geo.get("height", rect.height))),
+                    )
+            lines.append(line)
+        geo = item.get("geometry") or {}
+        try:
+            rect = Rect(
+                int(geo.get("X", 0)),
+                int(geo.get("Y", 0)),
+                max(1, int(geo.get("width", 1))),
+                max(1, int(geo.get("height", 1))),
+            )
+        except (TypeError, ValueError):
+            continue
+        groups.append(
+            TextGroup(
+                lines=lines,
+                text=str(item.get("text") or ""),
+                rect=rect,
+                direction="vertical" if item.get("direction") == "vertical" else "horizontal",
+                target=str(item.get("target") or ""),
+                id=int(item.get("id") or len(groups))
+                if isinstance(item.get("id"), int)
+                else len(groups),
+            )
+        )
+    return groups
 
 
 def _load_glossary(path: str) -> dict[str, str]:

@@ -16,6 +16,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from pageglyph import __version__
 from pageglyph.api import imagetrans, openai, rest, web
+from pageglyph.api.deps import BodyTooLarge
 from pageglyph.config import Settings, load_settings
 from pageglyph.core.jobs import JobCancelled, JobRejected
 from pageglyph.core.metrics import Metrics
@@ -30,16 +31,14 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 WEB_DIR = PACKAGE_DIR / "web"
 
 
-class _BodyTooLarge(Exception):
-    pass
-
-
 class BodySizeLimitMiddleware:
     """Reject oversized request bodies before a route reads them.
 
     Content-Length is checked first; a streaming/chunked body is counted as it
     arrives, so a client cannot bypass the limit by omitting the header.  The
     limit allows a small multipart overhead on top of ``server.max_upload_mb``.
+    Routes that parse JSON re-raise ``BodyTooLarge`` so the 413 here wins over
+    their generic invalid-body handling.
     """
 
     def __init__(self, app: ASGIApp, max_bytes: int) -> None:
@@ -52,7 +51,7 @@ class BodySizeLimitMiddleware:
             return
         headers = {key.decode("latin-1").lower(): value for key, value in scope.get("headers", [])}
         declared = headers.get("content-length", b"")
-        if declared.isdigit() and int(declared) > self.max_bytes:
+        if declared.isdigit() and (len(declared) > 15 or int(declared) > self.max_bytes):
             await self._reject(send)
             return
         received = 0
@@ -64,7 +63,7 @@ class BodySizeLimitMiddleware:
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
                 if received > self.max_bytes:
-                    raise _BodyTooLarge
+                    raise BodyTooLarge
             return message
 
         async def tracking_send(message: dict) -> None:
@@ -75,7 +74,7 @@ class BodySizeLimitMiddleware:
 
         try:
             await self.app(scope, limited_receive, tracking_send)
-        except _BodyTooLarge:
+        except BodyTooLarge:
             if not started:
                 await self._reject(send)
 

@@ -92,8 +92,14 @@ bypass the limit.
 #### Scenario: chunked oversize upload
 
 - **WHEN** a client streams a body above the limit without `Content-Length`
-- **THEN** the response is 413
+- **THEN** the response is 413 on JSON and multipart routes alike
 - **AND** no route receives the complete body.
+
+#### Scenario: aggregate batch size
+
+- **WHEN** a batch request's total body exceeds the limit even though each file
+  is individually allowed
+- **THEN** the response is 413 before processing.
 
 #### Scenario: oversize JSON image
 

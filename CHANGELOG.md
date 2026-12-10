@@ -9,6 +9,19 @@
   literals are dialed, while the hostname remains the TLS SNI/cert name, Host
   header and pool origin. A rebinding second resolution is rejected with 403
   before any request is sent.
+- Translator HTTP clients use the same pinned transport (local endpoints stay
+  allowed); blocked resolutions surface as 403s instead of leaking requests.
+- Block NAT64-embedded and multicast addresses, and report invalid URL ports
+  as 400 FetchErrors instead of 500s.
+- Oversized chunked JSON bodies now return 413 (not 400) on every JSON route.
+- PDF job metadata/results are fsynced; shutdown uses one global deadline,
+  rejects new jobs, and marks unfinished jobs failed explicitly. Result
+  downloads read under the store lock so delete/prune cannot race the open.
+- MLX completeness now validates config JSON and safetensors headers/index
+  shards, installs pin Hugging Face revisions, replace-with-rollback is atomic,
+  and recommendations skip gated/temp directories.
+- Render-cache hits restore groups/lines (PDF box counts and monitor stay
+  correct); content digests include EXIF/ICC metadata.
 
 ### Added
 

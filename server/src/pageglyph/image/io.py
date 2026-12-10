@@ -58,7 +58,8 @@ class DecodedImage:
         Source bytes are used when available.  In-memory images (rendered PDF
         pages, decoded frames) have no source bytes, so their pixels are hashed
         instead; otherwise every page would share the empty ``raw`` buffer and
-        collide in the OCR and rendered-image caches.
+        collide in the OCR and rendered-image caches.  The digest is cached:
+        do not mutate ``image`` after first access.
         """
         hasher = hashlib.sha256()
         if self.raw:
@@ -68,6 +69,16 @@ class DecodedImage:
             hasher.update(b"pixels\0")
             hasher.update(f"{self.width}x{self.height}:{self.image.mode}".encode())
             hasher.update(b"\0")
+            exif = self.image.info.get("exif")
+            if exif:
+                hasher.update(b"exif\0")
+                hasher.update(exif if isinstance(exif, bytes) else repr(exif).encode())
+                hasher.update(b"\0")
+            icc = self.image.info.get("icc_profile")
+            if icc:
+                hasher.update(b"icc\0")
+                hasher.update(icc if isinstance(icc, bytes) else repr(icc).encode())
+                hasher.update(b"\0")
             if self.image.mode == "P":
                 palette = self.image.getpalette()
                 if palette:
