@@ -177,8 +177,27 @@ _MIME_BY_SUFFIX = {
     ".webp": "image/webp",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
+    ".bmp": "image/bmp",
+    ".gif": "image/gif",
+    ".tif": "image/tiff",
+    ".tiff": "image/tiff",
 }
 _SUFFIX_BY_MIME = {"image/png": ".png", "image/webp": ".webp", "image/jpeg": ".jpg"}
+
+# Relay ``output`` files must never disclose server configuration or secrets,
+# even when they live inside an otherwise allowed root.
+_RELAY_OUTPUT_DENIED_NAMES = {"config.toml", "pageglyph.toml", "ws_secret", ".env"}
+_RELAY_OUTPUT_DENIED_SUFFIXES = {".toml", ".db", ".sqlite", ".sqlite3", ".key", ".pem", ".env"}
+
+
+def _relay_output_name_denied(resolved: Path) -> bool:
+    name = resolved.name.lower()
+    if name in _RELAY_OUTPUT_DENIED_NAMES or "ws_secret" in name:
+        return True
+    return any(
+        suffix in _RELAY_OUTPUT_DENIED_SUFFIXES
+        for suffix in (part.lower() for part in resolved.suffixes)
+    )
 
 
 def _materialize_image_arg(value: str, settings, stem: str) -> tuple[str, Path | None]:
@@ -204,6 +223,14 @@ def _read_relay_output(value: str, settings) -> tuple[bytes, str] | None:
     The path comes from a WebSocket client; reading arbitrary paths would let
     a client disclose server files. Files outside the allowed roots are
     ignored (the result is returned without ``img``).
+
+    The roots stay broad for compatibility: the desktop client chooses where
+    it writes output (``relay-tmp`` only holds inputs we materialize for it),
+    so narrowing to a dedicated directory would silently drop ``img`` for
+    real clients. Instead only image suffixes are read, and sensitive names
+    (``config.toml``, ``ws_secret``, ``*.db``/``*.sqlite3``, ...) are refused
+    even inside an allowed root. Checks use the resolved path, so a symlink
+    or ``..`` trick cannot smuggle a denied file past them.
     """
     if not value:
         return None
@@ -212,15 +239,18 @@ def _read_relay_output(value: str, settings) -> tuple[bytes, str] | None:
         roots = [Path(settings.home).resolve(), Path(tempfile.gettempdir()).resolve()]
         if not any(resolved == root or root in resolved.parents for root in roots):
             return None
+        suffix = resolved.suffix.lower()
+        if suffix not in _MIME_BY_SUFFIX or _relay_output_name_denied(resolved):
+            return None
         if not resolved.is_file():
             return None
         max_bytes = max(1, settings.server.max_upload_mb) * 1024 * 1024
         if resolved.stat().st_size > max_bytes:
             return None
         data = resolved.read_bytes()
+        return data, _MIME_BY_SUFFIX[suffix]
     except OSError:
         return None
-    return data, _MIME_BY_SUFFIX.get(resolved.suffix.lower(), "image/jpeg")
 
 
 async def _relay_translate_response(
