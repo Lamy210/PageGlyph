@@ -1,15 +1,15 @@
 {
-  "files": 18,
-  "detection_recall_mean": 0.8945,
-  "cer_mean": 0.2706,
-  "field_accuracy": 0.25,
-  "fields_considered": 12,
+  "files": 90,
+  "detection_recall_mean": 0.8443,
+  "cer_mean": 0.3742,
+  "field_accuracy": 0.3167,
+  "fields_considered": 60,
   "rows": [
     {
       "image": "fixtures/datasets/jawildtext/board_vqa-00.jpg",
       "detection_recall": 0.4722,
       "cer": 0.3612,
-      "elapsed_ms": 7756.9,
+      "elapsed_ms": 30486.9,
       "fields": {},
       "diagnostics": {
         "engine": "rapidocr",
@@ -26,7 +26,7 @@
       "image": "fixtures/datasets/jawildtext/board_vqa-01.jpg",
       "detection_recall": 0.9375,
       "cer": 0.3876,
-      "elapsed_ms": 3824.3,
+      "elapsed_ms": 10443.6,
       "fields": {},
       "diagnostics": {
         "engine": "rapidocr",
@@ -43,7 +43,7 @@
       "image": "fixtures/datasets/jawildtext/board_vqa-02.jpg",
       "detection_recall": 1.0,
       "cer": 0.6929,
-      "elapsed_ms": 2818.0,
+      "elapsed_ms": 13878.9,
       "fields": {},
       "diagnostics": {
         "engine": "rapidocr",
@@ -60,7 +60,7 @@
       "image": "fixtures/datasets/jawildtext/board_vqa-03.jpg",
       "detection_recall": 1.0,
       "cer": 0.209,
-      "elapsed_ms": 2635.7,
+      "elapsed_ms": 6557.4,
       "fields": {},
       "diagnostics": {
         "engine": "rapidocr",
@@ -77,7 +77,7 @@
       "image": "fixtures/datasets/jawildtext/board_vqa-04.jpg",
       "detection_recall": 0.8333,
       "cer": 0.5778,
-      "elapsed_ms": 1664.1,
+      "elapsed_ms": 4456.8,
       "fields": {},
       "diagnostics": {
         "engine": "rapidocr",
@@ -94,7 +94,7 @@
       "image": "fixtures/datasets/jawildtext/board_vqa-05.jpg",
       "detection_recall": 0.8333,
       "cer": 0.5778,
-      "elapsed_ms": 1814.6,
+      "elapsed_ms": 3964.5,
       "fields": {},
       "diagnostics": {
         "engine": "rapidocr",
@@ -108,10 +108,418 @@
       }
     },
     {
+      "image": "fixtures/datasets/jawildtext/board_vqa-06.jpg",
+      "detection_recall": 0.8737,
+      "cer": 0.8333,
+      "elapsed_ms": 5731.3,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 107,
+        "kept": 107,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-07.jpg",
+      "detection_recall": 0.0769,
+      "cer": 0.9659,
+      "elapsed_ms": 1500.9,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 5,
+        "kept": 5,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-08.jpg",
+      "detection_recall": 0.0455,
+      "cer": 0.9873,
+      "elapsed_ms": 3892.3,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 5,
+        "kept": 5,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-09.jpg",
+      "detection_recall": 0.7857,
+      "cer": 0.7111,
+      "elapsed_ms": 10542.0,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 168,
+        "kept": 168,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-10.jpg",
+      "detection_recall": 0.375,
+      "cer": 0.1121,
+      "elapsed_ms": 15520.2,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 31,
+        "kept": 31,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-11.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.0837,
+      "elapsed_ms": 10377.4,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 12,
+        "kept": 12,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9992,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-12.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.1995,
+      "elapsed_ms": 6128.4,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 29,
+        "kept": 29,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-13.jpg",
+      "detection_recall": 0.4444,
+      "cer": 0.7782,
+      "elapsed_ms": 24023.8,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 25,
+        "kept": 25,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9998,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-14.jpg",
+      "detection_recall": 0.9583,
+      "cer": 0.7617,
+      "elapsed_ms": 4441.6,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 25,
+        "kept": 25,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-15.jpg",
+      "detection_recall": 0.6923,
+      "cer": 0.4545,
+      "elapsed_ms": 3909.9,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 9,
+        "kept": 9,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-16.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.0748,
+      "elapsed_ms": 1908.8,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 14,
+        "kept": 14,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-17.jpg",
+      "detection_recall": 0.7143,
+      "cer": 0.5893,
+      "elapsed_ms": 6840.0,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 16,
+        "kept": 16,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-18.jpg",
+      "detection_recall": 0.6774,
+      "cer": 0.8016,
+      "elapsed_ms": 3061.4,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 35,
+        "kept": 35,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-19.jpg",
+      "detection_recall": 0.0882,
+      "cer": 0.9917,
+      "elapsed_ms": 4340.5,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 9,
+        "kept": 9,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.5,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-20.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.5526,
+      "elapsed_ms": 12132.6,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 5,
+        "kept": 5,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.999,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-21.jpg",
+      "detection_recall": 0.0357,
+      "cer": 0.9983,
+      "elapsed_ms": 952.3,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 1,
+        "kept": 1,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.5,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-22.jpg",
+      "detection_recall": 0.3165,
+      "cer": 0.788,
+      "elapsed_ms": 1905.7,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 30,
+        "kept": 30,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-23.jpg",
+      "detection_recall": 0.3929,
+      "cer": 0.6124,
+      "elapsed_ms": 1792.9,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 11,
+        "kept": 11,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-24.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.9149,
+      "elapsed_ms": 30379.4,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 27,
+        "kept": 27,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9995,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-25.jpg",
+      "detection_recall": 0.5238,
+      "cer": 0.6972,
+      "elapsed_ms": 1593.0,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 11,
+        "kept": 11,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.5,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-26.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.0092,
+      "elapsed_ms": 1593.0,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 4,
+        "kept": 4,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.5,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-27.jpg",
+      "detection_recall": 0.8154,
+      "cer": 0.8248,
+      "elapsed_ms": 5650.5,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 54,
+        "kept": 54,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-28.jpg",
+      "detection_recall": 0.8824,
+      "cer": 0.3333,
+      "elapsed_ms": 1089.1,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 16,
+        "kept": 16,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/board_vqa-29.jpg",
+      "detection_recall": 0.0256,
+      "cer": 0.9651,
+      "elapsed_ms": 974.3,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 1,
+        "kept": 1,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.5,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
       "image": "fixtures/datasets/jawildtext/handwriting_ocr-00.jpg",
       "detection_recall": 0.8571,
       "cer": 0.0377,
-      "elapsed_ms": 1051.7,
+      "elapsed_ms": 1074.1,
       "fields": {},
       "diagnostics": {
         "engine": "vision",
@@ -128,7 +536,7 @@
       "image": "fixtures/datasets/jawildtext/handwriting_ocr-01.jpg",
       "detection_recall": 1.0,
       "cer": 0.0392,
-      "elapsed_ms": 1005.8,
+      "elapsed_ms": 1396.5,
       "fields": {},
       "diagnostics": {
         "engine": "vision",
@@ -145,7 +553,7 @@
       "image": "fixtures/datasets/jawildtext/handwriting_ocr-02.jpg",
       "detection_recall": 1.0,
       "cer": 0.0642,
-      "elapsed_ms": 1008.3,
+      "elapsed_ms": 1833.7,
       "fields": {},
       "diagnostics": {
         "engine": "vision",
@@ -162,7 +570,7 @@
       "image": "fixtures/datasets/jawildtext/handwriting_ocr-03.jpg",
       "detection_recall": 1.0,
       "cer": 0.025,
-      "elapsed_ms": 713.9,
+      "elapsed_ms": 3200.0,
       "fields": {},
       "diagnostics": {
         "engine": "vision",
@@ -179,7 +587,7 @@
       "image": "fixtures/datasets/jawildtext/handwriting_ocr-04.jpg",
       "detection_recall": 1.0,
       "cer": 0.2295,
-      "elapsed_ms": 1350.6,
+      "elapsed_ms": 12666.0,
       "fields": {},
       "diagnostics": {
         "engine": "rapidocr",
@@ -196,7 +604,7 @@
       "image": "fixtures/datasets/jawildtext/handwriting_ocr-05.jpg",
       "detection_recall": 1.0,
       "cer": 0.1228,
-      "elapsed_ms": 928.1,
+      "elapsed_ms": 4000.2,
       "fields": {},
       "diagnostics": {
         "engine": "vision",
@@ -210,10 +618,418 @@
       }
     },
     {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-06.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.0932,
+      "elapsed_ms": 4492.7,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 5,
+        "kept": 5,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-07.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.1667,
+      "elapsed_ms": 12010.6,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 5,
+        "kept": 5,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9217,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-08.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.1827,
+      "elapsed_ms": 7080.6,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 3,
+        "kept": 3,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.5,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-09.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.117,
+      "elapsed_ms": 3156.6,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 7,
+        "kept": 7,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.5,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-10.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.1354,
+      "elapsed_ms": 7923.1,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 5,
+        "kept": 5,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9627,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-11.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.0288,
+      "elapsed_ms": 6318.6,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 6,
+        "kept": 6,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.97,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-12.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.1099,
+      "elapsed_ms": 2221.4,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 4,
+        "kept": 4,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.5,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-13.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.3511,
+      "elapsed_ms": 12066.0,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 6,
+        "kept": 6,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9999,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-14.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.3485,
+      "elapsed_ms": 1353.6,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 7,
+        "kept": 7,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-15.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.4127,
+      "elapsed_ms": 1832.4,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 7,
+        "kept": 7,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.8495,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-16.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.45,
+      "elapsed_ms": 4425.2,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 7,
+        "kept": 7,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9721,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-17.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.1531,
+      "elapsed_ms": 3202.5,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 4,
+        "kept": 4,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9387,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-18.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.2396,
+      "elapsed_ms": 3345.8,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 4,
+        "kept": 4,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.8691,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-19.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.9153,
+      "elapsed_ms": 2310.1,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 7,
+        "kept": 7,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9505,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-20.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.2627,
+      "elapsed_ms": 2669.7,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 4,
+        "kept": 4,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9073,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-21.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.1075,
+      "elapsed_ms": 2338.6,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 5,
+        "kept": 5,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9038,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-22.jpg",
+      "detection_recall": 0.8,
+      "cer": 0.6735,
+      "elapsed_ms": 6342.8,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 4,
+        "kept": 4,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9999,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-23.jpg",
+      "detection_recall": 0.875,
+      "cer": 0.9123,
+      "elapsed_ms": 6690.3,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 7,
+        "kept": 7,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-24.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.9298,
+      "elapsed_ms": 5357.0,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 6,
+        "kept": 6,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9571,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-25.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.056,
+      "elapsed_ms": 8115.8,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 7,
+        "kept": 7,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.967,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-26.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.1074,
+      "elapsed_ms": 4600.1,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 7,
+        "kept": 7,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9218,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-27.jpg",
+      "detection_recall": 0.8333,
+      "cer": 0.0495,
+      "elapsed_ms": 5648.9,
+      "fields": {},
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 5,
+        "kept": 5,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9895,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-28.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.1495,
+      "elapsed_ms": 2504.8,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 5,
+        "kept": 5,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/handwriting_ocr-29.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.1176,
+      "elapsed_ms": 1269.9,
+      "fields": {},
+      "diagnostics": {
+        "engine": "vision",
+        "raw_boxes": 5,
+        "kept": 5,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "fast"
+      }
+    },
+    {
       "image": "fixtures/datasets/jawildtext/receipt_kie-00.jpg",
       "detection_recall": 0.88,
       "cer": 0.3645,
-      "elapsed_ms": 2847.6,
+      "elapsed_ms": 7924.8,
       "fields": {
         "total": false,
         "company": false
@@ -233,7 +1049,7 @@
       "image": "fixtures/datasets/jawildtext/receipt_kie-01.jpg",
       "detection_recall": 0.8939,
       "cer": 0.1927,
-      "elapsed_ms": 3713.4,
+      "elapsed_ms": 8339.9,
       "fields": {
         "total": true,
         "company": false
@@ -253,7 +1069,7 @@
       "image": "fixtures/datasets/jawildtext/receipt_kie-02.jpg",
       "detection_recall": 0.5217,
       "cer": 0.4276,
-      "elapsed_ms": 2252.8,
+      "elapsed_ms": 4847.8,
       "fields": {
         "total": false,
         "company": false
@@ -273,7 +1089,7 @@
       "image": "fixtures/datasets/jawildtext/receipt_kie-03.jpg",
       "detection_recall": 0.9623,
       "cer": 0.1859,
-      "elapsed_ms": 4410.4,
+      "elapsed_ms": 9450.3,
       "fields": {
         "total": false,
         "company": false
@@ -293,7 +1109,7 @@
       "image": "fixtures/datasets/jawildtext/receipt_kie-04.jpg",
       "detection_recall": 0.9714,
       "cer": 0.2382,
-      "elapsed_ms": 2561.0,
+      "elapsed_ms": 6197.9,
       "fields": {
         "total": true,
         "company": false
@@ -313,7 +1129,7 @@
       "image": "fixtures/datasets/jawildtext/receipt_kie-05.jpg",
       "detection_recall": 0.9375,
       "cer": 0.1371,
-      "elapsed_ms": 2845.9,
+      "elapsed_ms": 4712.7,
       "fields": {
         "total": true,
         "company": false
@@ -328,8 +1144,488 @@
         "min_score": 0.3,
         "route": "robust"
       }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-06.jpg",
+      "detection_recall": 0.96,
+      "cer": 0.1859,
+      "elapsed_ms": 4049.7,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 51,
+        "kept": 51,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-07.jpg",
+      "detection_recall": 0.8889,
+      "cer": 0.2503,
+      "elapsed_ms": 7807.0,
+      "fields": {
+        "total": false,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 100,
+        "kept": 100,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-08.jpg",
+      "detection_recall": 0.8889,
+      "cer": 0.4524,
+      "elapsed_ms": 7277.3,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 51,
+        "kept": 51,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9999,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-09.jpg",
+      "detection_recall": 0.7632,
+      "cer": 0.43,
+      "elapsed_ms": 3949.4,
+      "fields": {
+        "total": false,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 37,
+        "kept": 37,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9999,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-10.jpg",
+      "detection_recall": 0.9167,
+      "cer": 0.2956,
+      "elapsed_ms": 4031.3,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 33,
+        "kept": 33,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-11.jpg",
+      "detection_recall": 0.9167,
+      "cer": 0.3186,
+      "elapsed_ms": 5765.6,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 34,
+        "kept": 34,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-12.jpg",
+      "detection_recall": 0.8909,
+      "cer": 0.252,
+      "elapsed_ms": 4059.2,
+      "fields": {
+        "total": false,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 53,
+        "kept": 53,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9999,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-13.jpg",
+      "detection_recall": 0.8889,
+      "cer": 0.145,
+      "elapsed_ms": 2688.2,
+      "fields": {
+        "total": false,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 40,
+        "kept": 40,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-14.jpg",
+      "detection_recall": 1.0,
+      "cer": 0.1727,
+      "elapsed_ms": 1851.5,
+      "fields": {
+        "total": false,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 20,
+        "kept": 20,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9999,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-15.jpg",
+      "detection_recall": 0.8409,
+      "cer": 0.3171,
+      "elapsed_ms": 2695.2,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 39,
+        "kept": 39,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-16.jpg",
+      "detection_recall": 0.9091,
+      "cer": 0.3432,
+      "elapsed_ms": 2290.9,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 26,
+        "kept": 26,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-17.jpg",
+      "detection_recall": 0.9032,
+      "cer": 0.3744,
+      "elapsed_ms": 2682.2,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 30,
+        "kept": 30,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-18.jpg",
+      "detection_recall": 0.9118,
+      "cer": 0.2702,
+      "elapsed_ms": 2096.4,
+      "fields": {
+        "total": false,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 31,
+        "kept": 31,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-19.jpg",
+      "detection_recall": 0.9423,
+      "cer": 0.2116,
+      "elapsed_ms": 4107.0,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 56,
+        "kept": 56,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9999,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-20.jpg",
+      "detection_recall": 0.9362,
+      "cer": 0.2675,
+      "elapsed_ms": 6895.6,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 59,
+        "kept": 59,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-21.jpg",
+      "detection_recall": 0.931,
+      "cer": 0.3169,
+      "elapsed_ms": 2734.0,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 30,
+        "kept": 30,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9999,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-22.jpg",
+      "detection_recall": 0.9062,
+      "cer": 0.2563,
+      "elapsed_ms": 2741.8,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 36,
+        "kept": 36,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-23.jpg",
+      "detection_recall": 0.9412,
+      "cer": 0.2915,
+      "elapsed_ms": 3705.3,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 59,
+        "kept": 59,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-24.jpg",
+      "detection_recall": 0.8919,
+      "cer": 0.2475,
+      "elapsed_ms": 7187.4,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 38,
+        "kept": 38,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-25.jpg",
+      "detection_recall": 0.9455,
+      "cer": 0.2942,
+      "elapsed_ms": 4146.7,
+      "fields": {
+        "total": false,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 53,
+        "kept": 53,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 0.9993,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-26.jpg",
+      "detection_recall": 0.9737,
+      "cer": 0.3056,
+      "elapsed_ms": 3018.4,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 38,
+        "kept": 38,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-27.jpg",
+      "detection_recall": 0.75,
+      "cer": 0.1884,
+      "elapsed_ms": 4313.3,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 39,
+        "kept": 39,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-28.jpg",
+      "detection_recall": 0.8788,
+      "cer": 0.2645,
+      "elapsed_ms": 2704.6,
+      "fields": {
+        "total": true,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 33,
+        "kept": 33,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
+    },
+    {
+      "image": "fixtures/datasets/jawildtext/receipt_kie-29.jpg",
+      "detection_recall": 0.8776,
+      "cer": 0.2418,
+      "elapsed_ms": 4124.5,
+      "fields": {
+        "total": false,
+        "company": false
+      },
+      "diagnostics": {
+        "engine": "rapidocr",
+        "raw_boxes": 54,
+        "kept": 54,
+        "dropped_empty": 0,
+        "dropped_low_score": 0,
+        "max_score": 1.0,
+        "min_score": 0.3,
+        "route": "robust"
+      }
     }
   ],
   "provider": "hybrid",
-  "date": "2026-12-10T23:14:42+0900"
+  "date": "2026-12-10T23:59:14+0900"
 }
