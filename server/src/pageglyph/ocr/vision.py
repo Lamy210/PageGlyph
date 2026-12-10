@@ -45,6 +45,7 @@ class VisionOcrEngine(OcrEngine):
         self.min_score = min_score
         # Vision ships with the OS, so the OS version is the model revision.
         self._cache_identity = f"vision|{platform.mac_ver()[0] or platform.platform()}"
+        self.last_diagnostics: dict = {}
 
     @property
     def cache_identity(self) -> str:
@@ -82,14 +83,24 @@ class VisionOcrEngine(OcrEngine):
 
         width, height = image.size
         lines: list[TextLine] = []
-        for observation in request.results() or []:
+        observations = list(request.results() or [])
+        dropped_empty = 0
+        dropped_low_score = 0
+        max_score = 0.0
+        for observation in observations:
             candidates = observation.topCandidates_(1)
             if not candidates:
+                dropped_empty += 1
                 continue
             candidate = candidates[0]
             text = str(candidate.string()).strip()
             score = float(candidate.confidence())
-            if not text or score < self.min_score:
+            max_score = max(max_score, score)
+            if not text:
+                dropped_empty += 1
+                continue
+            if score < self.min_score:
+                dropped_low_score += 1
                 continue
             bbox = observation.boundingBox()
             x = float(bbox.origin.x) * width
@@ -112,4 +123,13 @@ class VisionOcrEngine(OcrEngine):
                     direction=direction,
                 )
             )
+        self.last_diagnostics = {
+            "engine": self.name,
+            "raw_boxes": len(observations),
+            "kept": len(lines),
+            "dropped_empty": dropped_empty,
+            "dropped_low_score": dropped_low_score,
+            "max_score": round(max_score, 4),
+            "min_score": self.min_score,
+        }
         return OcrResult(lines=lines, engine=self.name)

@@ -10,7 +10,10 @@
     "flags": [
       "low_contrast"
     ],
-    "hypothesis": "V. M. WilsanDIRECTOR C. M. WILSON & Co. PTY. LTD. 10 TROODE STREET, WEST PERTH"
+    "fields": {
+      "company": "C. M. WILSON & Co. PTY. LTD."
+    },
+    "hypothesis": "V. M. Wilsan DIRECTOR C. M. WILSON & Co. PTY. LTD. 10 TROODE STREET, WEST PERTH"
   },
   {
     "image": "fixtures/real/card-2.jpg",
@@ -21,7 +24,8 @@
     "quad_method": "approx",
     "skew_correction": -0.99,
     "flags": [],
-    "hypothesis": "Phone: 1580Kentucky Fried ChickenCol. Harland Sanders Corbin, Ky."
+    "fields": {},
+    "hypothesis": "Phone: 1580 Kentucky Fried Chicken Col. Harland Sanders Corbin, Ky."
   },
   {
     "image": "fixtures/real/receipt-1.jpg",
@@ -32,6 +36,7 @@
     "quad_method": "approx",
     "skew_correction": -8.53,
     "flags": [],
+    "fields": {},
     "hypothesis": "OO"
   },
   {
@@ -46,7 +51,8 @@
       "noisy",
       "inverted_polarity"
     ],
-    "hypothesis": "araFlarenbergHarenbergHarembergschnitzler"
+    "fields": {},
+    "hypothesis": "ara Flarenberg Harenberg Haremberg schnitzler"
   },
   {
     "image": "fixtures/real/sign-2.jpg",
@@ -59,6 +65,7 @@
     "flags": [
       "inverted_polarity"
     ],
+    "fields": {},
     "hypothesis": "PETZHOLD"
   },
   {
@@ -73,6 +80,53 @@
       "noisy",
       "inverted_polarity"
     ],
+    "fields": {},
     "hypothesis": ""
+  },
+  {
+    "image": "fixtures/real/receipt2-1.jpg",
+    "expected_kind": "receipt",
+    "predicted_kind": "receipt",
+    "cer": 0.173,
+    "lines": 37,
+    "quad_method": "approx",
+    "skew_correction": -0.16,
+    "flags": [],
+    "fields": {
+      "date": "30.07.2007",
+      "total": 54.5,
+      "email": "grossescheidegg@bluewin.ch",
+      "phone": "033 853 67 16"
+    },
+    "hypothesis": "Berghotel Grosse Scheidegg 3818 Grindelwald Familie R. Müller Rech. Nr. 4572 Bar 30.07.2007/13:29:17 Tisch 7/01 2xLatte Macchiato 4.50 CHF 5.00 CHF 1xGloki 1xSchweinschnitzel 22.00 CHF à 1xChässpätzli 18.50 à 9.00 5.00 22.00 18.50 CHF 54.50 CHF Total : 3.85 Incl. 7.6% MwSt 54.50 CHF: Entspricht in Euro 36.33 EUR Es bediente Sie: Ursula MwSt Nr.: 430 234 Tel.: 033 853 67 16 Fax. : 033 853 67 19 E-mail: grossescheidegg@bluewin.ch"
+  },
+  {
+    "image": "fixtures/real/handwritten-1.jpg",
+    "expected_kind": "document",
+    "predicted_kind": "document",
+    "cer": 0.39,
+    "lines": 8,
+    "quad_method": "approx",
+    "skew_correction": 0.65,
+    "flags": [],
+    "fields": {},
+    "hypothesis": "212-19/8 3 Ma. Thompaon Alf 4 658 Mr. Amos, Regional Directir # 39 #39 I. Audas, mance Left. #39 9M: Hazzard, Religions Dept."
+  },
+  {
+    "image": "fixtures/real/jpsign-1.jpg",
+    "expected_kind": "sign",
+    "predicted_kind": "screenshot",
+    "cer": 2.119,
+    "lines": 38,
+    "quad_method": "approx",
+    "skew_correction": 1.31,
+    "flags": [
+      "noisy",
+      "inverted_polarity"
+    ],
+    "fields": {
+      "phone": "03-0457-3078"
+    },
+    "hypothesis": "24H OK！B=TO番番日わ. んぱくランド 243日：（03-0457-3078 Te 情報満載風俗肉|「マンド 3伎町圏8Bar PAN 飲み方 300 当ビルを焼叙々苑Meat & Cheese FactoryER-ビッグミートB1↓DVOL 受付B相GIOTOI ふぶマッサージ128剃り上"
   }
 ]

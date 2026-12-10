@@ -43,10 +43,18 @@ class HybridOcrEngine(OcrEngine):
         if (landscape or latin_only) and getattr(self.fast, "available", True):
             try:
                 result = self.fast.recognize(image, languages)
+                self.last_diagnostics = {
+                    **getattr(self.fast, "last_diagnostics", {}),
+                    "route": "fast",
+                }
                 if result.lines:
                     result.engine = f"{self.fast.name}+{self.robust.name}"
                     return result
             except Exception as exc:
                 log.debug("fast OCR failed, using robust backend: %s", exc)
         result = self.robust.recognize(image, languages)
+        self.last_diagnostics = {
+            **getattr(self.robust, "last_diagnostics", {}),
+            "route": "robust",
+        }
         return result

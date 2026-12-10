@@ -47,7 +47,6 @@ class RapidOcrEngine(OcrEngine):
     @property
     def cache_identity(self) -> str:
         """RapidOCR package revision, language and any custom weight digests.
-
         The bundled/default weights are versioned with the package, so the
         package version and ``lang`` identify them.  Explicit model paths are
         hashed so replacing a file is a cache miss even at the same version.
@@ -92,6 +91,10 @@ class RapidOcrEngine(OcrEngine):
         texts = getattr(result, "txts", None) or ()
         scores = getattr(result, "scores", None) or ()
         lines: list[TextLine] = []
+        raw_count = len(boxes) if boxes is not None else 0
+        dropped_empty = 0
+        dropped_low_score = 0
+        max_score = 0.0
         if boxes is not None:
             for index, box in enumerate(boxes):
                 try:
@@ -99,7 +102,12 @@ class RapidOcrEngine(OcrEngine):
                     score = float(scores[index]) if index < len(scores) else 0.0
                 except (IndexError, TypeError):
                     continue
-                if not text.strip() or score < self.min_score:
+                max_score = max(max_score, score)
+                if not text.strip():
+                    dropped_empty += 1
+                    continue
+                if score < self.min_score:
+                    dropped_low_score += 1
                     continue
                 points = [(float(p[0]), float(p[1])) for p in box]
                 rect = Rect.from_polygon(points)
@@ -113,6 +121,15 @@ class RapidOcrEngine(OcrEngine):
                         direction=direction,
                     )
                 )
+        self.last_diagnostics = {
+            "engine": self.name,
+            "raw_boxes": raw_count,
+            "kept": len(lines),
+            "dropped_empty": dropped_empty,
+            "dropped_low_score": dropped_low_score,
+            "max_score": round(max_score, 4),
+            "min_score": self.min_score,
+        }
         return OcrResult(lines=lines, engine=self.name)
 
     @property

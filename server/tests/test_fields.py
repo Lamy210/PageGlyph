@@ -74,3 +74,30 @@ def test_company_hint_is_case_insensitive_and_postal_ignores_phone():
     assert fields["company"]["value"] == "C. M. WILSON & CO. PTY. LTD."
     assert fields["postal_code"]["value"] == "〒669-5814"
     assert fields["phone"]["value"] == "03-2556-5751"
+
+
+def test_european_dot_date_and_total():
+    fields = extract_fields(
+        [
+            line("30.07.2007/13:29:17", 0),
+            line("Total : CHF 54.50", 30),
+        ]
+    )
+    assert fields["date"]["value"] == "30.07.2007"
+    assert fields["total"]["value"] == 54.5
+
+
+def test_total_from_same_row_bold_amount():
+    lines = [
+        line("Total :", 100),
+        TextLine(text="54.50", rect=Rect(400, 96, 120, 44), score=0.95),
+        line("Incl. 7.6% MwSt 3.85", 160),
+    ]
+    # Fix rects: hint line height 24 at y100 via line(); amount line taller.
+    fields = extract_fields(lines)
+    assert fields["total"]["value"] == 54.5
+
+
+def test_decimal_comma_amount():
+    fields = extract_fields([line("合計 12,50", 0)])
+    assert fields["total"]["value"] == 12.5

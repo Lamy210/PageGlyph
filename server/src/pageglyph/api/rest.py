@@ -525,6 +525,7 @@ async def diagnostics_image(
         "imageProfile": profile.to_dict(),
         "classification": classify_image(profile, lines, extracted),
         "fields": extracted,
+        "ocrDiagnostics": dict(getattr(pipeline.ocr, "last_diagnostics", {}) or {}),
         "sourceLang": normalize(source_lang),
         "targetLang": target,
         "engine": engine,
