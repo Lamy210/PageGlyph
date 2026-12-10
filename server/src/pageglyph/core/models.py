@@ -60,6 +60,7 @@ CATALOG: tuple[ModelSpec, ...] = (
         size="1.3 GB Q4_K_M",
         backend="ollama",
         ollama_tag="hf.co/tencent/Hy-MT3-1.8B-GGUF:Q4_K_M",
+        sha256="7a7d65a16b386818dea081ac262f16a960c048772b3ced6fd9e8b5c94d8c2845",
         hf_repo="tencent/Hy-MT3-1.8B",
         note="Best quality/size for image translation; recommended default.",
         revision="Q4_K_M",
@@ -105,6 +106,7 @@ CATALOG: tuple[ModelSpec, ...] = (
         size="7.7 GB Q4",
         backend="ollama",
         ollama_tag="gemma4:12b",
+        sha256="c7597fc90b86aff6965317f37dd5465402284e26382d9b4bf2dfe3ef1491f4b6",
         hf_repo="google/gemma-4-12B-it",
         note="Strong English/Japanese quality; disable thinking; ~13 tok/s on M4.",
         revision="Q4",
@@ -120,6 +122,7 @@ CATALOG: tuple[ModelSpec, ...] = (
         size="~7 GB Q4",
         backend="ollama",
         ollama_tag="gemma4:e4b",
+        sha256="eb2177adf7646d15faead94fdad6d3e170dc8015653418a3b7d5d52a6380be5b",
         hf_repo="google/gemma-4-E4B-it",
         note="Much faster than 12B; lower quality; good everyday local option.",
     ),
@@ -163,16 +166,24 @@ def registry() -> list[dict[str, object]]:
     return [spec.to_dict() for spec in CATALOG]
 
 
-def installed_ollama_models(host: str = "http://127.0.0.1:11434") -> list[str]:
+def installed_ollama_digests(host: str = "http://127.0.0.1:11434") -> dict[str, str]:
+    """Map Ollama model name -> manifest digest (``sha256:...`` stripped)."""
     try:
         import httpx
 
         with httpx.Client(timeout=2.0, trust_env=False) as client:
             response = client.get(host.rstrip("/") + "/api/tags")
         response.raise_for_status()
-        return [str(item.get("name", "")) for item in response.json().get("models", [])]
+        return {
+            str(item.get("name", "")): str(item.get("digest", "")).removeprefix("sha256:")
+            for item in response.json().get("models", [])
+        }
     except Exception:
-        return []
+        return {}
+
+
+def installed_ollama_models(host: str = "http://127.0.0.1:11434") -> list[str]:
+    return list(installed_ollama_digests(host))
 
 
 def installed_mlx_models(settings: Settings) -> list[str]:
@@ -296,6 +307,18 @@ def install(
         if not shutil.which("ollama"):
             raise RuntimeError("ollama is not installed; install it from https://ollama.com")
         subprocess.run(["ollama", "pull", spec.ollama_tag], check=True)
+        if spec.sha256:
+            host = settings.translate.base_url or "http://127.0.0.1:11434"
+            actual = installed_ollama_digests(host).get(spec.ollama_tag, "")
+            if actual and actual.lower() != spec.sha256.lower():
+                raise RuntimeError(
+                    f"ollama digest mismatch for {spec.ollama_tag}: "
+                    f"expected {spec.sha256}, got {actual}; refusing to trust this pull"
+                )
+            if not actual:
+                raise RuntimeError(
+                    f"could not verify ollama digest for {spec.ollama_tag} via {host}/api/tags"
+                )
         return spec.ollama_tag
     if backend == "mlx":
         if not spec.hf_repo:

@@ -128,3 +128,43 @@ def test_recommendation_skips_manually_installed_gated_dir(settings, monkeypatch
     monkeypatch.setattr(models, "installed_ollama_models", lambda host=None: [])
 
     assert models.recommendation(settings) == ""
+
+
+def test_ollama_install_verifies_digest(settings, monkeypatch):
+    spec = models.find("hymt3-1.8b")
+
+    monkeypatch.setattr(models.shutil, "which", lambda name: "/usr/bin/ollama")
+    monkeypatch.setattr(models.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(
+        models,
+        "installed_ollama_digests",
+        lambda host=None: {spec.ollama_tag: spec.sha256.upper()},
+    )
+
+    assert models.install(spec, settings, backend="ollama") == spec.ollama_tag
+
+
+def test_ollama_install_rejects_digest_mismatch(settings, monkeypatch):
+    spec = models.find("hymt3-1.8b")
+
+    monkeypatch.setattr(models.shutil, "which", lambda name: "/usr/bin/ollama")
+    monkeypatch.setattr(models.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(
+        models,
+        "installed_ollama_digests",
+        lambda host=None: {spec.ollama_tag: "0" * 64},
+    )
+
+    try:
+        models.install(spec, settings, backend="ollama")
+    except RuntimeError as exc:
+        assert "digest mismatch" in str(exc)
+    else:
+        raise AssertionError("expected digest mismatch")
+
+
+def test_catalog_pins_ollama_digests():
+    for alias in ("hymt3-1.8b", "gemma4-12b", "gemma4-e4b"):
+        spec = models.find(alias)
+        assert len(spec.sha256) == 64
+        int(spec.sha256, 16)
