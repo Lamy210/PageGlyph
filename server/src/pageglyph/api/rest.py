@@ -725,6 +725,27 @@ async def pdf_job_cancel(request: Request, job_id: str, auth: JobAuthDep) -> JSO
     return JSONResponse(_pdf_job_payload(job))
 
 
+@router.post("/translate/pdf/jobs/{job_id}/resume", status_code=202)
+async def pdf_job_resume(
+    request: Request,
+    job_id: str,
+    pipeline: PipelineDep,
+    settings: SettingsDep,
+    auth: JobAuthDep,
+) -> JSONResponse:
+    del auth
+    store = request.app.state.pdf_jobs
+    job = store.get(job_id)
+    if job is None:
+        return _error("job not found", 404, "not_found")
+    if job.status not in {"failed", "cancelled"}:
+        return _error(
+            f"job is {job.status}; only failed or cancelled jobs can resume", 409, "not_resumable"
+        )
+    resumed = await asyncio.to_thread(store.resume, job_id, pipeline, settings)
+    return JSONResponse(_pdf_job_payload(resumed), status_code=202)
+
+
 @router.post("/translate/batch")
 async def translate_batch(
     request: Request,

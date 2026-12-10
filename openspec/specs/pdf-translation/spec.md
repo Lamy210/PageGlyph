@@ -60,10 +60,18 @@ Long PDFs SHALL be runnable as background jobs through
 downloadable result and cancellation through `/api/v1/translate/pdf/jobs/{id}`,
 `/result` and `DELETE`. Job metadata and results SHALL persist under the
 PageGlyph home directory. An unfinished job found after a restart SHALL be
-marked failed, never completed. The store SHALL bound active and queued jobs,
-apply a retention age, keep a bounded number of recent jobs, and allow a
-terminal job to be deleted. A cancel that races with completion SHALL end as
-`cancelled` and SHALL NOT publish a result.
+marked failed, never completed, and SHALL be resumable: each completed page is
+checkpointed under the job directory and `POST .../jobs/{id}/resume` reuses
+those pages without re-translating them. The store SHALL bound active and
+queued jobs, apply a retention age, keep a bounded number of recent jobs, and
+allow a terminal job to be deleted. A cancel that races with completion SHALL
+end as `cancelled` and SHALL NOT publish a result.
+
+#### Scenario: resume after failure
+
+- **WHEN** a job fails after some pages completed and is resumed
+- **THEN** checkpointed pages are reused
+- **AND** only unfinished pages are rendered and translated.
 
 #### Scenario: browser disconnect
 

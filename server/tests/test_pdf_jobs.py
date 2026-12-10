@@ -20,6 +20,13 @@ def sample_pdf() -> bytes:
     return buffer.getvalue()
 
 
+def two_page_pdf() -> bytes:
+    pages = [Image.new("RGB", (240, 160), color) for color in ("white", "black")]
+    buffer = io.BytesIO()
+    pages[0].save(buffer, format="PDF", save_all=True, append_images=pages[1:], resolution=72)
+    return buffer.getvalue()
+
+
 def wait_for_job(client, job_id: str, timeout: float = 15.0) -> dict:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -278,3 +285,52 @@ def test_restart_fails_completed_job_without_result(settings):
     assert loaded is not None
     assert loaded.status == "failed"
     assert "missing" in loaded.error
+
+
+def test_pdf_job_resume_skips_checkpointed_pages(client, pipeline, monkeypatch):
+    original = pipeline.translate_image
+    calls = {"count": 0}
+
+    def flaky(*args, **kwargs):
+        calls["count"] += 1
+        if calls["count"] == 2:
+            raise RuntimeError("page two failed")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(pipeline, "translate_image", flaky)
+    created = client.post(
+        "/api/v1/translate/pdf/jobs",
+        files={"file": ("two.pdf", two_page_pdf(), "application/pdf")},
+        data={"sourceLang": "en", "targetLang": "ja", "dpi": 72},
+    )
+    assert created.status_code == 202
+    job_id = created.json()["id"]
+    failed = wait_for_job(client, job_id)
+    assert failed["status"] == "failed"
+    assert calls["count"] == 2
+
+    resumed = client.post(f"/api/v1/translate/pdf/jobs/{job_id}/resume")
+    assert resumed.status_code == 202
+
+    final = wait_for_job(client, job_id)
+    assert final["status"] == "completed"
+    assert final["pages"] == 2
+    # Page 1 came from the checkpoint; only page 2 was translated again.
+    assert calls["count"] == 3
+
+    result = client.get(final["resultUrl"])
+    assert result.status_code == 200
+    assert result.content.startswith(b"%PDF")
+
+
+def test_pdf_job_resume_rejects_running_job(client):
+    created = client.post(
+        "/api/v1/translate/pdf/jobs",
+        files={"file": ("sample.pdf", sample_pdf(), "application/pdf")},
+    )
+    job_id = created.json()["id"]
+    wait_for_job(client, job_id)
+
+    response = client.post(f"/api/v1/translate/pdf/jobs/{job_id}/resume")
+
+    assert response.status_code == 409

@@ -46,6 +46,8 @@ def translate_pdf(
     progress: Callable[[int, int], None] | None = None,
     on_details: Callable[[dict[str, Any]], None] | None = None,
     cancel_event: threading.Event | None = None,
+    completed_pages: dict[int, PdfPageResult] | None = None,
+    on_page: Callable[[PdfPageResult], None] | None = None,
 ) -> tuple[bytes, list[PdfPageResult]]:
     if not data.startswith(b"%PDF"):
         raise PdfError("not a PDF file")
@@ -98,6 +100,11 @@ def translate_pdf(
                 from pageglyph.translate.base import TranslationCancelled
 
                 raise TranslationCancelled("PDF translation cancelled")
+            if completed_pages is not None and index in completed_pages:
+                results.append(completed_pages[index])
+                if progress:
+                    progress(index + 1, page_count)
+                continue
             image = render(index)
             decoded = DecodedImage(
                 image=image,
@@ -124,15 +131,16 @@ def translate_pdf(
             encoded, media_type = encode_image(
                 translated, fmt="jpeg", quality=settings.image.quality
             )
-            results.append(
-                PdfPageResult(
-                    index=index,
-                    image=encoded,
-                    media_type=media_type,
-                    boxes=len(result.groups),
-                    elapsed_ms=result.elapsed_ms,
-                )
+            page_result = PdfPageResult(
+                index=index,
+                image=encoded,
+                media_type=media_type,
+                boxes=len(result.groups),
+                elapsed_ms=result.elapsed_ms,
             )
+            results.append(page_result)
+            if on_page is not None:
+                on_page(page_result)
             if progress:
                 progress(index + 1, page_count)
     finally:

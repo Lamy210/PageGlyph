@@ -22,7 +22,7 @@ from typing import Any
 
 from pageglyph.config import Settings
 from pageglyph.core.jobs import JobCancelled, JobRejected
-from pageglyph.pdf.translate import translate_pdf
+from pageglyph.pdf.translate import PdfPageResult, translate_pdf
 from pageglyph.translate.base import TranslationCancelled
 
 log = logging.getLogger(__name__)
@@ -322,6 +322,8 @@ class PdfJobStore:
                 dpi=job.dpi,
                 progress=progress,
                 cancel_event=event,
+                completed_pages=self._load_completed_pages(job_id),
+                on_page=lambda page: self._store_completed_page(job_id, page),
             )
         except (TranslationCancelled, JobCancelled):
             self._finish(job_id, "cancelled")
@@ -369,7 +371,107 @@ class PdfJobStore:
         if discard:
             result.unlink(missing_ok=True)
             return
+        shutil.rmtree(directory / "pages", ignore_errors=True)
         self._prune()
+
+    def resume(self, job_id: str, pipeline: Any, settings: Settings) -> PdfJob | None:
+        """Restart a failed/cancelled job, reusing checkpointed pages."""
+        source = self.root / job_id / "source.pdf"
+        job = self.get(job_id)
+        if job is None or job.status not in {"failed", "cancelled"}:
+            return job
+        data = source.read_bytes()
+        event = threading.Event()
+        with self._lock:
+            current = self._records.get(job_id)
+            if current is None or current.status not in {"failed", "cancelled"}:
+                return current
+            current.status = "queued"
+            current.error = ""
+            current.has_result = False
+            current.updated = time.time()
+            self._events[job_id] = event
+            self._save(current)
+        thread = threading.Thread(
+            target=self._run,
+            args=(job_id, data, pipeline, settings, event),
+            name=f"pageglyph-pdf-{job_id}",
+            daemon=True,
+        )
+        with self._lock:
+            self._threads[job_id] = thread
+        thread.start()
+        return current
+
+    def _load_completed_pages(self, job_id: str) -> dict[int, PdfPageResult]:
+        pages_dir = self.root / job_id / "pages"
+        meta_path = pages_dir / "pages.json"
+        if not meta_path.is_file():
+            return {}
+        try:
+            entries = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        completed: dict[int, PdfPageResult] = {}
+        if not isinstance(entries, list):
+            return {}
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            try:
+                index = int(entry["index"])
+                image = (pages_dir / f"{index:04d}.jpg").read_bytes()
+                completed[index] = PdfPageResult(
+                    index=index,
+                    image=image,
+                    media_type=str(entry.get("media_type") or "image/jpeg"),
+                    boxes=int(entry.get("boxes") or 0),
+                    elapsed_ms=float(entry.get("elapsed_ms") or 0.0),
+                )
+            except (KeyError, OSError, TypeError, ValueError):
+                continue
+        return completed
+
+    def _store_completed_page(self, job_id: str, page: PdfPageResult) -> None:
+        pages_dir = self.root / job_id / "pages"
+        try:
+            pages_dir.mkdir(parents=True, exist_ok=True)
+            target = pages_dir / f"{page.index:04d}.jpg"
+            temporary = pages_dir / f".{page.index:04d}.tmp"
+            with temporary.open("wb") as handle:
+                handle.write(page.image)
+                handle.flush()
+                os.fsync(handle.fileno())
+            temporary.replace(target)
+            _fsync_dir(pages_dir)
+            meta_path = pages_dir / "pages.json"
+            entries: list[dict[str, Any]] = []
+            if meta_path.is_file():
+                try:
+                    loaded = json.loads(meta_path.read_text(encoding="utf-8"))
+                    if isinstance(loaded, list):
+                        entries = [e for e in loaded if isinstance(e, dict)]
+                except (OSError, ValueError):
+                    entries = []
+            entries = [e for e in entries if e.get("index") != page.index]
+            entries.append(
+                {
+                    "index": page.index,
+                    "media_type": page.media_type,
+                    "boxes": page.boxes,
+                    "elapsed_ms": page.elapsed_ms,
+                }
+            )
+            entries.sort(key=lambda e: int(e.get("index") or 0))
+            meta_tmp = pages_dir / ".pages.json.tmp"
+            with meta_tmp.open("w", encoding="utf-8") as handle:
+                handle.write(json.dumps(entries, ensure_ascii=False))
+                handle.flush()
+                os.fsync(handle.fileno())
+            meta_tmp.replace(meta_path)
+            _fsync_dir(pages_dir)
+        except OSError as exc:
+            log.warning("could not checkpoint PDF page %s: %s", page.index, exc)
 
     def remove(self, job_id: str) -> PdfJob | None:
         """Delete a terminal job; active jobs must be cancelled first."""
