@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.1.31] — 2026-12-10
+
+### Added
+
+- Real-photo evaluation fixtures (licensed Wikimedia CC/PD images) with
+  hand-transcribed references, plus recorded classification/OCR/quad results.
+
+### Fixed
+
+- Field extraction: company hints are case-insensitive (`LTD.`), and postal
+  codes no longer match phone-number substrings.
+- Classification: circular contours no longer count as rectangular regions,
+  the screenshot top-band rule requires text in the band, and labelled short
+  phone numbers classify as business cards.
+- `detect_quad_detailed` exposes detection confidence (approx/hull/none).
+
+### Notes
+
+- PP-OCRv6 Medium measured worse than Small on the tuning corpus
+  (CER 0.053 vs 0.025, vertical regression); not adopted. See PoC record.
+
 ## [0.1.30] — 2026-12-10
 
 ### Added
