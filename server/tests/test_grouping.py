@@ -101,3 +101,28 @@ def test_two_vertical_columns_read_right_to_left():
     groups, _ = group_lines(lines)
     # The right column comes first even though it starts lower on the page.
     assert [group.text for group in groups] == ["right bubble", "left bubble"]
+
+
+def test_vertical_columns_with_full_width_caption_stay_right_to_left():
+    lines = [
+        line("left bubble", 100, 40, 40, 200, direction="vertical"),
+        line("right bubble", 500, 40, 40, 200, direction="vertical"),
+        # Full-width caption reaching past the right column: previously this
+        # poisoned gutter detection and flipped the page to left-to-right.
+        line("full width caption text", 60, 700, 640, 30),
+    ]
+    groups, _ = group_lines(lines)
+    assert [group.text for group in groups] == [
+        "right bubble",
+        "left bubble",
+        "full width caption text",
+    ]
+
+
+def test_vertical_without_gutter_falls_back_right_to_left():
+    lines = [
+        line("left bubble", 100, 300, 200, 100, direction="vertical"),
+        line("right bubble", 250, 40, 200, 100, direction="vertical"),
+    ]
+    groups, _ = group_lines(lines)
+    assert [group.text for group in groups] == ["right bubble", "left bubble"]

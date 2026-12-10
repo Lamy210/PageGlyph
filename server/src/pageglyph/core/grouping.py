@@ -133,16 +133,28 @@ def order_groups(groups: list[TextGroup]) -> list[TextGroup]:
 
     A plain ``(y, x)`` sort interleaves two side-by-side columns.  When there is
     a clear vertical gutter, read one column at a time: left-to-right for
-    horizontal text, right-to-left for vertical CJK text.  Otherwise keep the
-    familiar top-to-bottom order.
+    horizontal text, right-to-left for vertical CJK text.  Full-width spanning
+    groups (captions/footers) are excluded from gutter detection and placed by
+    vertical position.  Without a gutter, vertical pages fall back to
+    right-to-left ordering instead of silently becoming left-to-right.
     """
     if len(groups) < 2:
         return list(groups)
     vertical = sum(group.direction == "vertical" for group in groups) * 2 > len(groups)
-    columns = _split_columns(groups)
-    if columns is not None:
-        ordered = columns if not vertical else list(reversed(columns))
-        return [group for column in ordered for group in sorted(column, key=_row_order)]
+    split = _split_columns(groups)
+    if split is not None:
+        columns, spanning = split
+        ordered_columns = columns if not vertical else list(reversed(columns))
+        result = [group for column in ordered_columns for group in sorted(column, key=_row_order)]
+        for group in sorted(spanning, key=_row_order):
+            position = next(
+                (i for i, other in enumerate(result) if other.rect.y > group.rect.y),
+                len(result),
+            )
+            result.insert(position, group)
+        return result
+    if vertical:
+        return sorted(groups, key=lambda group: (-group.rect.right, group.rect.y))
     return sorted(groups, key=_row_order)
 
 
@@ -150,16 +162,27 @@ def _row_order(group: TextGroup) -> tuple[int, int]:
     return (group.rect.y, group.rect.x)
 
 
-def _split_columns(groups: list[TextGroup]) -> list[list[TextGroup]] | None:
+def _split_columns(
+    groups: list[TextGroup],
+) -> tuple[list[list[TextGroup]], list[TextGroup]] | None:
     """Split on the widest vertical gutter, if it is wide enough to be real.
 
     Requiring a gap of at least ~1.5% of the page width (and 10 px) keeps
     ordinary bubble spacing from being mistaken for a column boundary.
+    Full-width groups (spanning >= 80% of the content width) are returned
+    separately: including them would poison the cumulative-reach gutter search
+    and flip vertical pages to left-to-right whenever a caption reaches the
+    far column.
     """
-    ordered = sorted(groups, key=lambda group: group.rect.x)
-    left = ordered[0].rect.x
-    right = max(group.rect.right for group in ordered)
+    left = min(group.rect.x for group in groups)
+    right = max(group.rect.right for group in groups)
     span = max(1, right - left)
+    spanning = [group for group in groups if group.rect.width >= span * 0.8]
+    spanning_ids = {id(group) for group in spanning}
+    narrow = [group for group in groups if id(group) not in spanning_ids]
+    if len(narrow) < 2:
+        return None
+    ordered = sorted(narrow, key=lambda group: group.rect.x)
     minimum = max(10, int(span * 0.015))
     reach = ordered[0].rect.right
     best_gap = 0
@@ -172,7 +195,7 @@ def _split_columns(groups: list[TextGroup]) -> list[list[TextGroup]] | None:
         reach = max(reach, group.rect.right)
     if best_gap < minimum or best_index == 0:
         return None
-    return [ordered[:best_index], ordered[best_index:]]
+    return [ordered[:best_index], ordered[best_index:]], spanning
 
 
 def _belongs_together(left: TextLine, right: TextLine, median_h: float, median_w: float) -> bool:
@@ -213,8 +236,9 @@ def _belongs_together(left: TextLine, right: TextLine, median_h: float, median_w
 def _reading_order(lines: list[TextLine]) -> list[TextLine]:
     vertical = sum(line.direction == "vertical" for line in lines) * 2 > len(lines)
     if vertical:
-        # Right-to-left columns, top-to-bottom within a column.
-        return sorted(lines, key=lambda line: (-line.rect.x, line.rect.y))
+        # Right-to-left columns, top-to-bottom within a column.  Use the right
+        # edge so this agrees with the engine-level reading-order key.
+        return sorted(lines, key=lambda line: (-line.rect.right, line.rect.y))
     return sorted(lines, key=lambda line: (line.rect.y, line.rect.x))
 
 
