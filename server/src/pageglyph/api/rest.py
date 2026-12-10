@@ -32,6 +32,7 @@ from pageglyph.api.deps import (
     set_monitor_summary,
 )
 from pageglyph.core import models as model_registry
+from pageglyph.core.classify import classify_image
 from pageglyph.core.fields import extract_fields
 from pageglyph.core.grouping import group_lines
 from pageglyph.core.jobs import JobCancelled, JobRejected
@@ -515,12 +516,15 @@ async def diagnostics_image(
     except Exception as exc:
         log.exception("diagnostics failed")
         return _error(str(exc), 500, "diagnostics_error")
+    profile = analyze_image(decoded.image)
+    extracted = extract_fields(lines)
     payload: dict[str, Any] = {
         "success": True,
         "width": decoded.width,
         "height": decoded.height,
-        "imageProfile": analyze_image(decoded.image).to_dict(),
-        "fields": extract_fields(lines),
+        "imageProfile": profile.to_dict(),
+        "classification": classify_image(profile, lines, extracted),
+        "fields": extracted,
         "sourceLang": normalize(source_lang),
         "targetLang": target,
         "engine": engine,

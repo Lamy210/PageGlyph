@@ -1,0 +1,540 @@
+{
+  "files": 54,
+  "macro_f1": 1.0,
+  "per_kind": {
+    "business_card": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 6
+    },
+    "receipt": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 6
+    },
+    "manga": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 18
+    },
+    "screenshot": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 9
+    },
+    "sign": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 6
+    },
+    "document": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 9
+    },
+    "unknown": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 0
+    }
+  },
+  "field_accuracy": {
+    "company": 1.0,
+    "date": 1.0,
+    "email": 1.0,
+    "phone": 1.0,
+    "postal_code": 1.0,
+    "total": 1.0
+  },
+  "rows": [
+    {
+      "image": "fixtures/corpus/tuning/tuning-000.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 3981.5,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-001.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 1660.6,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-002.jpg",
+      "expected": "screenshot",
+      "predicted": "screenshot",
+      "confidence": 0.7,
+      "elapsed_ms": 1056.6,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-003.jpg",
+      "expected": "document",
+      "predicted": "document",
+      "confidence": 0.6,
+      "elapsed_ms": 606.5,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-004.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 1607.4,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-005.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 1174.6,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-006.jpg",
+      "expected": "screenshot",
+      "predicted": "screenshot",
+      "confidence": 0.7,
+      "elapsed_ms": 458.9,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-007.jpg",
+      "expected": "document",
+      "predicted": "document",
+      "confidence": 0.6,
+      "elapsed_ms": 337.3,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-008.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 1354.0,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-009.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 4460.4,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-010.jpg",
+      "expected": "screenshot",
+      "predicted": "screenshot",
+      "confidence": 0.7,
+      "elapsed_ms": 1070.4,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-011.jpg",
+      "expected": "document",
+      "predicted": "document",
+      "confidence": 0.6,
+      "elapsed_ms": 1450.1,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-012.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 5657.6,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-013.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 4016.6,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-014.jpg",
+      "expected": "screenshot",
+      "predicted": "screenshot",
+      "confidence": 0.7,
+      "elapsed_ms": 844.6,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-015.jpg",
+      "expected": "document",
+      "predicted": "document",
+      "confidence": 0.6,
+      "elapsed_ms": 769.6,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-016.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 3461.8,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-017.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 4757.1,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-018.jpg",
+      "expected": "screenshot",
+      "predicted": "screenshot",
+      "confidence": 0.7,
+      "elapsed_ms": 1149.8,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-019.jpg",
+      "expected": "document",
+      "predicted": "document",
+      "confidence": 0.6,
+      "elapsed_ms": 646.2,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-020.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 5129.8,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-021.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 3199.9,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-022.jpg",
+      "expected": "screenshot",
+      "predicted": "screenshot",
+      "confidence": 0.7,
+      "elapsed_ms": 1200.2,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/tuning/tuning-023.jpg",
+      "expected": "document",
+      "predicted": "document",
+      "confidence": 0.6,
+      "elapsed_ms": 1087.8,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-000.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 4861.4,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-001.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 3607.2,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-002.jpg",
+      "expected": "screenshot",
+      "predicted": "screenshot",
+      "confidence": 0.7,
+      "elapsed_ms": 929.1,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-003.jpg",
+      "expected": "document",
+      "predicted": "document",
+      "confidence": 0.6,
+      "elapsed_ms": 872.7,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-004.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 4700.3,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-005.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 4419.2,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-006.jpg",
+      "expected": "screenshot",
+      "predicted": "screenshot",
+      "confidence": 0.7,
+      "elapsed_ms": 834.5,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-007.jpg",
+      "expected": "document",
+      "predicted": "document",
+      "confidence": 0.6,
+      "elapsed_ms": 741.0,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-008.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 6600.0,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-009.jpg",
+      "expected": "manga",
+      "predicted": "manga",
+      "confidence": 0.8,
+      "elapsed_ms": 3908.6,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-010.jpg",
+      "expected": "screenshot",
+      "predicted": "screenshot",
+      "confidence": 0.7,
+      "elapsed_ms": 748.5,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus/eval/eval-011.jpg",
+      "expected": "document",
+      "predicted": "document",
+      "confidence": 0.6,
+      "elapsed_ms": 712.2,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus-docs/tuning/tuning-000.jpg",
+      "expected": "business_card",
+      "predicted": "business_card",
+      "confidence": 0.8,
+      "elapsed_ms": 516.5,
+      "fields": {
+        "company": true,
+        "phone": true,
+        "email": true,
+        "postal_code": true
+      }
+    },
+    {
+      "image": "fixtures/corpus-docs/tuning/tuning-001.jpg",
+      "expected": "receipt",
+      "predicted": "receipt",
+      "confidence": 0.85,
+      "elapsed_ms": 5596.0,
+      "fields": {
+        "total": true,
+        "date": true
+      }
+    },
+    {
+      "image": "fixtures/corpus-docs/tuning/tuning-002.jpg",
+      "expected": "sign",
+      "predicted": "sign",
+      "confidence": 0.7,
+      "elapsed_ms": 367.0,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus-docs/tuning/tuning-003.jpg",
+      "expected": "business_card",
+      "predicted": "business_card",
+      "confidence": 0.8,
+      "elapsed_ms": 520.6,
+      "fields": {
+        "company": true,
+        "phone": true,
+        "email": true,
+        "postal_code": true
+      }
+    },
+    {
+      "image": "fixtures/corpus-docs/tuning/tuning-004.jpg",
+      "expected": "receipt",
+      "predicted": "receipt",
+      "confidence": 0.85,
+      "elapsed_ms": 5879.9,
+      "fields": {
+        "total": true,
+        "date": true
+      }
+    },
+    {
+      "image": "fixtures/corpus-docs/tuning/tuning-005.jpg",
+      "expected": "sign",
+      "predicted": "sign",
+      "confidence": 0.7,
+      "elapsed_ms": 434.4,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus-docs/tuning/tuning-006.jpg",
+      "expected": "business_card",
+      "predicted": "business_card",
+      "confidence": 0.8,
+      "elapsed_ms": 545.9,
+      "fields": {
+        "company": true,
+        "phone": true,
+        "email": true,
+        "postal_code": true
+      }
+    },
+    {
+      "image": "fixtures/corpus-docs/tuning/tuning-007.jpg",
+      "expected": "receipt",
+      "predicted": "receipt",
+      "confidence": 0.85,
+      "elapsed_ms": 3870.5,
+      "fields": {
+        "total": true,
+        "date": true
+      }
+    },
+    {
+      "image": "fixtures/corpus-docs/tuning/tuning-008.jpg",
+      "expected": "sign",
+      "predicted": "sign",
+      "confidence": 0.7,
+      "elapsed_ms": 146.1,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus-docs/tuning/tuning-009.jpg",
+      "expected": "business_card",
+      "predicted": "business_card",
+      "confidence": 0.8,
+      "elapsed_ms": 336.7,
+      "fields": {
+        "company": true,
+        "phone": true,
+        "email": true,
+        "postal_code": true
+      }
+    },
+    {
+      "image": "fixtures/corpus-docs/tuning/tuning-010.jpg",
+      "expected": "receipt",
+      "predicted": "receipt",
+      "confidence": 0.85,
+      "elapsed_ms": 2630.3,
+      "fields": {
+        "total": true,
+        "date": true
+      }
+    },
+    {
+      "image": "fixtures/corpus-docs/tuning/tuning-011.jpg",
+      "expected": "sign",
+      "predicted": "sign",
+      "confidence": 0.7,
+      "elapsed_ms": 310.0,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus-docs/eval/eval-000.jpg",
+      "expected": "business_card",
+      "predicted": "business_card",
+      "confidence": 0.8,
+      "elapsed_ms": 382.3,
+      "fields": {
+        "company": true,
+        "phone": true,
+        "email": true,
+        "postal_code": true
+      }
+    },
+    {
+      "image": "fixtures/corpus-docs/eval/eval-001.jpg",
+      "expected": "receipt",
+      "predicted": "receipt",
+      "confidence": 0.85,
+      "elapsed_ms": 2616.5,
+      "fields": {
+        "total": true,
+        "date": true
+      }
+    },
+    {
+      "image": "fixtures/corpus-docs/eval/eval-002.jpg",
+      "expected": "sign",
+      "predicted": "sign",
+      "confidence": 0.7,
+      "elapsed_ms": 151.0,
+      "fields": {}
+    },
+    {
+      "image": "fixtures/corpus-docs/eval/eval-003.jpg",
+      "expected": "business_card",
+      "predicted": "business_card",
+      "confidence": 0.8,
+      "elapsed_ms": 277.9,
+      "fields": {
+        "company": true,
+        "phone": true,
+        "email": true,
+        "postal_code": true
+      }
+    },
+    {
+      "image": "fixtures/corpus-docs/eval/eval-004.jpg",
+      "expected": "receipt",
+      "predicted": "receipt",
+      "confidence": 0.85,
+      "elapsed_ms": 1958.5,
+      "fields": {
+        "total": true,
+        "date": true
+      }
+    },
+    {
+      "image": "fixtures/corpus-docs/eval/eval-005.jpg",
+      "expected": "sign",
+      "predicted": "sign",
+      "confidence": 0.7,
+      "elapsed_ms": 160.2,
+      "fields": {}
+    }
+  ],
+  "provider": "hybrid",
+  "date": "2026-12-10T21:20:57+0900"
+}
