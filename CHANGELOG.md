@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.1.34] — 2026-12-10
+
+### Added
+
+- Dataset adapters for JaWildText (Apache-2.0): board VQA signs, handwriting
+  OCR and receipt KIE subsets converted to the common manifest; first
+  18-image evaluation recorded (detection recall 0.89, handwriting CER 0.086).
+- Receipt/table row reconstruction in grouping: aligned label/value columns
+  are re-paired per row instead of being read down each column.
+- Hybrid OCR fallback to the fast engine when the robust engine finds no text.
+
+### Notes
+
+- Det/rec hybrid PoC: bundled Small+Small remains Pareto-optimal
+  (tiny-det CER 0.33, medium-det 0.11 at 8x time on the tuning subset).
+- Manga-OCR (torchless ONNX) recognizer reads Japanese vertical/horizontal
+  crops accurately but needs detector crops and adds a ~400MB model; not
+  adopted without measurable headroom on available data.
+
 ## [0.1.33] — 2026-12-10
 
 ### Added
