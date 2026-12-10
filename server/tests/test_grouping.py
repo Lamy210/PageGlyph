@@ -160,3 +160,44 @@ def test_receipt_columns_rebuild_into_rows():
     assert "EGG TART 13,000" in texts
     assert "PIZZA TOAST 16,000" in texts
     assert texts.index("1 REAL GANACHE 16,500") < texts.index("EGG TART 13,000")
+
+
+def _slanted_line(text, x, y, w, h, angle_deg):
+    import math
+
+    a = math.radians(angle_deg)
+    cx, cy = 500.0, 400.0
+
+    def rot(px, py):
+        dx, dy = px - cx, py - cy
+        return (
+            round(cx + dx * math.cos(a) - dy * math.sin(a)),
+            round(cy + dx * math.sin(a) + dy * math.cos(a)),
+        )
+
+    corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+    poly = [rot(px, py) for px, py in corners]
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    rect = Rect(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))
+    return TextLine(text=text, rect=rect, polygon=poly)
+
+
+def test_virtual_deskew_rebuilds_skewed_receipt_rows():
+    # Receipt rows rotated +8 degrees (lines slope down to the right).
+    lines = [
+        _slanted_line("1 REAL GANACHE", 175, 551, 199, 37, 8),
+        _slanted_line("16,500", 575, 545, 92, 43, 8),
+        _slanted_line("EGG TART", 199, 584, 123, 39, 8),
+        _slanted_line("13,000", 575, 580, 92, 40, 8),
+        _slanted_line("PIZZA TOAST", 193, 614, 168, 43, 8),
+        _slanted_line("16,000", 576, 614, 91, 40, 8),
+    ]
+    groups, _ = group_lines(lines)
+    texts = [group.text for group in groups]
+    assert "1 REAL GANACHE 16,500" in texts
+    assert "EGG TART 13,000" in texts
+    assert texts.index("1 REAL GANACHE 16,500") < texts.index("EGG TART 13,000")
+    # Original geometry restored for rendering.
+    restored = {line.text: line for group in groups for line in group.lines}
+    assert restored["16,500"].rect.y == lines[1].rect.y
