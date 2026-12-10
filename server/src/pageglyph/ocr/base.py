@@ -20,6 +20,9 @@ OCR_PREPROCESS_VERSION = 1
 
 class OcrEngine(ABC):
     name: str = "unknown"
+    #: Diagnostics from the most recent engine call (raw box counts and drop
+    #: reasons).  Updated by concrete engines; {} until the first call.
+    last_diagnostics: dict = {}  # noqa: RUF012 - replaced (never mutated) per instance
 
     @property
     def cache_identity(self) -> str:
