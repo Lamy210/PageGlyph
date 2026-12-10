@@ -230,7 +230,10 @@ def _belongs_together(left: TextLine, right: TextLine, median_h: float, median_w
         return stacked or same_line
 
     # Mixed orientation (ruby text, sound effects): only merge on strong overlap.
-    return horizontal_overlap >= min_width * 0.5 and vertical_gap <= median_h * 0.4
+    # Use the shorter line's height, not the page median: tall vertical columns
+    # inflate median_h and would merge a vertical bubble with a distant caption
+    # below it (corpus eval-005).
+    return horizontal_overlap >= min_width * 0.5 and vertical_gap <= min_height * 0.4
 
 
 def _reading_order(lines: list[TextLine]) -> list[TextLine]:
