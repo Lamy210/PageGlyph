@@ -13,7 +13,8 @@ import sqlite3
 import statistics
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from pageglyph.core.types import OcrResult, TextLine
@@ -103,6 +104,17 @@ class Cache:
                     conn.execute("ALTER TABLE images ADD COLUMN meta TEXT NOT NULL DEFAULT ''")
                 conn.commit()
 
+    @contextmanager
+    def _transaction(self) -> Iterator[sqlite3.Connection]:
+        """Commit all statements in the block together, or roll all of them back."""
+        conn = self.connection()
+        try:
+            yield conn
+        except BaseException:
+            conn.rollback()
+            raise
+        conn.commit()
+
     def connection(self) -> sqlite3.Connection:
         conn = getattr(self._local, "conn", None)
         if conn is None:
@@ -127,17 +139,16 @@ class Cache:
         text_list = list(texts)
         if not text_list:
             return {}
-        conn = self.connection()
         found: dict[str, str] = {}
-        for text in text_list:
-            key = digest("t", engine, model, source_lang, target_lang, variant, text)
-            row = conn.execute(
-                "SELECT translated FROM translations WHERE key = ?", (key,)
-            ).fetchone()
-            if row:
-                found[text] = row[0]
-                conn.execute("UPDATE translations SET hits = hits + 1 WHERE key = ?", (key,))
-        conn.commit()
+        with self._transaction() as conn:
+            for text in text_list:
+                key = digest("t", engine, model, source_lang, target_lang, variant, text)
+                row = conn.execute(
+                    "SELECT translated FROM translations WHERE key = ?", (key,)
+                ).fetchone()
+                if row:
+                    found[text] = row[0]
+                    conn.execute("UPDATE translations SET hits = hits + 1 WHERE key = ?", (key,))
         return found
 
     def put_translations(
@@ -165,25 +176,23 @@ class Cache:
             )
             for source, translated in pairs.items()
         ]
-        conn = self.connection()
-        conn.executemany(
-            "INSERT INTO translations(key,engine,model,source_lang,target_lang,source,translated,created) "
-            "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET translated=excluded.translated, created=excluded.created",
-            rows,
-        )
-        conn.commit()
-        self._trim("translations", self.max_entries)
+        with self._transaction() as conn:
+            conn.executemany(
+                "INSERT INTO translations(key,engine,model,source_lang,target_lang,source,translated,created) "
+                "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET translated=excluded.translated, created=excluded.created",
+                rows,
+            )
+            self._trim("translations", self.max_entries)
 
     # -- OCR ----------------------------------------------------------
     def get_ocr(self, key: str) -> OcrResult | None:
         if not self.enabled:
             return None
-        conn = self.connection()
-        row = conn.execute("SELECT payload FROM ocr WHERE key = ?", (key,)).fetchone()
-        if not row:
-            return None
-        conn.execute("UPDATE ocr SET hits = hits + 1 WHERE key = ?", (key,))
-        conn.commit()
+        with self._transaction() as conn:
+            row = conn.execute("SELECT payload FROM ocr WHERE key = ?", (key,)).fetchone()
+            if not row:
+                return None
+            conn.execute("UPDATE ocr SET hits = hits + 1 WHERE key = ?", (key,))
         try:
             data = json.loads(row[0])
         except (TypeError, json.JSONDecodeError):
@@ -219,44 +228,44 @@ class Cache:
             },
             ensure_ascii=False,
         )
-        conn = self.connection()
-        conn.execute(
-            "INSERT INTO ocr(key,engine,payload,created) VALUES(?,?,?,?) "
-            "ON CONFLICT(key) DO UPDATE SET payload=excluded.payload, created=excluded.created",
-            (key, result.engine, payload, time.time()),
-        )
-        conn.commit()
-        self._trim("ocr", self.max_ocr_entries)
+        with self._transaction() as conn:
+            conn.execute(
+                "INSERT INTO ocr(key,engine,payload,created) VALUES(?,?,?,?) "
+                "ON CONFLICT(key) DO UPDATE SET payload=excluded.payload, created=excluded.created",
+                (key, result.engine, payload, time.time()),
+            )
+            self._trim("ocr", self.max_ocr_entries)
 
     # -- rendered images ---------------------------------------------
     def get_image(self, key: str) -> tuple[bytes, str, str] | None:
         if not self.enabled:
             return None
-        conn = self.connection()
-        row = conn.execute(
-            "SELECT payload, media_type, meta FROM images WHERE key = ?", (key,)
-        ).fetchone()
-        if not row:
-            return None
-        conn.execute("UPDATE images SET hits = hits + 1 WHERE key = ?", (key,))
-        conn.commit()
+        with self._transaction() as conn:
+            row = conn.execute(
+                "SELECT payload, media_type, meta FROM images WHERE key = ?", (key,)
+            ).fetchone()
+            if not row:
+                return None
+            conn.execute("UPDATE images SET hits = hits + 1 WHERE key = ?", (key,))
         return bytes(row[0]), str(row[1]), str(row[2] or "")
 
     def put_image(self, key: str, payload: bytes, media_type: str, meta: str = "") -> None:
         if not self.enabled:
             return
-        conn = self.connection()
-        conn.execute(
-            "INSERT INTO images(key,media_type,payload,meta,created) VALUES(?,?,?,?,?) "
-            "ON CONFLICT(key) DO UPDATE SET payload=excluded.payload, media_type=excluded.media_type, meta=excluded.meta, created=excluded.created",
-            (key, media_type, payload, meta, time.time()),
-        )
-        conn.commit()
-        self._trim("images", self.max_image_entries)
+        with self._transaction() as conn:
+            conn.execute(
+                "INSERT INTO images(key,media_type,payload,meta,created) VALUES(?,?,?,?,?) "
+                "ON CONFLICT(key) DO UPDATE SET payload=excluded.payload, media_type=excluded.media_type, meta=excluded.meta, created=excluded.created",
+                (key, media_type, payload, meta, time.time()),
+            )
+            self._trim("images", self.max_image_entries)
 
     # -- capacity -----------------------------------------------------
     def _trim(self, table: str, limit: int) -> None:
-        """Evict the oldest rows when a table exceeds its configured cap."""
+        """Evict the oldest rows when a table exceeds its configured cap.
+
+        Must be called inside :meth:`_transaction` so eviction commits with the insert.
+        """
         if not self.enabled or limit <= 0:
             return
         conn = self.connection()
@@ -269,7 +278,6 @@ class Cache:
             f"(SELECT rowid FROM {table} ORDER BY created ASC, rowid ASC LIMIT ?)",
             (excess,),
         )
-        conn.commit()
 
     # -- page statistics ---------------------------------------------
     def record_page(
@@ -284,13 +292,12 @@ class Cache:
     ) -> None:
         if not self.enabled or pages <= 0 or seconds < 0:
             return
-        conn = self.connection()
-        conn.execute(
-            "INSERT INTO page_stats(created,kind,pages,seconds_per_page,engine,model,success) "
-            "VALUES(?,?,?,?,?,?,?)",
-            (time.time(), kind, pages, seconds / pages, engine, model, 1 if success else 0),
-        )
-        conn.commit()
+        with self._transaction() as conn:
+            conn.execute(
+                "INSERT INTO page_stats(created,kind,pages,seconds_per_page,engine,model,success) "
+                "VALUES(?,?,?,?,?,?,?)",
+                (time.time(), kind, pages, seconds / pages, engine, model, 1 if success else 0),
+            )
 
     def page_stats(self, limit: int = 500) -> dict[str, object]:
         if not self.enabled:
@@ -334,22 +341,20 @@ class Cache:
         if ttl <= 0:
             return 0
         cutoff = time.time() - ttl * 86400
-        conn = self.connection()
         removed = 0
-        for table in ("translations", "ocr", "images", "page_stats"):
-            cursor = conn.execute(f"DELETE FROM {table} WHERE created < ?", (cutoff,))
-            removed += cursor.rowcount
-        conn.commit()
+        with self._transaction() as conn:
+            for table in ("translations", "ocr", "images", "page_stats"):
+                cursor = conn.execute(f"DELETE FROM {table} WHERE created < ?", (cutoff,))
+                removed += cursor.rowcount
         return removed
 
     def clear(self) -> None:
         if not self.enabled:
             return
-        conn = self.connection()
-        for table in ("translations", "ocr", "images", "page_stats"):
-            conn.execute(f"DELETE FROM {table}")
-        conn.commit()
-        conn.execute("VACUUM")
+        with self._transaction() as conn:
+            for table in ("translations", "ocr", "images", "page_stats"):
+                conn.execute(f"DELETE FROM {table}")
+        self.connection().execute("VACUUM")
 
     def close(self) -> None:
         conn = getattr(self._local, "conn", None)
