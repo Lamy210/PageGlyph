@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.1.35] — 2026-12-10
+
+### Added
+
+- JaWildText adapter support (Apache-2.0): board-VQA signs, handwriting OCR
+  and receipt KIE subsets in the common manifest; 90-image evaluation
+  recorded (detection recall 0.89, handwriting CER 0.086).
+- CORD evaluation expanded to the full 100-image validation split
+  (detection recall 0.812, total-field accuracy 0.61).
+
+### Notes
+
+- CRAFT detector PoC: its score map fires on the ornamental book title
+  where PP-OCR returns 0 boxes; recognition of Fraktur lettering remains
+  the bottleneck, so no detector swap was adopted.
+- NDLOCR-Lite PoC: excellent on Japanese handwriting/documents in an
+  isolated venv; not integrated (heavy deps, separate model hosting).
+
 ## [0.1.34] — 2026-12-10
 
 ### Added
