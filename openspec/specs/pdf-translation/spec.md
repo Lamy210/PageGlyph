@@ -3,9 +3,7 @@
 ## Purpose
 
 Translate scanned documents locally and return a readable translated PDF.
-
 ## Requirements
-
 ### Requirement: Safe rendering
 
 The server SHALL render PDF pages with PDFium at a configurable DPI (default
@@ -133,3 +131,4 @@ for typesetting.
 - **WHEN** a PDF contains selectable text
 - **THEN** the extracted text is used as the OCR source
 - **AND** OCR is not run on that page.
+

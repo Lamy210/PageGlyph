@@ -4,9 +4,7 @@
 
 Turn a raster image containing text into an image with readable translated
 text, plus a structured map of the detected regions.
-
 ## Requirements
-
 ### Requirement: Image decoding
 
 The pipeline SHALL accept PNG, JPEG, WebP, GIF, BMP and TIFF bytes, data URIs,
@@ -138,3 +136,4 @@ target geometry, direction, engine, model and elapsed milliseconds.
 - **WHEN** a client reads `imgMap.boxes`
 - **THEN** each entry has `text`, `target`, `geometry`, and may include
   `targetGeometry` and `direction`.
+
