@@ -12,14 +12,14 @@ from pageglyph.core.types import TextLine
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 PHONE_RE = re.compile(r"(?:\+?\d[\d\s().-]{7,}\d)")
-POSTAL_RE = re.compile(r"〒?\s?\d{3}-\d{4}")
+POSTAL_RE = re.compile(r"(?<![\d-])(?:〒\s*)?\d{3}-\d{4}(?![\d-])")
 AMOUNT_RE = re.compile(r"(?:¥|￥|JPY|\$)?\s*([\d,]{2,}(?:\.\d{2})?)\s*(?:円|yen)?", re.IGNORECASE)
 DATE_RE = re.compile(
     r"\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{4}年\d{1,2}月\d{1,2}日|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}"
 )
 
 _TOTAL_HINTS = ("合計", "total", "amount due", "お支払い", "請求金額")
-_COMPANY_HINTS = ("株式会社", "有限会社", "合同会社", "company", "inc.", "ltd.", "gmbh")
+_COMPANY_HINTS = ("株式会社", "有限会社", "合同会社", "工房", "company", "inc.", "ltd.", "gmbh")
 
 
 def _amount(value: str) -> float | None:

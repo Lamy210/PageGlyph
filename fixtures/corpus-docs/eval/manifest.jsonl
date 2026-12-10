@@ -1,0 +1,6 @@
+{"image": "fixtures/corpus-docs/eval/eval-000.jpg", "kind": "business_card", "fields": {"company": "株式会社サンプル", "phone": "03-8317-2088", "email": "hello@example.com", "postal_code": "〒341-3157"}}
+{"image": "fixtures/corpus-docs/eval/eval-001.jpg", "kind": "receipt", "fields": {"total": 1056.0, "date": "2026-11-22"}}
+{"image": "fixtures/corpus-docs/eval/eval-002.jpg", "kind": "sign", "fields": {}}
+{"image": "fixtures/corpus-docs/eval/eval-003.jpg", "kind": "business_card", "fields": {"company": "株式会社サンプル", "phone": "03-8134-1306", "email": "sales@example.com", "postal_code": "〒501-9350"}}
+{"image": "fixtures/corpus-docs/eval/eval-004.jpg", "kind": "receipt", "fields": {"total": 1221.0, "date": "2026-02-06"}}
+{"image": "fixtures/corpus-docs/eval/eval-005.jpg", "kind": "sign", "fields": {}}

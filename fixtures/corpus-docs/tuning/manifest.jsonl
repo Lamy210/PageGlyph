@@ -1,0 +1,12 @@
+{"image": "fixtures/corpus-docs/tuning/tuning-000.jpg", "kind": "business_card", "fields": {"company": "デザイン工房まる", "phone": "03-2556-5751", "email": "info@example.com", "postal_code": "〒669-5814"}}
+{"image": "fixtures/corpus-docs/tuning/tuning-001.jpg", "kind": "receipt", "fields": {"total": 1034.0, "date": "2026-01-20"}}
+{"image": "fixtures/corpus-docs/tuning/tuning-002.jpg", "kind": "sign", "fields": {}}
+{"image": "fixtures/corpus-docs/tuning/tuning-003.jpg", "kind": "business_card", "fields": {"company": "株式会社サンプル", "phone": "03-4851-3943", "email": "sales@example.com", "postal_code": "〒585-9965"}}
+{"image": "fixtures/corpus-docs/tuning/tuning-004.jpg", "kind": "receipt", "fields": {"total": 1133.0, "date": "2026-08-03"}}
+{"image": "fixtures/corpus-docs/tuning/tuning-005.jpg", "kind": "sign", "fields": {}}
+{"image": "fixtures/corpus-docs/tuning/tuning-006.jpg", "kind": "business_card", "fields": {"company": "デザイン工房まる", "phone": "03-4727-3137", "email": "hello@example.com", "postal_code": "〒142-5121"}}
+{"image": "fixtures/corpus-docs/tuning/tuning-007.jpg", "kind": "receipt", "fields": {"total": 979.0, "date": "2026-01-22"}}
+{"image": "fixtures/corpus-docs/tuning/tuning-008.jpg", "kind": "sign", "fields": {}}
+{"image": "fixtures/corpus-docs/tuning/tuning-009.jpg", "kind": "business_card", "fields": {"company": "株式会社サンプル", "phone": "03-4310-6293", "email": "hello@example.com", "postal_code": "〒574-1195"}}
+{"image": "fixtures/corpus-docs/tuning/tuning-010.jpg", "kind": "receipt", "fields": {"total": 957.0, "date": "2026-04-25"}}
+{"image": "fixtures/corpus-docs/tuning/tuning-011.jpg", "kind": "sign", "fields": {}}

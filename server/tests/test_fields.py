@@ -33,3 +33,30 @@ def test_missing_fields_are_omitted():
     fields = extract_fields([line("ただの文章です。")])
 
     assert fields == {}
+
+
+def test_classify_receipt_and_card():
+    from PIL import Image
+
+    from pageglyph.core.classify import classify_image
+    from pageglyph.image.analysis import analyze_image
+
+    receipt_lines = [line("合計 ¥1,234", 0), line("2026-12-10", 30)]
+    receipt_fields = extract_fields(receipt_lines)
+    profile = analyze_image(Image.new("RGB", (520, 900), "white"))
+    assert classify_image(profile, receipt_lines, receipt_fields)["kind"] == "receipt"
+
+    card_lines = [line("株式会社テスト", 0), line("TEL 03-1111-2222", 30)]
+    card_fields = extract_fields(card_lines)
+    wide = analyze_image(Image.new("RGB", (1000, 600), "white"))
+    assert classify_image(wide, card_lines, card_fields)["kind"] == "business_card"
+
+
+def test_classify_unknown_without_text():
+    from PIL import Image
+
+    from pageglyph.core.classify import classify_image
+    from pageglyph.image.analysis import analyze_image
+
+    profile = analyze_image(Image.new("RGB", (400, 400), "white"))
+    assert classify_image(profile, [])["kind"] == "unknown"

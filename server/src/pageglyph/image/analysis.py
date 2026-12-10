@@ -25,6 +25,8 @@ class ImageProfile:
     laplacian_var: float
     laplacian_var_normalized: float
     edge_density: float
+    rectangular_regions: int
+    top_band_mean: float
     noise_proxy: float
     dark_pixel_ratio: float
     inverted_polarity: bool
@@ -41,6 +43,8 @@ class ImageProfile:
             "laplacianVar": round(self.laplacian_var, 1),
             "laplacianVarNormalized": round(self.laplacian_var_normalized, 6),
             "edgeDensity": round(self.edge_density, 4),
+            "rectangularRegions": self.rectangular_regions,
+            "topBandMean": round(self.top_band_mean, 1),
             "noiseProxy": round(self.noise_proxy, 2),
             "darkPixelRatio": round(self.dark_pixel_ratio, 4),
             "invertedPolarity": self.inverted_polarity,
@@ -67,6 +71,18 @@ def analyze_image(image: Image.Image) -> ImageProfile:
     lap_var = float(cv2.Laplacian(gray, cv2.CV_64F, ksize=3).var())
     edges = cv2.Canny(gray, 50, 150)
     edge_density = float(np.count_nonzero(edges)) / gray.size
+    contours, _h = cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    min_area = gray.size * 0.008
+    rectangular = 0
+    for contour in sorted(contours, key=cv2.contourArea, reverse=True)[:20]:
+        if cv2.contourArea(contour) < min_area:
+            continue
+        approx = cv2.approxPolyDP(contour, 0.02 * cv2.arcLength(contour, True), True)
+        # Rounded rectangles (speech bubbles, cards) approximate to >4 points.
+        if 4 <= len(approx) <= 10 and cv2.isContourConvex(approx):
+            rectangular += 1
+    top_strip = gray[: max(1, int(gray.shape[0] * 0.12)), :]
+    top_band_mean = float(top_strip.mean())
     _otsu, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     # Contrast as the Otsu class-mean difference: percentile ranges collapse
     # when ink covers <5% of pixels (sparse text), class means do not.
@@ -104,6 +120,8 @@ def analyze_image(image: Image.Image) -> ImageProfile:
         laplacian_var=lap_var,
         laplacian_var_normalized=lap_var / max(contrast, 1.0) ** 2,
         edge_density=edge_density,
+        rectangular_regions=rectangular,
+        top_band_mean=top_band_mean,
         noise_proxy=noise_proxy,
         dark_pixel_ratio=dark_ratio,
         inverted_polarity=inverted,
