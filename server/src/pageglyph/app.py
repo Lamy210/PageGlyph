@@ -17,6 +17,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from pageglyph import __version__
 from pageglyph.api import imagetrans, openai, rest, web
 from pageglyph.api.deps import BodyTooLarge
+from pageglyph.api.desktop_relay import DesktopRelayHub
 from pageglyph.config import Settings, load_settings
 from pageglyph.core.jobs import JobCancelled, JobRejected
 from pageglyph.core.metrics import Metrics
@@ -113,6 +114,8 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
         app.state.pipeline = pipeline or Pipeline(settings)
         app.state.metrics = Metrics()
         app.state.monitor = Monitor(store_previews=settings.server.status_preview)
+        if getattr(app.state, "desktop_relay", None) is None:
+            app.state.desktop_relay = DesktopRelayHub()
         app.state.pdf_jobs = PdfJobStore(settings)
         log.info(
             "PageGlyph %s listening on %s:%s (ocr=%s, translate=%s)",
@@ -140,6 +143,7 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
     app.state.settings = settings
     app.state.metrics = Metrics()
     app.state.monitor = Monitor(store_previews=settings.server.status_preview)
+    app.state.desktop_relay = DesktopRelayHub()
 
     app.add_middleware(
         CORSMiddleware,
