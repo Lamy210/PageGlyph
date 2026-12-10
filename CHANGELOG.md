@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.1.38] — 2026-12-11
+
+### Added
+
+- Ruled-table structure extraction: morphological ruling-line detection
+  with coverage filtering and OCR-line-to-cell assignment.
+- Manga panel detection (large rectangular borders) with right-to-left
+  panel ordering, gated to manga/webtoon templates or majority-vertical
+  pages in the pipeline.
+
+### Notes
+
+- Firefox extension E2E via Selenium is blocked by Marionette navigation
+  restrictions (verified); the Firefox web-UI smoke test remains the
+  Firefox coverage. See the release notes.
+
 ## [0.1.37] — 2026-12-10
 
 ### Added
