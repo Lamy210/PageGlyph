@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.1.28] — 2026-12-10
+
+### Added
+
+- Durable PDF job checkpoints: completed pages persist under the job directory
+  and `POST /api/v1/translate/pdf/jobs/{id}/resume` reuses them after failure
+  or cancellation.
+- Deterministic 36-image synthetic OCR corpus (24 tuning + 12 held-out eval)
+  with grouped CER recorded per layout.
+
+### Fixed
+
+- Vertical reading order no longer flips when a full-width caption spans the
+  columns; vertical fallbacks sort right-to-left.
+- OCR evaluation now scores grouped reading order, and the vertical fixture's
+  ground-truth order matches Japanese reading order (previous CER was
+  inflated by evaluation bugs, not OCR errors).
+
+### Notes
+
+- CoreML execution provider measured slower than CPU on larger images
+  (dynamic-shape fallbacks) and is not adopted; see the PoC record.
+- Translation batch sizes 4–32 measured within noise on Hy-MT3; no default
+  change.
+
 ## [0.1.27] — 2026-12-10
 
 ### Security
