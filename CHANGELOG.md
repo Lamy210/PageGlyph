@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.1.29] — 2026-12-10
+
+### Added
+
+- Image quality profile (blur/contrast/noise/polarity flags), document
+  quadrilateral rectification and hybrid deskew utilities, and rule-based
+  structured field extraction (company, postal code, phone, email, date,
+  total) with provenance. All opt-in; diagnostics exposes them additively.
+- Grouping precision/recall/F1 in OCR evaluation with GT regions in the
+  corpus manifests.
+
+### Fixed
+
+- Vertical bubbles no longer merge with distant captions below them
+  (mixed-orientation grouping now uses the shorter line's height).
+
 ## [0.1.28] — 2026-12-10
 
 ### Added
