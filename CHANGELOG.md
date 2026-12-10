@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.1.30] — 2026-12-10
+
+### Added
+
+- Rule-based image-kind classification (business card, receipt, manga,
+  screenshot, sign, document, unknown) from profile + OCR signals, exposed
+  on the diagnostics endpoint.
+- Synthetic business-card/receipt/sign corpus with GT fields; field
+  exact-match measured at 1.0 on the synthetic set.
+- Grouping precision/recall/F1 in OCR evaluation (0.988 on both corpus
+  splits after the paragraph-leading fix).
+- Document quadrilateral fallback (convex hull) and quad IoU helper;
+  rotated/perspective documents recover at IoU > 0.85 in tests.
+
+### Fixed
+
+- Paragraph leading up to ~2.2x line height now groups into one block
+  (grouping F1 0.838 → 0.988, CER unchanged).
+- Postal-code extraction no longer matches phone-number substrings.
+
 ## [0.1.29] — 2026-12-10
 
 ### Added
