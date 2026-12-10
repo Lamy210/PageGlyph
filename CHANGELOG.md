@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.1.32] — 2026-12-10
+
+### Added
+
+- OCR engine diagnostics (raw boxes, kept, dropped-empty/low-score, max
+  score, hybrid route) exposed on the diagnostics endpoint, so detection
+  failures are distinguishable from recognition failures.
+- Real-photo evaluation set grows to 9 licensed images (Swiss printed
+  receipt, 1918 cursive note, Kabukichō neon street) with transcribed
+  references.
+
+### Fixed
+
+- Field extraction from real failures: case-insensitive company hints,
+  postal codes no longer match phone substrings, dot-format dates,
+  decimal-comma amounts, same-row bold total amounts, per-line phone search.
+- Classification: usable-text guard, labelled short phone numbers count as
+  business cards, screenshot top-band rule requires in-band text, circular
+  contours no longer count as rectangular regions.
+- `detect_quad_detailed` exposes detection method (approx/hull/none).
+
+### Notes
+
+- Det/rec hybrid PoC: bundled Small+Small remains Pareto-optimal
+  (tiny-det CER 0.33, medium-det 0.11 at 8x time, medium-rec = Small CER at
+  2x time). PP-OCRv6 Medium not adopted.
+- Ornamental gold lettering and cursive handwriting remain genuine OCR gaps
+  (documented with variant experiments).
+
 ## [0.1.31] — 2026-12-10
 
 ### Added
