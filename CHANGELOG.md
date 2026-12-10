@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.37] — 2026-12-10
+
+### Added
+
+- Virtual deskew in grouping: median baseline slant (2-20 degrees) is
+  corrected in coordinates only, restoring original geometry for rendering.
+  Skewed receipt rows rebuild correctly; level pages are unchanged.
+
+### Notes
+
+- CoreML with static input shapes measured slower than CPU (dynamic-shape
+  fallbacks persist); not adopted.
+- INT8 dynamic quantization of PP-OCRv6 small: no speedup and a character
+  regression on vertical text; not adopted.
+
 ## [0.1.36] — 2026-12-10
 
 ### Fixed
