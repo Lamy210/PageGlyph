@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-10T11:05:31+0900",
+  "provider": "hybrid",
+  "files": 3,
+  "cer_mean": 0.0139,
+  "cer_median": 0.0166,
+  "detection_recall": 1.0,
+  "detection_precision": 1.0,
+  "reading_order_accuracy": 1.0,
+  "rows": [
+    {
+      "image": "fixtures/manga-ja.png",
+      "lang": "ja",
+      "engine": "rapidocr",
+      "lines": 13,
+      "ref_chars": 160,
+      "cer": 0.025,
+      "elapsed_ms": 1576.8,
+      "hypothesis": "こんにちは。今日はいい天気ですね。はい、散歩に行きましよう。駅の近くに新しいカフエができました。コーヒーとケーキが美味しいそうです。ちょっと待ってください。財布を家に忘れましたPageGlyph test page — no copyrighted tex Synthetic fixture for OCR and layout tests",
+      "reference": "こんにちは。今日はいい天気ですね。はい、散歩に行きましょう。駅の近くに新しいカフェができました。コーヒーとケーキが美味しいそうです。ちょっと待ってください。財布を家に忘れました。PageGlyph test page — no copyrighted text Synthetic fixture for OCR and layout tests",
+      "detection_recall": 1.0,
+      "detection_precision": 1.0,
+      "reading_order_accuracy": 1.0
+    },
+    {
+      "image": "fixtures/screenshot-mixed.png",
+      "lang": "ja",
+      "engine": "vision+rapidocr",
+      "lines": 7,
+      "ref_chars": 181,
+      "cer": 0.0166,
+      "elapsed_ms": 572.3,
+      "hypothesis": "PageGlyph Screenshot Fixture設定翻訳先の言語を選択してください。 画像とページのテキストをローカルで処理します。Hello, this is an English paragraph for mixed-language tests.It should remain English when translating to English.数字：1234/記号：@#％&",
+      "reference": "PageGlyph Screenshot Fixture設定翻訳先の言語を選択してください。画像とページのテキストをローカルで処理します。Hello, this is an English paragraph for mixed-language tests.It should remain English when translating to English.数字: 1234 / 記号: @#%&",
+      "detection_recall": 1.0,
+      "detection_precision": 1.0,
+      "reading_order_accuracy": 1.0
+    },
+    {
+      "image": "fixtures/vertical-ja.png",
+      "lang": "ja",
+      "engine": "rapidocr",
+      "lines": 3,
+      "ref_chars": 30,
+      "cer": 0.0,
+      "elapsed_ms": 373.7,
+      "hypothesis": "右から左へ読みます日本語の縦書きですこれはテスト用の画像です",
+      "reference": "右から左へ読みます日本語の縦書きですこれはテスト用の画像です",
+      "detection_recall": 1.0,
+      "detection_precision": 1.0,
+      "reading_order_accuracy": 1.0
+    }
+  ]
+}
