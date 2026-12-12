@@ -2,7 +2,7 @@
 
 ## Foundation
 
-- [ ] TypeScript + WXT/Vite project, shared code Chrome/Firefox
+- [x] TypeScript + WXT/Vite project, shared code Chrome/Firefox
 - [ ] Settings storage, token handling, server health probe
 - [ ] Messaging: content script ↔ background; typed API client
 - [ ] Playwright + web-ext test harness
