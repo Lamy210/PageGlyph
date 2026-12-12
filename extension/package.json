@@ -23,7 +23,8 @@
   },
   "license": "Apache-2.0",
   "dependencies": {
-    "@mlc-ai/web-llm": "^0.2.89"
+    "@mlc-ai/web-llm": "^0.2.89",
+    "pdfjs-dist": "4.9.155"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
