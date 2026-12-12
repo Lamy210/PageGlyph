@@ -23,7 +23,7 @@ Migration strategy: Option A (preserve old JS, migrate incrementally).
 - [x] Inline replacement + bilingual mode + overlay mode
 - [x] WeakMap originals, exact revert
 - [x] MutationObserver with own-mutation suppression
-- [ ] Shadow DOM + iframe support
+- [x] Shadow DOM + iframe support
 - [ ] Language detection and skip rules
 
 ## Media
