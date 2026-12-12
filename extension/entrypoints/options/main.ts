@@ -1,9 +1,9 @@
 /**
  * Options page entrypoint.
- *
- * Thin TS wrapper; full migration from options.js happens in later tasks.
+ * Task 22: Full TypeScript migration from legacy options.js.
  */
+import { initOptions } from '../../src/lib/options';
 
-console.log('[PageGlyph] Options loaded (TS wrapper)');
-
-// TODO: Migrate options.js logic here
+void initOptions().catch((error) => {
+  console.debug('PageGlyph options init failed', error);
+});
