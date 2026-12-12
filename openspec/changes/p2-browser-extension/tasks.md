@@ -44,7 +44,7 @@ Migration strategy: Option A (preserve old JS, migrate incrementally).
 ## UX / release
 
 - [x] Popup: translate page, revert, language select, image/canvas toggles
-- [ ] Options: server URL, token, auto-translate domains, shortcuts
+- [x] Options: server URL, token, auto-translate domains, shortcuts
 - [ ] Accessibility, RTL, vertical CJK styling
 - [ ] Chrome Web Store / Firefox AMO packages, privacy policy
 - [ ] Store screenshots and demo video
