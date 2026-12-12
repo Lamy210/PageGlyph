@@ -278,19 +278,23 @@ async def upload_image(request: Request) -> Response:
 
 
 @router.get("/list")
-async def list_instances() -> Response:
-    return _with_cors(
-        JSONResponse(
-            [
-                {
-                    "name": "pageglyph",
-                    "displayName": "default",
-                    "running": False,
-                    "version": IMAGETRANS_API_VERSION,
-                }
-            ]
-        )
-    )
+async def list_instances(request: Request) -> Response:
+    instances: list[dict[str, Any]] = [
+        {
+            "name": "pageglyph",
+            "displayName": "default",
+            "running": False,
+            "version": IMAGETRANS_API_VERSION,
+        }
+    ]
+    # Desktop clients registered over the WebSocket relay appear here for as
+    # long as their socket is connected.
+    registry = getattr(request.app.state, "desktop_instances", None)
+    if registry is not None:
+        for item in registry.snapshot():
+            item["version"] = IMAGETRANS_API_VERSION
+            instances.append(item)
+    return _with_cors(JSONResponse(instances))
 
 
 @router.get("/version")

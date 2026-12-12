@@ -42,7 +42,7 @@
 - [x] `/list`, `/version`, `/stats`, `/image`
 - [x] CORS + `Access-Control-Allow-Private-Network`
 - [x] `/settings`, `/translator`, `/scantranslator`, `/index`
-- [ ] Desktop WebSocket relay (`set_name_and_password`, `Translate`) — P0 stretch
+- [x] Desktop WebSocket relay (`set_name_and_password`, `Translate`) — P0 stretch
 - [ ] Real official-extension connection test recorded — manual checklist
 
 ## 6. Native API and UI
@@ -58,8 +58,8 @@
 - [x] API contract tests with fake OCR/translator
 - [ ] Integration test with real RapidOCR on CI macOS
 - [ ] Real-model translation test (MLX) recorded
-- [ ] Package build + Dockerfile
-- [ ] v0.1.0 GitHub release
+- [x] Package build + Dockerfile
+- [x] v0.1.0 GitHub release
 
 ## Verification commands
 
