@@ -14,7 +14,7 @@ Migration strategy: Option A (preserve old JS, migrate incrementally).
 - [~] TypeScript + WXT/Vite project, shared code Chrome/Firefox (scaffold done, legacy JS active, TS not yet wired)
 - [ ] Settings storage, token handling, server health probe (TS modules written, not connected to runtime)
 - [ ] Messaging: content script ↔ background; typed API client (TS protocol defined, legacy chrome.runtime.onMessage still active)
-- [ ] Playwright + web-ext test harness
+- [x] Playwright + web-ext test harness
 
 ## Page text
 
