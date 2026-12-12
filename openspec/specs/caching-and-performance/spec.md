@@ -3,9 +3,7 @@
 ## Purpose
 
 Make repeated and batch translation fast without hiding correctness problems.
-
 ## Requirements
-
 ### Requirement: Text cache
 
 The server SHALL cache translations in a local SQLite database keyed by engine,
@@ -159,3 +157,4 @@ waiter queue (`jobs.*`). A request beyond the waiter limit SHALL receive HTTP
 - **WHEN** an operator reads `/api/v1/status` or `/metrics`
 - **THEN** stage counts (active, queued, completed, cancelled, rejected) are
   exposed.
+
