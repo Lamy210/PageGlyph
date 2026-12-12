@@ -36,7 +36,7 @@ Migration strategy: Option A (preserve old JS, migrate incrementally).
 
 ## PDF
 
-- [ ] Bundle pdf.js viewer (Apache-2.0)
+- [x] Bundle pdf.js viewer (Apache-2.0)
 - [ ] Upload PDF to server, display translated PDF stream
 - [ ] Overlay original/translated toggle
 - [ ] Firefox action and Chrome mimeHandler path
