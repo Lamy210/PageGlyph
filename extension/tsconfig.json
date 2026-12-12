@@ -14,6 +14,6 @@
     "jsx": "preserve",
     "types": ["chrome", "firefox-webext-browser"]
   },
-  "include": ["src/**/*", "entrypoints/**/*", "*.ts"],
+  "include": ["src/**/*", "entrypoints/**/*", ".wxt/types/**/*", "*.ts"],
   "exclude": ["node_modules", "dist", ".output", ".wxt"]
 }

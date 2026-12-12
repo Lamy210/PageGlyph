@@ -43,3 +43,4 @@ extension/.paddleocr-entry.mjs
 
 # Downloaded dataset images (regenerate via scripts/dataset_adapter.py)
 fixtures/datasets/
+.wxt/

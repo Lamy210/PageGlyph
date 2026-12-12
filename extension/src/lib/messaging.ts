@@ -181,7 +181,7 @@ export function initBackgroundMessaging(): void {
 
     handler(data, sender)
       .then(sendResponse)
-      .catch((error) => sendResponse({ ok: false, error: String(error?.message || error) }));
+      .catch((error: unknown) => sendResponse({ ok: false, error: String((error as Error)?.message || error) }));
 
     return true; // Keep channel open for async response
   });

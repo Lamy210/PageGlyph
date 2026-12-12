@@ -1,0 +1,18 @@
+/**
+ * PageGlyph background service worker / event page.
+ *
+ * During incremental migration (Option A), this entrypoint loads the
+ * original working background.js logic. The old JS file uses
+ * globalThis.PageGlyphShared which is provided by lib/shared.js.
+ *
+ * Full TypeScript migration happens in subsequent tasks.
+ */
+export default defineBackground(() => {
+  // Load the shared library first (required by background.js)
+  if (typeof importScripts === 'function') {
+    importScripts('lib/shared.js');
+    // Load the original working background logic
+    importScripts('legacy-background.js');
+  }
+  console.log('[PageGlyph] Background loaded (incremental migration mode)');
+});

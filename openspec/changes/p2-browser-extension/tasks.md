@@ -1,10 +1,19 @@
 # P2 Tasks
 
+## Status Note (2026-12-12)
+
+WXT + TypeScript scaffold created. Legacy JS entrypoints preserved via `public/`
+directory so the extension remains fully functional during incremental migration.
+TS modules in `src/lib/` (shared.ts, storage.ts, health.ts, messaging.ts) are
+compiled and typecheck-clean but not yet wired into runtime execution.
+All translation logic currently runs through the original JS files.
+Migration strategy: Option A (preserve old JS, migrate incrementally).
+
 ## Foundation
 
-- [x] TypeScript + WXT/Vite project, shared code Chrome/Firefox
-- [x] Settings storage, token handling, server health probe
-- [x] Messaging: content script ↔ background; typed API client
+- [~] TypeScript + WXT/Vite project, shared code Chrome/Firefox (scaffold done, legacy JS active, TS not yet wired)
+- [ ] Settings storage, token handling, server health probe (TS modules written, not connected to runtime)
+- [ ] Messaging: content script ↔ background; typed API client (TS protocol defined, legacy chrome.runtime.onMessage still active)
 - [ ] Playwright + web-ext test harness
 
 ## Page text
