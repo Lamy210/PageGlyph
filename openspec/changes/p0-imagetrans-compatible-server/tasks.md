@@ -56,7 +56,7 @@
 
 - [x] Unit tests for parsers, grouping, cache, config, licence-safe mocks
 - [x] API contract tests with fake OCR/translator
-- [ ] Integration test with real RapidOCR on CI macOS
+- [x] Integration test with real RapidOCR on CI macOS
 - [ ] Real-model translation test (MLX) recorded
 - [x] Package build + Dockerfile
 - [x] v0.1.0 GitHub release
