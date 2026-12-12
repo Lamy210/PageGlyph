@@ -24,6 +24,19 @@ chrome.runtime.onInstalled.addListener(() => {
     title: "Translate this image with PageGlyph",
     contexts: ["image"],
   });
+  // Task 20: PDF context menu entries for Firefox action and Chrome path
+  chrome.contextMenus.create({
+    id: "pageglyph-translate-pdf-page",
+    title: "Translate this PDF with PageGlyph",
+    contexts: ["page"],
+    documentUrlPatterns: ["*://*/*.pdf", "*://*/*.PDF", "file:///*/*.pdf"],
+  });
+  chrome.contextMenus.create({
+    id: "pageglyph-translate-pdf-link",
+    title: "Translate linked PDF with PageGlyph",
+    contexts: ["link"],
+    targetUrlPatterns: ["*://*/*.pdf", "*://*/*.PDF", "file:///*/*.pdf"],
+  });
 });
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
