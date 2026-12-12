@@ -47,6 +47,17 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     chrome.tabs
       .sendMessage(tab.id, { type: "PG_TRANSLATE_IMAGE_URL", url: info.srcUrl })
       .catch(() => {});
+  } else if (info.menuItemId === "pageglyph-translate-pdf-page") {
+    // Task 20: Open PDF viewer for the current tab's PDF URL
+    const pdfUrl = tab.url || info.pageUrl;
+    if (pdfUrl) {
+      const viewerUrl = chrome.runtime.getURL("pdf.html?file=" + encodeURIComponent(pdfUrl));
+      chrome.tabs.create({ url: viewerUrl });
+    }
+  } else if (info.menuItemId === "pageglyph-translate-pdf-link" && info.linkUrl) {
+    // Task 20: Open PDF viewer for a linked PDF
+    const viewerUrl = chrome.runtime.getURL("pdf.html?file=" + encodeURIComponent(info.linkUrl));
+    chrome.tabs.create({ url: viewerUrl });
   }
 });
 
