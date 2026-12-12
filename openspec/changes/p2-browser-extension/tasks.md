@@ -21,8 +21,8 @@ Migration strategy: Option A (preserve old JS, migrate incrementally).
 - [x] TreeWalker block segmentation, inline nodes, skip code/pre/script
 - [x] Batch translate with paragraph context
 - [x] Inline replacement + bilingual mode + overlay mode
-- [ ] WeakMap originals, exact revert
-- [ ] MutationObserver with own-mutation suppression
+- [x] WeakMap originals, exact revert
+- [x] MutationObserver with own-mutation suppression
 - [ ] Shadow DOM + iframe support
 - [ ] Language detection and skip rules
 
