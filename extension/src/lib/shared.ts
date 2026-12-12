@@ -36,14 +36,22 @@ export const DEFAULT_SETTINGS: Settings = {
   browserConsent: false,
 };
 
-export async function getSettings(): Promise<Settings> {
+/**
+ * @deprecated Use `getSettings` from './storage' for WXT-compatible typed storage.
+ * Kept for backward compatibility during migration.
+ */
+export async function getSettingsLegacy(): Promise<Settings> {
   const stored = await chrome.storage.sync.get(DEFAULT_SETTINGS);
   return { ...DEFAULT_SETTINGS, ...stored } as Settings;
 }
 
-export async function saveSettings(values: Partial<Settings>): Promise<Settings> {
+/**
+ * @deprecated Use `saveSettings` from './storage' for WXT-compatible typed storage.
+ * Kept for backward compatibility during migration.
+ */
+export async function saveSettingsLegacy(values: Partial<Settings>): Promise<Settings> {
   await chrome.storage.sync.set(values);
-  return getSettings();
+  return getSettingsLegacy();
 }
 
 export function apiUrl(settings: Settings, path: string): string {
