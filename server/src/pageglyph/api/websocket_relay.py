@@ -176,8 +176,12 @@ async def _handle_translate(
         return {"success": False, "message": "missing image data"}
     if not _source_allowed(src, ws, settings):
         return {"success": False, "message": "file paths are disabled for remote clients"}
-    source_lang = str(params[1]) if len(params) > 1 and params[1] else settings.translate.source_lang
-    target_lang = str(params[2]) if len(params) > 2 and params[2] else settings.translate.target_lang
+    source_lang = (
+        str(params[1]) if len(params) > 1 and params[1] else settings.translate.source_lang
+    )
+    target_lang = (
+        str(params[2]) if len(params) > 2 and params[2] else settings.translate.target_lang
+    )
 
     try:
         result = await _run_pipeline(
@@ -226,8 +230,12 @@ async def _handle_translate_region(
         return {"success": False, "message": "missing base64 data"}
     if not _source_allowed(data, ws, settings):
         return {"success": False, "message": "file paths are disabled for remote clients"}
-    source_lang = str(params[1]) if len(params) > 1 and params[1] else settings.translate.source_lang
-    target_lang = str(params[2]) if len(params) > 2 and params[2] else settings.translate.target_lang
+    source_lang = (
+        str(params[1]) if len(params) > 1 and params[1] else settings.translate.source_lang
+    )
+    target_lang = (
+        str(params[2]) if len(params) > 2 and params[2] else settings.translate.target_lang
+    )
 
     try:
         region = await _run_pipeline(
