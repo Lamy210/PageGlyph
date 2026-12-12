@@ -31,8 +31,8 @@ Migration strategy: Option A (preserve old JS, migrate incrementally).
 - [x] `<img>`/`srcset`/`<picture>` translation with hash cache
 - [x] CSS background images
 - [x] Canvas snapshot → translate → overlay, ResizeObserver alignment
-- [ ] SVG `<text>`/`<tspan>` translation
-- [ ] Tainted canvas handling and user notice
+- [x] SVG `<text>`/`<tspan>` translation
+- [x] Tainted canvas handling and user notice
 
 ## PDF
 

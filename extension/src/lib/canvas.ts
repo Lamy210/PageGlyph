@@ -28,6 +28,8 @@ export interface TranslateCanvasesOptions {
     sourceLang: string,
     targetLang: string,
   ) => Promise<{ image?: string; mediaType?: string } | null>;
+  /** Optional callback to show user-facing toast notifications. */
+  showToast?: (message: string, isError?: boolean) => void;
 }
 
 /**
@@ -39,7 +41,7 @@ export async function translateCanvases(
   root: Element | Document,
   options: TranslateCanvasesOptions,
 ): Promise<number> {
-  const { settings, overlays, translateImage } = options;
+  const { settings, overlays, translateImage, showToast } = options;
   if (!settings.translateCanvas) return 0;
 
   const canvases = Array.from(
@@ -57,7 +59,11 @@ export async function translateCanvases(
     try {
       dataUrl = canvas.toDataURL('image/png');
     } catch {
-      // Tainted canvas — skip
+      // Tainted canvas — notify user and skip
+      showToast?.(
+        'This canvas is protected by cross-origin content; it was left unchanged.',
+        true,
+      );
       console.debug('PageGlyph canvas skipped: tainted');
       continue;
     }
