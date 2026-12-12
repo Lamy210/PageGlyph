@@ -47,4 +47,4 @@ Migration strategy: Option A (preserve old JS, migrate incrementally).
 - [x] Options: server URL, token, auto-translate domains, shortcuts
 - [x] Accessibility, RTL, vertical CJK styling
 - [x] Chrome Web Store / Firefox AMO packages, privacy policy
-- [ ] Store screenshots and demo video
+- [x] Store screenshots and demo video
