@@ -53,6 +53,7 @@ def _rapid(settings: OcrSettings) -> OcrEngine:
         rec_model=settings.rapidocr_rec_model,
         lang=settings.rapidocr_lang,
         min_score=settings.min_score,
+        use_coreml=settings.use_coreml,
     )
 
 

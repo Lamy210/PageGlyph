@@ -5,18 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PageGlyph</title>
   <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="a11y.css">
   <style>body { width: 330px; }</style>
 </head>
 <body>
-<main>
+<main role="main">
   <h1>Page<span>Glyph</span></h1>
   <p class="sub">Local-first page translation</p>
 
-  <div class="row">
-    <button class="primary" id="translate" style="flex:1">Translate page</button>
+  <div class="row" role="group" aria-label="Translation actions">
+    <button class="primary" id="translate" style="flex:1" aria-describedby="status">Translate page</button>
     <button id="revert">Revert</button>
   </div>
-  <p class="status" id="status"></p>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
 
   <div class="card">
     <div class="row">

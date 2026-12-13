@@ -9,7 +9,7 @@
 - [x] Hy-MT3 1.8B support via Ollama/GGUF and MLX conversion (manual model path)
 - [x] Gemma 4 12B/E4B/26B-A4B catalogue + thinking-off handling (Ollama)
 - [ ] MLX prompt cache / KV reuse for repeated system prompts
-- [ ] Optional CoreML execution provider for onnxruntime
+- [x] Optional CoreML execution provider for onnxruntime
 - [ ] Apple Vision horizontal fast path + RapidOCR fallback orchestration
 - [ ] Load/unload policy based on available unified memory
 
@@ -42,5 +42,5 @@
 
 - [ ] Provider contract tests (Ollama, LM Studio, vLLM)
 - [ ] Retry/backoff and circuit breaker metrics
-- [ ] Crash-safe cache writes
+- [x] Crash-safe cache writes
 - [ ] Long-run soak test (500 images)

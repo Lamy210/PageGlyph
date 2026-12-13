@@ -5,14 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PageGlyph settings</title>
   <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="a11y.css">
   <style>body { max-width: 640px; margin: 0 auto; } main { padding: 22px; }</style>
 </head>
 <body>
-<main>
+<main role="main">
   <h1>Page<span>Glyph</span> settings</h1>
   <p class="sub">Everything runs on your computer through the local PageGlyph server.</p>
 
-  <form id="form">
+  <form id="form" aria-label="PageGlyph settings">
     <fieldset class="card">
       <legend>Local server</legend>
       <label>Server URL

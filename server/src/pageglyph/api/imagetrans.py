@@ -644,6 +644,21 @@ async def desktop_relay_ws(websocket: WebSocket) -> None:
         pass
     finally:
         hub.disconnect(instance)
+||||||| 45fe301
+async def list_instances() -> Response:
+    return _with_cors(
+        JSONResponse(
+            [
+                {
+                    "name": "pageglyph",
+                    "displayName": "default",
+                    "running": False,
+                    "version": IMAGETRANS_API_VERSION,
+                }
+            ]
+        )
+    )
+
 
 
 @router.get("/version")

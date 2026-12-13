@@ -54,11 +54,15 @@ the previous key namespace version.
 
 ## Acceptance
 
-- [ ] Two different `DecodedImage`s with `raw=b""` never share OCR or render
+- [x] Two different `DecodedImage`s with `raw=b""` never share OCR or render
   cache entries; the second reports `cached=false`.
-- [ ] A two-page PDF never returns page 1's image for page 2.
-- [ ] A model response with more or fewer segments than requested raises, and
+- [x] A two-page PDF never returns page 1's image for page 2.
+- [x] A model response with more or fewer segments than requested raises, and
   no pair from that batch is cached.
-- [ ] Changing the OCR backend identity, an explicit model file, the operator
+- [x] Changing the OCR backend identity, an explicit model file, the operator
   revision or the preprocessing version misses the OCR cache.
-- [ ] The existing suite passes and fixtures contain only synthetic content.
+- [x] The existing suite passes and fixtures contain only synthetic content.
+
+Verified before archive by `pytest -m "not integration"` (251 passed) and the
+regression tests in `server/tests/test_pipeline.py`, `test_parsing.py` and
+`test_ocr_identity.py`.

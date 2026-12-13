@@ -35,11 +35,13 @@ class RapidOcrEngine(OcrEngine):
         rec_model: str = "",
         lang: str = "ch",
         min_score: float = 0.3,
+        use_coreml: bool = False,
     ) -> None:
         self.det_model = det_model
         self.rec_model = rec_model
         self.lang = lang
         self.min_score = min_score
+        self.use_coreml = use_coreml
         self._engine: Any = None
         self._lock = threading.Lock()
         self._cache_identity: str | None = None
@@ -61,6 +63,8 @@ class RapidOcrEngine(OcrEngine):
                 parts.append(f"det={_file_digest(self.det_model)}")
             if self.rec_model:
                 parts.append(f"rec={_file_digest(self.rec_model)}")
+            if self.use_coreml:
+                parts.append("coreml=1")
             self._cache_identity = "|".join(parts)
         return self._cache_identity
 
@@ -79,6 +83,8 @@ class RapidOcrEngine(OcrEngine):
                 params["Rec.model_path"] = self.rec_model
             if self.lang and self.lang != "ch":
                 params["Rec.lang_type"] = self.lang
+            if self.use_coreml:
+                params["EngineConfig.onnxruntime.use_coreml"] = True
             self._engine = RapidOCR(params=params) if params else RapidOCR()
             return self._engine
 

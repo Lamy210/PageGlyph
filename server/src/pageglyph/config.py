@@ -84,6 +84,9 @@ class OcrSettings(BaseModel):
     rapidocr_det_model: str = ""
     rapidocr_rec_model: str = ""
     rapidocr_lang: str = "ch"
+    #: Use onnxruntime's CoreML execution provider when RapidOCR is the backend.
+    #: Unsupported runtimes fall back to CPU inside RapidOCR.
+    use_coreml: bool = False
     #: Operator-managed model revision.  Bump it when swapping weights for a
     #: backend that cannot report its own revision.  Included in the OCR key.
     model_revision: str = ""
