@@ -1,11 +1,11 @@
 # Tasks — Manga Translation Pipeline
 
 ## P0: Core Pipeline
-- [ ] Bubble detection integration (evaluate KOMA, manga-image-translator, PaddleOCR-VL)
-- [ ] Serifu/onoma/narration classifier
-- [ ] Glossary + translation memory schema (SQLite)
-- [ ] Manual edit API for OCR/translation results
-- [ ] Image restoration per-bubble (LaMa/MI-GAN evaluation)
+- [x] Bubble detection integration (evaluate KOMA, manga-image-translator, PaddleOCR-VL)
+- [x] Serifu/onoma/narration classifier
+- [x] Glossary + translation memory schema (SQLite)
+- [x] Manual edit API for OCR/translation results
+- [x] Image restoration per-bubble (LaMa/MI-GAN evaluation)
 
 ## P1: Context & Batch
 - [ ] Panel-level context window (prev/next panel reference)
