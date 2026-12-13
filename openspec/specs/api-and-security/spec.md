@@ -4,9 +4,7 @@
 
 Expose translation to clients without turning a local tool into an open proxy
 or leaking private documents.
-
 ## Requirements
-
 ### Requirement: OpenAI-compatible endpoints
 
 The server SHALL implement `GET /v1/models`, `POST /v1/chat/completions`
@@ -211,3 +209,4 @@ as separate processes with documentation.
 - **WHEN** a dependency is added
 - **THEN** CI checks the allow-list
 - **AND** `NOTICE` is updated when attribution is required.
+
