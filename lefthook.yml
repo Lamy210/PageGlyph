@@ -1,0 +1,42 @@
+# Unified Quality Gates -- Python Profile
+# Target repos: PageGlyph
+# Reference: openspec/changes/program-unified-quality-gates/design.md (Python profile)
+#
+# Pinned tool versions (Phase 3.7); enforced by scripts/quality_evidence.py:
+#   ruff      0.17.6
+#   bandit    1.8.0
+#   pip-audit 2.7.3
+#   gitleaks  8.30.1
+#   pytest    8.4.2
+#
+# Install: lefthook install
+#
+# NOTE: tools are invoked via .venv/bin and MUST NOT be wrapped in
+# `|| echo ...` fallbacks -- swallowing a non-zero exit defeats the gate.
+
+pre-commit:
+  parallel: true
+  commands:
+    ruff-check:
+      glob: "*.py"
+      run: .venv/bin/ruff check --fix {staged_files}
+      stage_fixed: true
+    ruff-format:
+      glob: "*.py"
+      run: .venv/bin/ruff format {staged_files}
+      stage_fixed: true
+    gitleaks:
+      run: gitleaks detect --staged --no-banner --redact --verbose
+
+pre-push:
+  # Sequential on purpose: the evidence step must observe the finished
+  # results of every gate. Running it in parallel races the checks and
+  # produces evidence that describes work that has not happened yet.
+  piped: true
+  commands:
+    quality-evidence:
+      priority: 1
+      run: .venv/bin/python scripts/quality_evidence.py
+    baseline-ratchet:
+      priority: 2
+      run: .venv/bin/python scripts/baseline-ratchet.py
