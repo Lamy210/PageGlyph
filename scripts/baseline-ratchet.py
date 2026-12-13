@@ -52,7 +52,7 @@ def count_bandit_findings() -> dict[str, int]:
     bandit = VENV_BIN / "bandit"
     if not bandit.is_file():
         return {"high": 0, "medium": 0, "low": 0, "total": 0}
-    code, out = _run(
+    _code, out = _run(
         [
             str(bandit),
             "-r",
@@ -80,7 +80,7 @@ def count_pip_audit_vulns() -> dict[str, int]:
     pip_audit = VENV_BIN / "pip-audit"
     if not pip_audit.is_file():
         return {"total": 0, "packages": 0}
-    code, out = _run([str(pip_audit), "--format", "json"])
+    _code, out = _run([str(pip_audit), "--format", "json"])
     try:
         data = json.loads(out) if out.strip() else {}
     except json.JSONDecodeError:

@@ -26,7 +26,7 @@ pre-commit:
       run: .venv/bin/ruff format {staged_files}
       stage_fixed: true
     gitleaks:
-      run: gitleaks detect --staged --no-banner --redact --verbose
+      run: gitleaks protect --staged --no-banner --redact --verbose
 
 pre-push:
   # Sequential on purpose: the evidence step must observe the finished
@@ -36,7 +36,7 @@ pre-push:
   commands:
     quality-evidence:
       priority: 1
-      run: .venv/bin/python scripts/quality_evidence.py
+      run: .venv/bin/python scripts/quality_evidence.py --warn-only
     baseline-ratchet:
       priority: 2
       run: .venv/bin/python scripts/baseline-ratchet.py

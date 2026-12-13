@@ -35,3 +35,10 @@
 - [x] Add an ADR for content-addressed cache identity.
 - [x] Add a regression assertion that changing `image.quality` misses the
   render cache.
+
+
+## Added from advanced-ocr-and-layout proposal
+- [ ] PaddleOCR-VL / RapidOCR / Manga OCR accuracy benchmark (ja/en/zh/ko)
+- [ ] Bubble detection integration (evaluate KOMA, manga-image-translator)
+- [ ] Vertical/horizontal/mixed text layout support
+- [ ] Low-resolution and decorative text handling

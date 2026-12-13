@@ -39,3 +39,10 @@
 - [ ] Accessibility, RTL, vertical CJK styling
 - [ ] Chrome Web Store / Firefox AMO packages, privacy policy
 - [ ] Store screenshots and demo video
+
+
+## Added from competitor-analysis-parity proposal
+- [ ] Immersive Translate: SPA handling, shadow DOM, browser compat analysis
+- [ ] FluentRead / TWP: real-time page translation architecture review
+- [ ] Chrome/Firefox native translation API comparison
+- [ ] Browser-native inference (WebLLM/Transformers.js) feasibility assessment

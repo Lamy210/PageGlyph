@@ -1,0 +1,4 @@
+# Synthetic test fixtures for conformance testing of quality gates.
+# These are NOT real secrets; they exist solely to verify that gitleaks
+# correctly detects high-entropy patterns in the test harness.
+server/tests/conformance/test_quality_gates.py:github-pat:125

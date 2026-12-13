@@ -121,7 +121,9 @@ class TestGitleaksDetection:
         # Use a high-entropy synthetic secret that gitleaks detects via
         # generic-api-key rule but is NOT a real provider token (avoids
         # GitHub Push Protection blocking the commit).
-        secret_file.write_text('API_SECRET = "ghp_SYNTHETICtestTOKENforCONFORMANCEonly1234567890"\n')
+        secret_file.write_text(
+            'API_SECRET = "ghp_SYNTHETICtestTOKENforCONFORMANCEonly1234567890"\n'
+        )
         result = subprocess.run(
             ["gitleaks", "detect", "--source", str(tmp_path), "--no-git", "--no-banner"],
             capture_output=True,

@@ -48,7 +48,7 @@ def test_grouping_conserves_all_lines(lines):
 @given(st.lists(text_lines(), min_size=0, max_size=100))
 def test_group_count_bounded_by_line_count(lines):
     """Number of groups cannot exceed number of input lines."""
-    groups, stats = group_lines(lines)
+    groups, _stats = group_lines(lines)
     assert len(groups) <= max(len(lines), 1)
 
 
@@ -70,5 +70,5 @@ def test_grouping_is_deterministic(lines):
     assert stats_a.lines == stats_b.lines
     assert stats_a.groups == stats_b.groups
     assert len(groups_a) == len(groups_b)
-    for ga, gb in zip(groups_a, groups_b):
+    for ga, gb in zip(groups_a, groups_b, strict=True):
         assert ga.text == gb.text

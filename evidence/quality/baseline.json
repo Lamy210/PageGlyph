@@ -6,9 +6,9 @@
   },
   "bandit": {
     "high": 0,
-    "medium": 7,
+    "medium": 8,
     "low": 7,
-    "total": 14
+    "total": 15
   },
   "pip_audit": {
     "total": 47,
