@@ -39,7 +39,7 @@ Migration strategy: Option A (preserve old JS, migrate incrementally).
 - [x] Bundle pdf.js viewer (Apache-2.0)
 - [x] Upload PDF to server, display translated PDF stream
 - [x] Overlay original/translated toggle
-- [x] Firefox action and Chrome mimeHandler path
+- [x] Firefox action and Chrome PDF entry path (deviation: Chrome MV3 lacks stable mimeHandler API; implemented via context menu + action.onClicked instead of declarativeNetRequest redirect)
 
 ## UX / release
 
@@ -47,4 +47,4 @@ Migration strategy: Option A (preserve old JS, migrate incrementally).
 - [x] Options: server URL, token, auto-translate domains, shortcuts
 - [x] Accessibility, RTL, vertical CJK styling
 - [x] Chrome Web Store / Firefox AMO packages, privacy policy
-- [x] Store screenshots and demo video
+- [ ] Store screenshots and demo video (specification document created in stores/ASSETS.md; actual assets not yet generated)
