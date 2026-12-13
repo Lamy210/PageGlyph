@@ -1,0 +1,118 @@
+/**
+ * Accessibility, RTL, and vertical CJK styling for PageGlyph.
+ * Task 23: Accessibility, RTL, vertical CJK styling.
+ *
+ * Supplements ui.css with internationalisation and accessibility concerns
+ * that apply across popup, options, and PDF pages.
+ */
+
+/* ── Focus management ─────────────────────────────────────────────── */
+
+/* Visible focus ring for keyboard users only */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Remove default outline; rely on :focus-visible */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* ── Screen reader utilities ──────────────────────────────────────── */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── RTL layout ───────────────────────────────────────────────────── */
+
+[dir="rtl"] .row {
+  flex-direction: row-reverse;
+}
+
+[dir="rtl"] label.check {
+  flex-direction: row-reverse;
+}
+
+[dir="rtl"] footer {
+  flex-direction: row-reverse;
+}
+
+[dir="rtl"] input,
+[dir="rtl"] select,
+[dir="rtl"] textarea {
+  text-align: right;
+}
+
+[dir="rtl"] .card {
+  text-align: right;
+}
+
+/* ── Vertical CJK writing mode ────────────────────────────────────── */
+
+.vertical-cjk {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.vertical-cjk p,
+.vertical-cjk li,
+.vertical-cjk h1,
+.vertical-cjk h2,
+.vertical-cjk h3,
+.vertical-cjk h4,
+.vertical-cjk h5,
+.vertical-cjk h6 {
+  margin-block: 0;
+  margin-inline: 0.5em;
+}
+
+/* ── Reduced motion ───────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── High contrast mode support ───────────────────────────────────── */
+
+@media (forced-colors: active) {
+  button {
+    border: 1px solid ButtonText;
+  }
+
+  button.primary {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+
+  .status.ok {
+    color: LinkText;
+  }
+
+  .status.error {
+    color: MarkedText;
+  }
+
+  :focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
