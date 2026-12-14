@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from pageglyph import __version__
-from pageglyph.api import imagetrans, openai, rest, web, websocket_relay
+from pageglyph.api import imagetrans, manga, openai, rest, web, websocket_relay
 from pageglyph.api.deps import BodyTooLarge
 from pageglyph.config import Settings, load_settings
 from pageglyph.core.jobs import JobCancelled, JobRejected
@@ -230,6 +230,7 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
         return response
 
     app.include_router(imagetrans.router)
+    app.include_router(manga.router)
     app.include_router(openai.router)
     app.include_router(rest.router)
     app.include_router(web.router)

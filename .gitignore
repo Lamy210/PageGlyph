@@ -29,6 +29,11 @@ models/
 fixtures/private/
 docs/benchmarks/private/
 
+# Quality gate evidence (generated per-run, not committed)
+evidence/quality/*.json
+!evidence/quality/schema.json
+!evidence/quality/baseline.json
+
 # OS
 .DS_Store
 Thumbs.db

@@ -44,3 +44,12 @@
 - [ ] Retry/backoff and circuit breaker metrics
 - [x] Crash-safe cache writes
 - [ ] Long-run soak test (500 images)
+
+
+## Added from manga-translation-pipeline + adaptive-inference-engine proposals
+- [ ] Adaptive Inference Engine: content-type-based model selection (Fast/Balanced/Quality/LowMemory)
+- [ ] Bubble-level OCR + translation + restoration pipeline integration
+- [ ] Serifu/onoma/narration classifier implementation
+- [ ] Glossary + translation memory schema (SQLite)
+- [ ] LaMa/MI-GAN image restoration evaluation for per-bubble processing
+- [ ] Panel-level context window (prev/next panel reference)

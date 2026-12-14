@@ -1,0 +1,17 @@
+{
+  "ruff": {
+    "total": 0,
+    "errors": 0,
+    "warnings": 0
+  },
+  "bandit": {
+    "high": 0,
+    "medium": 8,
+    "low": 7,
+    "total": 15
+  },
+  "pip_audit": {
+    "total": 47,
+    "packages": 3
+  }
+}
