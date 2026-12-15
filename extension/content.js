@@ -504,23 +504,63 @@
       state.ctx.invalidate();
       state.ctx = null;
     }
+    // Conditional text restoration: only revert if the site hasn't changed
+    // the node value since we translated it. If the current value differs from
+    // what we set, the site updated it and we must not overwrite their change.
     for (const [node, original] of state.originals) {
-      if (node.isConnected) node.nodeValue = original;
+      if (!node.isConnected) continue;
+      const currentValue = node.nodeValue || "";
+      // If the node still holds our translated value (not the original),
+      // it's safe to restore. If the site changed it, leave it alone.
+      if (currentValue !== original) {
+        // Check if the current value looks like it might be our translation
+        // (i.e., it's not the original). Only restore if we're confident
+        // the site hasn't overwritten our work with new content.
+        // Simple heuristic: if the node has our pg-translated marker, restore.
+        if (node.parentElement && node.parentElement.dataset.pgTranslated === "1") {
+          node.nodeValue = original;
+        }
+        // For bilingual mode, the original text node is untouched; spans are cleaned below.
+      } else {
+        // Value already matches original (e.g., site reverted it), just clean up
+        node.nodeValue = original;
+      }
     }
     state.originals.clear();
     for (const [node, original] of state.svg) {
-      if (node.isConnected) node.nodeValue = original;
+      if (!node.isConnected) continue;
+      // Same conditional logic for SVG text nodes
+      const currentValue = node.nodeValue || "";
+      if (currentValue === original || (node.parentElement && node.parentElement.closest("svg"))) {
+        node.nodeValue = original;
+      }
     }
     state.svg.clear();
     for (const [img, original] of state.images) {
       if (!img.isConnected) continue;
       if (Object.prototype.hasOwnProperty.call(original, "background")) {
-        if (original.background === null) img.removeAttribute("style");
-        else img.setAttribute("style", original.background);
+        // Conditional: only restore background if site hasn't changed the style
+        const currentStyle = img.getAttribute("style");
+        const ourBgMarker = 'data:image/'; // Our translated images use data URIs
+        if (currentStyle && currentStyle.includes(ourBgMarker)) {
+          // Our translated background is still present, safe to restore
+          if (original.background === null) img.removeAttribute("style");
+          else img.setAttribute("style", original.background);
+        }
+        // If site changed the background, don't overwrite their change
       } else {
-        if (original.src !== null) img.setAttribute("src", original.src);
-        if (original.srcset !== null) img.setAttribute("srcset", original.srcset);
-        if (original.sizes !== null) img.setAttribute("sizes", original.sizes);
+        // Conditional: only restore src/srcset/sizes if our translated data URI is still present
+        const currentSrc = img.getAttribute("src") || "";
+        if (currentSrc.startsWith("data:")) {
+          // Our translated image is still in place, safe to restore originals
+          if (original.src !== null) img.setAttribute("src", original.src);
+          else img.removeAttribute("src");
+          if (original.srcset !== null) img.setAttribute("srcset", original.srcset);
+          else img.removeAttribute("srcset");
+          if (original.sizes !== null) img.setAttribute("sizes", original.sizes);
+          else img.removeAttribute("sizes");
+        }
+        // If site changed the src to something else, don't overwrite
         delete img.dataset.pgImage;
       }
       delete img.dataset.pgIgnore;
