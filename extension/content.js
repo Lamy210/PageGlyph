@@ -164,7 +164,12 @@
       .map((item) => item.element);
   }
 
-  function applyText(entry, translation) {    if (!translation || translation === entry.text) return;
+  function applyText(entry, translation) {
+    // Generation guard: discard stale results from a previous translation pass
+    if (state.ctx && !state.ctx.isValid(state.settings)) return;
+    // Node connectivity guard: skip if node was removed while API was in flight
+    if (!entry.node.isConnected) return;
+    if (!translation || translation === entry.text) return;
     if (state.originals.has(entry.node)) return;
     if (looksLikeTarget(entry.text, state.settings.targetLang) && translation === entry.text) return;
     state.originals.set(entry.node, entry.node.nodeValue);
@@ -183,14 +188,19 @@
 
   async function translateTextEntries(entries) {
     if (!entries.length) return 0;
+    const ctx = state.ctx; // capture context at start
     let done = 0;
     for (const batch of S.chunk(entries, 30)) {
+      // Pre-await guard: stop processing if context was invalidated
+      if (ctx && !ctx.isValid(state.settings)) break;
       const response = await send({
         type: "PG_TRANSLATE_TEXT",
         texts: batch.map((entry) => entry.text),
         sourceLang: state.settings.sourceLang,
         targetLang: state.settings.targetLang,
       });
+      // Post-await guard: discard stale results after async boundary
+      if (ctx && !ctx.isValid(state.settings)) break;
       if (!response.ok) throw new Error(response.error || "translation failed");
       batch.forEach((entry, index) => {
         const translation = response.translations[index];
@@ -206,11 +216,13 @@
 
   async function translateImages(root) {
     if (!state.settings.translateImages) return 0;
+    const ctx = state.ctx;
     const images = priorityElements(
       Array.from(root.querySelectorAll ? root.querySelectorAll("img") : [])
     );
     let done = 0;
     for (const img of images) {
+      if (ctx && !ctx.isValid(state.settings)) break;
       if (img.dataset.pgImage === "1" || isIgnored(img)) continue;
       if (!img.complete || !img.naturalWidth || !img.naturalHeight) continue;
       if (img.naturalWidth < state.settings.minImageSize || img.naturalHeight < state.settings.minImageSize) continue;
@@ -218,12 +230,14 @@
       if (!url || url.startsWith("data:image/svg")) continue;
       try {
         const dataUrl = await imageAsDataUrl(img, url);
+        if (ctx && !ctx.isValid(state.settings)) break;
         const response = await send({
           type: "PG_TRANSLATE_IMAGE",
           dataUrl,
           sourceLang: state.settings.sourceLang,
           targetLang: state.settings.targetLang,
         });
+        if (ctx && !ctx.isValid(state.settings)) break;
         if (!response.ok || !response.result || !response.result.image) continue;
         state.images.set(img, { src: img.getAttribute("src"), srcset: img.getAttribute("srcset"), sizes: img.getAttribute("sizes") });
         img.removeAttribute("srcset");
@@ -258,6 +272,7 @@
 
   async function translateBackgrounds(root) {
     if (!state.settings.translateImages) return 0;
+    const ctx = state.ctx;
     // Inline styles AND stylesheet/computed backgrounds.  Cap the scan so a
     // huge page does not freeze; visible elements with a real background image
     // are the ones users can actually see.
@@ -275,6 +290,7 @@
     }
     let done = 0;
     for (const element of candidates) {
+      if (ctx && !ctx.isValid(state.settings)) break;
       const background = getComputedStyle(element).backgroundImage || "";
       const match = background.match(/url\(["']?([^"')]+)["']?\)/i);
       if (!match) continue;
@@ -288,12 +304,14 @@
       try {
         const response = await send({ type: "PG_FETCH_IMAGE", url });
         if (!response.ok) continue;
+        if (ctx && !ctx.isValid(state.settings)) break;
         const translated = await send({
           type: "PG_TRANSLATE_IMAGE",
           dataUrl: response.dataUrl,
           sourceLang: state.settings.sourceLang,
           targetLang: state.settings.targetLang,
         });
+        if (ctx && !ctx.isValid(state.settings)) break;
         if (!translated.ok || !translated.result.image) continue;
         state.images.set(element, { background: element.getAttribute("style") });
         element.style.backgroundImage = `url("data:${translated.result.mediaType || "image/jpeg"};base64,${translated.result.image}")`;
@@ -310,9 +328,11 @@
 
   async function translateCanvases(root) {
     if (!state.settings.translateCanvas) return 0;
+    const ctx = state.ctx;
     const canvases = Array.from(root.querySelectorAll ? root.querySelectorAll("canvas") : []);
     let done = 0;
     for (const canvas of canvases) {
+      if (ctx && !ctx.isValid(state.settings)) break;
       if (canvas.dataset.pgCanvas === "1" || canvas.width < 80 || canvas.height < 60) continue;
       let dataUrl;
       try {
@@ -327,6 +347,7 @@
         sourceLang: state.settings.sourceLang,
         targetLang: state.settings.targetLang,
       });
+      if (ctx && !ctx.isValid(state.settings)) break;
       if (!response.ok || !response.result.image) continue;
       const overlay = document.createElement("img");
       overlay.className = "pg-canvas-overlay";
@@ -364,6 +385,7 @@
 
   async function translateSvg(root) {
     if (!state.settings.translateSvg) return 0;
+    const ctx = state.ctx;
     const nodes = [];
     const svgs = root.querySelectorAll ? root.querySelectorAll("svg") : [];
     for (const svg of svgs) {
@@ -377,16 +399,20 @@
     }
     let done = 0;
     for (const batch of S.chunk(nodes, 30)) {
+      if (ctx && !ctx.isValid(state.settings)) break;
       const response = await send({
         type: "PG_TRANSLATE_TEXT",
         texts: batch.map((entry) => entry.text),
         sourceLang: state.settings.sourceLang,
         targetLang: state.settings.targetLang,
       });
+      if (ctx && !ctx.isValid(state.settings)) break;
       if (!response.ok) continue;
       batch.forEach((entry, index) => {
         const translation = response.translations[index];
         if (translation && translation !== entry.text) {
+          // Guard: verify node still connected before mutating
+          if (!entry.node.isConnected) return;
           state.svg.set(entry.node, entry.node.nodeValue);
           entry.node.nodeValue = translation;
           done++;
@@ -419,7 +445,10 @@
           state.lazyObserver.unobserve(record.target);
         }
         if (pending.length) {
-          translateTextEntries(priorityEntries(pending)).catch(() => {});
+          // Generation guard: only translate if context is still valid
+          if (!state.ctx || state.ctx.isValid(state.settings)) {
+            translateTextEntries(priorityEntries(pending)).catch(() => {});
+          }
         }
       },
       { root: null, rootMargin: "600px 0px", threshold: 0.01 }
@@ -455,8 +484,12 @@
       await translateCanvases(document.body);
       await translateSvg(document.body);
       toast(`PageGlyph: ${textCount} text blocks, ${imageCount} images translated.`);
-      await send({ type: "PG_SET_BADGE", text: String(textCount + imageCount) });
-      startObserver();
+      // Generation guard: do not set badge or start observer if context was
+      // invalidated during translation (e.g. user disabled mid-flight).
+      if (state.ctx && state.ctx.isValid(state.settings)) {
+        await send({ type: "PG_SET_BADGE", text: String(textCount + imageCount) });
+        startObserver();
+      }
     } catch (error) {
       toast(`PageGlyph error: ${error.message || error}`, true);
     } finally {
@@ -465,6 +498,12 @@
   }
 
   function revertPage() {
+    // Invalidate the current translation generation so any in-flight
+    // responses are discarded before they can re-apply after revert.
+    if (state.ctx) {
+      state.ctx.invalidate();
+      state.ctx = null;
+    }
     for (const [node, original] of state.originals) {
       if (node.isConnected) node.nodeValue = original;
     }
@@ -639,6 +678,23 @@
     }
   })();
 
+  // Listen for settings changes from popup/options pages.
+  // chrome.storage.onChanged fires in all extension contexts including content scripts.
+  try {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== 'sync') return;
+      // Any identity-relevant setting changed → invalidate current generation
+      const identityKeys = ['sourceLang', 'targetLang', 'displayMode', 'translateText', 'translateImages', 'translateCanvas', 'translateSvg'];
+      const hasIdentityChange = identityKeys.some(k => k in changes);
+      if (hasIdentityChange && state.ctx) {
+        state.ctx.invalidate();
+        state.ctx = null;
+      }
+    });
+  } catch (_) {
+    // storage API may not be available in some contexts
+  }
+
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (!message || !message.type) return false;
     if (message.type === "PG_TRANSLATE_PAGE") {
@@ -647,6 +703,16 @@
     }
     if (message.type === "PG_REVERT_PAGE") {
       revertPage();
+      sendResponse({ ok: true });
+      return true;
+    }
+    if (message.type === "PG_SETTINGS_CHANGED") {
+      // Settings changed externally (options page, popup) — invalidate
+      // current generation so in-flight translations are discarded.
+      if (state.ctx) {
+        state.ctx.invalidate();
+        state.ctx = null;
+      }
       sendResponse({ ok: true });
       return true;
     }
