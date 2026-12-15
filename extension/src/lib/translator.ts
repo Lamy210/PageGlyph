@@ -4,6 +4,7 @@
  */
 import { chunk, translateTexts, type Settings } from './shared';
 import type { TextEntry } from './segmentation';
+import type { TranslationContext } from './translation-context';
 
 /** Default number of texts per translation API call. */
 const DEFAULT_BATCH_SIZE = 30;
@@ -60,6 +61,7 @@ export async function translateEntries(
   saveOriginal: (entry: TextEntry) => void,
   applyTranslation: (entry: TextEntry, translation: string) => void,
   batchSize: number = DEFAULT_BATCH_SIZE,
+  context?: TranslationContext,
 ): Promise<TranslateEntriesResult> {
   if (!entries.length) return { translated: 0, skipped: [] };
 
@@ -70,6 +72,13 @@ export async function translateEntries(
 
   for (const paragraph of paragraphs) {
     for (const batch of chunk(paragraph, batchSize)) {
+      // Discard stale results: if context was invalidated during await,
+      // do not apply any further translations.
+      if (context && !context.isValid()) {
+        skipped.push(...batch);
+        continue;
+      }
+
       const texts = batch.map((e) => e.text);
       try {
         const translations = await translateTexts(
@@ -78,6 +87,13 @@ export async function translateEntries(
           settings.sourceLang,
           settings.targetLang,
         );
+
+        // Post-await guard: discard if context invalidated while API was in flight
+        if (context && !context.isValid()) {
+          skipped.push(...batch);
+          continue;
+        }
+
         for (let i = 0; i < batch.length; i++) {
           const translation = translations[i];
           if (translation && translation !== batch[i].text) {
