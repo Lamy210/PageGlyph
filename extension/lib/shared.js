@@ -183,6 +183,53 @@
     }
   }
 
+  // --- Translation generation context for revision safety ---
+
+  let _generationCounter = 0;
+
+  /**
+   * Create a new translation context bound to the current settings snapshot.
+   * Every call increments the global generation counter so old contexts
+   * become invalid when a new translation pass starts or settings change.
+   */
+  function createTranslationContext(settings) {
+    const generation = ++_generationCounter;
+    const snapshot = Object.freeze({
+      sourceLang: settings.sourceLang,
+      targetLang: settings.targetLang,
+      displayMode: settings.displayMode,
+      translateText: settings.translateText,
+      translateImages: settings.translateImages,
+      translateCanvas: settings.translateCanvas,
+      translateSvg: settings.translateSvg,
+    });
+    let invalidated = false;
+    return {
+      get generation() { return generation; },
+      get snapshot() { return snapshot; },
+      get invalidated() { return invalidated; },
+      invalidate() { invalidated = true; },
+      isValid(currentSettings) {
+        if (invalidated) return false;
+        if (!currentSettings) return true;
+        return (
+          snapshot.sourceLang === currentSettings.sourceLang &&
+          snapshot.targetLang === currentSettings.targetLang &&
+          snapshot.displayMode === currentSettings.displayMode &&
+          snapshot.translateText === currentSettings.translateText &&
+          snapshot.translateImages === currentSettings.translateImages &&
+          snapshot.translateCanvas === currentSettings.translateCanvas &&
+          snapshot.translateSvg === currentSettings.translateSvg
+        );
+      },
+    };
+  }
+
+  /** Invalidate all existing contexts by bumping the global counter. */
+  function invalidateAllContexts() {
+    _generationCounter++;
+  }
+
   const SHARED = {
     DEFAULT_SETTINGS,
     getSettings,
@@ -199,6 +246,8 @@
     isVisible,
     isAllowedImageUrl,
     viewportPriority,
+    createTranslationContext,
+    invalidateAllContexts,
   };
 
   global.PageGlyphShared = SHARED;

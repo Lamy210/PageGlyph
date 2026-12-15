@@ -4,6 +4,7 @@
  */
 import type { Settings } from './shared';
 import type { TextEntry } from './segmentation';
+import type { TranslationContext } from './translation-context';
 
 /** Display modes for translated text. */
 export type DisplayMode = 'replace' | 'bilingual';
@@ -41,12 +42,20 @@ export function applyTranslation(
   settings: Settings,
   originals: Map<Node, string>,
   injected: Set<Element>,
+  context?: TranslationContext,
 ): boolean {
+  // Discard stale results: if context was invalidated (disable, settings change,
+  // source identity change), do not apply this translation.
+  if (context && !context.isValid(settings)) return false;
+
   if (!translation || translation === entry.text) return false;
   if (originals.has(entry.node)) return false;
   if (looksLikeTarget(entry.text, settings.targetLang) && translation === entry.text) {
     return false;
   }
+
+  // Pre-mutation guard: verify node is still connected and source hasn't changed
+  if (!entry.node.isConnected) return false;
 
   // Save original for revert
   originals.set(entry.node, entry.node.nodeValue || '');

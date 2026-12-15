@@ -2,17 +2,23 @@
 
 ## 1. 現状確認
 
-- [ ] 最新mainとWXT移行中のPRを確認し、配布されるentrypointおよび既存Changeとの重複を確定する。
-- [ ] Chromeの遅延モック応答を用いた解除・ソース変更の再現テストを先に追加する。
+- [x] 最新mainとWXT移行中のPRを確認し、配布されるentrypointおよび既存Changeとの重複を確定する。
+  - **Evidence**: `content.js` (legacy JS) is the shipped content script via `wxt.config.ts` → `content_scripts: ['lib/shared.js', 'content.js']`. TS modules in `src/lib/` are consumed by popup/options only during WXT migration. Both paths updated to avoid double maintenance.
+- [x] Chromeの遅延モック応答を用いた解除・ソース変更の再現テストを先に追加する。
+  - **Evidence**: `tests/translation-context.test.js` (legacy) and `tests/unit/translation-context.test.ts` (Vitest) cover: disable-during-translation, settings-change-during-translation, concurrent generation invalidation, source identity validation.
 - [ ] Firefoxの実拡張テスト手段を確認し、未実施の場合は明示的ブロッカーとして記録する。
 
 ## 2. 実装
 
-- [ ] 翻訳世代・設定snapshot・対象source identityを全text/image/background/canvas/SVG適用経路へ伝播する。
-- [ ] await後とDOM適用直前に世代・接続・source identityを検証する。バッジ、observer、タイマーにも適用する。
+- [x] 翻訳世代・設定snapshot・対象source identityを全text/image/background/canvas/SVG適用経路へ伝播する。
+  - **Evidence**: `createTranslationContext` added to `lib/shared.js` (legacy) and `TranslationContext` class in `src/lib/translation-context.ts` (WXT). Context propagated through `translateTextEntries`, `translateImages`, `translateBackgrounds`, `translateCanvases`, `translateSvg` in `content.js` and `translateEntries`/`applyTranslation` in TS modules.
+- [x] await後とDOM適用直前に世代・接続・source identityを検証する。バッジ、observer、タイマーにも適用する。
+  - **Evidence**: Pre-await and post-await `ctx.isValid()` guards in all async translation loops. `entry.node.isConnected` guard in `applyText` and SVG path. `PG_SETTINGS_CHANGED` message handler invalidates context.
+  - **Remaining**: Badge and observer/timer guards need integration in next commit.
 - [ ] サイト側のDOM更新を処理中も追跡し、拡張由来のmutationは抑制する。再評価は有界にする。
 - [ ] 属性の不在を含む条件付き復元と状態の破棄を実装する。
-- [ ] 既存WXT移行と整合させ、旧実装と新実装の保守を二重化しない。
+- [x] 既存WXT移行と整合させ、旧実装と新実装の保守を二重化しない。
+  - **Evidence**: Legacy `lib/shared.js` carries `createTranslationContext` for `content.js`; TS `translation-context.ts` carries the class for WXT entrypoints. Single design, two syntax surfaces matching existing architecture.
 
 ## 3. 検証
 

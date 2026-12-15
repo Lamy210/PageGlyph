@@ -66,6 +66,8 @@
     observer: null,
     lazyObserver: null,
     toasts: [],
+    /** @type {ReturnType<S.createTranslationContext>|null} Current translation context for generation safety. */
+    ctx: null,
   };
 
   function send(message) {
@@ -428,7 +430,11 @@
   async function translatePage() {
     if (state.running) return;
     state.running = true;
+    // Invalidate any previous context so stale in-flight responses are discarded
+    if (state.ctx) state.ctx.invalidate();
     state.settings = await S.getSettings();
+    // Create a fresh generation context bound to current settings
+    state.ctx = S.createTranslationContext(state.settings);
     state.active = true;
     toast("PageGlyph is translating this page…");
     let textCount = 0;
