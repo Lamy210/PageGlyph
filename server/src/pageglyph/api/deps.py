@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 
 from fastapi import Depends, HTTPException, Request, status
 
+from pageglyph.api.desktop_relay import DesktopRelayHub
 from pageglyph.config import Settings
 from pageglyph.core.jobs import JobCancelled
 from pageglyph.core.pipeline import Pipeline
@@ -105,6 +106,14 @@ def get_settings(request: Request) -> Settings:
 
 def get_pipeline(request: Request) -> Pipeline:
     return request.app.state.pipeline
+
+
+def get_desktop_relay(request: Request) -> DesktopRelayHub:
+    hub = getattr(request.app.state, "desktop_relay", None)
+    if hub is None:
+        hub = DesktopRelayHub()
+        request.app.state.desktop_relay = hub
+    return hub
 
 
 def _discard(task: asyncio.Task[Any]) -> None:
@@ -226,6 +235,7 @@ def require_job_access(request: Request) -> None:
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 PipelineDep = Annotated[Pipeline, Depends(get_pipeline)]
+DesktopRelayDep = Annotated[DesktopRelayHub, Depends(get_desktop_relay)]
 AuthDep = Annotated[None, Depends(require_token)]
 WebAuthDep = Annotated[None, Depends(require_web_token)]
 AdminDep = Annotated[None, Depends(require_admin)]

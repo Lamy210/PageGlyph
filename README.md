@@ -19,7 +19,7 @@ friendly workbench UI.
 
 | Milestone | State |
 |---|---|
-| P0 — ImageTrans-compatible local server | **Implemented** (desktop WebSocket relay is a P1 stretch) |
+| P0 — ImageTrans-compatible local server | **Implemented** |
 | P1 — Model quality, benchmarks, render cache, batch/PDF | **First measurements recorded** |
 | P2 — Chrome/Firefox page extension (text/images/canvas/SVG/PDF) | **Working preview** (MV3, Chrome + Firefox build) |
 
@@ -86,6 +86,7 @@ Supported out of the box:
 | `GET /list`, `GET /version` | Instance discovery |
 | `GET /settings`, `/translator`, `/scantranslator`, `/index` | Compatibility pages |
 | CORS + `Access-Control-Allow-Private-Network` | Chrome/Firefox localhost access |
+| `WS /imagetrans` | Desktop client relay (`set_name_and_password`, `Translate`/`TranslateRegion`, `keep_alive`) |
 
 `withoutImage=true`, `type=html`, JSONP `callback`, `displayName`, `password`,
 `apis` (per-request OpenAI-compatible host/key/model), `template` and
