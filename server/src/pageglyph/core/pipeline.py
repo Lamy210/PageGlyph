@@ -373,22 +373,61 @@ class Pipeline:
             if translator is None:
                 translator = self.translator
             engine_name, model_name = translator.name, translator.model
-            texts = [group.text for group in groups]
             report("translate", 0, len(groups))
             translate_started = time.perf_counter()
-            translated, translator, _ = self.translate_texts(
-                texts,
-                source_lang=source,
-                target_lang=target,
-                translator=translator,
-                context=context_note,
-                use_cache=not no_cache,
-                cancel_event=cancel_event,
+
+            # Build per-panel text lookup for neighbor context injection.
+            panel_texts: dict[int | None, list[str]] = {}
+            for g in groups:
+                panel_texts.setdefault(g.panel_id, []).append(g.text)
+            sorted_panel_ids = sorted(
+                panel_texts.keys(), key=lambda pid: (pid is None, pid if pid is not None else 0)
             )
+
+            def _panel_context(panel_id: int | None) -> str:
+                """Return context_note augmented with prev/next panel source text."""
+                parts: list[str] = []
+                if context_note:
+                    parts.append(context_note)
+                if panel_id is not None and len(sorted_panel_ids) > 1:
+                    idx = sorted_panel_ids.index(panel_id)
+                    if idx > 0:
+                        prev_pid = sorted_panel_ids[idx - 1]
+                        if prev_pid is not None:
+                            prev_text = " ".join(panel_texts[prev_pid])[:300]
+                            if prev_text:
+                                parts.append(f"[Previous panel text]: {prev_text}")
+                    if idx < len(sorted_panel_ids) - 1:
+                        next_pid = sorted_panel_ids[idx + 1]
+                        if next_pid is not None:
+                            next_text = " ".join(panel_texts[next_pid])[:300]
+                            if next_text:
+                                parts.append(f"[Next panel text]: {next_text}")
+                return "\n".join(parts) if parts else ""
+
+            # Translate groups panel-by-panel so each gets neighbor context.
+            translated_all: list[str] = []
+            groups_ordered: list[TextGroup] = []
+            for pid in sorted_panel_ids:
+                p_groups = [g for g in groups if g.panel_id == pid]
+                p_texts = [g.text for g in p_groups]
+                p_context = _panel_context(pid)
+                p_translated, translator, _ = self.translate_texts(
+                    p_texts,
+                    source_lang=source,
+                    target_lang=target,
+                    translator=translator,
+                    context=p_context,
+                    use_cache=not no_cache,
+                    cancel_event=cancel_event,
+                )
+                translated_all.extend(p_translated)
+                groups_ordered.extend(p_groups)
+
             translate_ms = (time.perf_counter() - translate_started) * 1000
             check_cancel()
             report("translate", len(groups), len(groups))
-            for group, text in zip(groups, translated, strict=True):
+            for group, text in zip(groups_ordered, translated_all, strict=True):
                 group.target = text
             if on_details:
                 on_details(

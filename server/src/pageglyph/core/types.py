@@ -90,6 +90,8 @@ class TextGroup:
     direction: Direction = "horizontal"
     target: str = ""
     id: int = 0
+    #: Index of the panel this group belongs to (reading order), or None.
+    panel_id: int | None = None
 
     @classmethod
     def from_lines(cls, lines: list[TextLine], *, group_id: int = 0) -> TextGroup:

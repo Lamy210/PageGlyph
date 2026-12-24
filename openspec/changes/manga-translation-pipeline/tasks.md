@@ -8,7 +8,7 @@
 - [x] Image restoration per-bubble (LaMa/MI-GAN evaluation)
 
 ## P1: Context & Batch
-- [ ] Panel-level context window (prev/next panel reference)
+- [x] Panel-level context window (prev/next panel reference)
 - [ ] Character tracking across pages/chapters
 - [ ] CBZ/ZIP/image-folder batch processor
 - [ ] Side-by-side original vs translated view
