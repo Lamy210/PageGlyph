@@ -83,6 +83,7 @@ class VisionOcrEngine(OcrEngine):
 
         width, height = image.size
         lines: list[TextLine] = []
+        decorative_candidates: list[tuple[Rect, float]] = []
         observations = list(request.results() or [])
         dropped_empty = 0
         dropped_low_score = 0
@@ -101,6 +102,17 @@ class VisionOcrEngine(OcrEngine):
                 continue
             if score < self.min_score:
                 dropped_low_score += 1
+                # Stash large sub-threshold observations as decorative
+                # candidates so the base class can retry with upscaled crops.
+                if getattr(self, "decorative_reocr", False):
+                    bbox = observation.boundingBox()
+                    rx = float(bbox.origin.x) * width
+                    ry = (1.0 - float(bbox.origin.y) - float(bbox.size.height)) * height
+                    rw = float(bbox.size.width) * width
+                    rh = float(bbox.size.height) * height
+                    rect = Rect(round(rx), round(ry), max(1, round(rw)), max(1, round(rh)))
+                    if rect.area >= getattr(self, "decorative_min_area", 400):
+                        decorative_candidates.append((rect, score))
                 continue
             bbox = observation.boundingBox()
             x = float(bbox.origin.x) * width
@@ -132,4 +144,7 @@ class VisionOcrEngine(OcrEngine):
             "max_score": round(max_score, 4),
             "min_score": self.min_score,
         }
-        return OcrResult(lines=lines, engine=self.name)
+        ocr_result = OcrResult(lines=lines, engine=self.name)
+        if decorative_candidates:
+            ocr_result._decorative_candidates = decorative_candidates  # type: ignore[attr-defined]
+        return ocr_result

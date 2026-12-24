@@ -80,6 +80,16 @@ class OcrSettings(BaseModel):
     #: Re-run OCR on individual Latin lines from very long tiled strips.  This
     #: fixes small-caps confusions (B/E) at the cost of extra OCR calls.
     line_reocr: bool = True
+    #: Retry OCR on low-confidence lines that are large enough to be decorative
+    #: or SFX text (e.g. sound effects, stylised titles).  Sub-threshold lines
+    #: whose bounding box area exceeds ``decorative_min_area`` are upscaled 2×
+    #: and re-recognised once; if the second pass scores above ``min_score`` the
+    #: improved result replaces the original.  Disabled by default because it
+    #: adds latency on pages with many marginal detections.
+    decorative_reocr: bool = False
+    #: Minimum bounding-box area (px²) for a low-confidence line to qualify as
+    #: decorative / SFX text.  Small noise boxes are ignored.
+    decorative_min_area: int = 400
     tesseract_cmd: str = "tesseract"
     rapidocr_det_model: str = ""
     rapidocr_rec_model: str = ""

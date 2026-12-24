@@ -146,6 +146,8 @@ class Pipeline:
                 self.settings.ocr.rapidocr_lang,
                 self.settings.ocr.line_reocr,
                 self.settings.ocr.vertical,
+                self.settings.ocr.decorative_reocr,
+                self.settings.ocr.decorative_min_area,
             )
             cached = self.cache.get_ocr(key)
             if cached is not None:

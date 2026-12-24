@@ -97,6 +97,7 @@ class RapidOcrEngine(OcrEngine):
         texts = getattr(result, "txts", None) or ()
         scores = getattr(result, "scores", None) or ()
         lines: list[TextLine] = []
+        decorative_candidates: list[tuple[Rect, float]] = []
         raw_count = len(boxes) if boxes is not None else 0
         dropped_empty = 0
         dropped_low_score = 0
@@ -114,6 +115,13 @@ class RapidOcrEngine(OcrEngine):
                     continue
                 if score < self.min_score:
                     dropped_low_score += 1
+                    # Stash large sub-threshold boxes as decorative candidates
+                    # so the base class can retry them with upscaled crops.
+                    if getattr(self, "decorative_reocr", False):
+                        points = [(float(p[0]), float(p[1])) for p in box]
+                        rect = Rect.from_polygon(points)
+                        if rect.area >= getattr(self, "decorative_min_area", 400):
+                            decorative_candidates.append((rect, score))
                     continue
                 points = [(float(p[0]), float(p[1])) for p in box]
                 rect = Rect.from_polygon(points)
@@ -136,7 +144,10 @@ class RapidOcrEngine(OcrEngine):
             "max_score": round(max_score, 4),
             "min_score": self.min_score,
         }
-        return OcrResult(lines=lines, engine=self.name)
+        ocr_result = OcrResult(lines=lines, engine=self.name)
+        if decorative_candidates:
+            ocr_result._decorative_candidates = decorative_candidates  # type: ignore[attr-defined]
+        return ocr_result
 
     @property
     def available(self) -> bool:

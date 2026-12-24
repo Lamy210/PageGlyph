@@ -15,7 +15,7 @@ from pageglyph.core.types import OcrResult, Rect, TextLine
 
 #: Bump when preprocessing that changes OCR output (tiling, filtering,
 #: orientation) changes.  It is part of the OCR cache key.
-OCR_PREPROCESS_VERSION = 1
+OCR_PREPROCESS_VERSION = 2
 
 
 class OcrEngine(ABC):
@@ -53,9 +53,86 @@ class OcrEngine(ABC):
                 for line in result.lines:
                     line.rect = scale_rect(line.rect, scale)
                     line.polygon = [(x * scale, y * scale) for x, y in line.polygon]
+        # Retry low-confidence decorative/SFX text with upscaled crops.
+        if getattr(self, "decorative_reocr", False):
+            result = self._retry_decorative_lines(image, languages, result)
         result.lines.sort(key=lambda line: reading_order_key(line, languages))
         result.elapsed_ms = (time.perf_counter() - started) * 1000
         return result
+
+    def _retry_decorative_lines(
+        self,
+        image: Image.Image,
+        languages: list[str],
+        result: OcrResult,
+    ) -> OcrResult:
+        """Re-OCR large low-confidence regions that may be decorative/SFX text.
+
+        Sub-threshold lines whose bounding-box area exceeds
+        ``decorative_min_area`` are cropped from the *original* image,
+        upscaled 2×, and re-recognised.  If the second pass produces a
+        higher-confidence result the improved line replaces the original.
+        """
+        min_area = getattr(self, "decorative_min_area", 400)
+        # Collect candidate rects from lines that were kept but scored low,
+        # plus any sub-threshold candidates the engine stashed on the result.
+        candidates: list[tuple[Rect, float]] = []
+        for line in result.lines:
+            if line.score < 0.6 and line.rect.area >= min_area:
+                candidates.append((line.rect, line.score))
+        # Also check for stashed sub-threshold candidates (set by concrete
+        # engines when decorative_reocr is enabled).
+        for rect, score in getattr(result, "_decorative_candidates", []):
+            if rect.area >= min_area:
+                candidates.append((rect, score))
+        if not candidates:
+            return result
+        improved: dict[int, TextLine] = {}
+        for idx, line in enumerate(result.lines):
+            if line.score >= 0.6 or line.rect.area < min_area:
+                continue
+            pad = max(4, line.rect.height // 4)
+            crop_rect = line.rect.expand(pad)
+            crop = image.crop(
+                (
+                    max(0, crop_rect.x),
+                    max(0, crop_rect.y),
+                    min(image.width, crop_rect.right),
+                    min(image.height, crop_rect.bottom),
+                )
+            )
+            if crop.width < 16 or crop.height < 16:
+                continue
+            # Upscale 2× for better recognition of stylised text.
+            upscaled = crop.resize((crop.width * 2, crop.height * 2), Image.Resampling.LANCZOS)
+            try:
+                part = self._recognize(upscaled, languages)
+            except Exception:
+                continue
+            if not part.lines:
+                continue
+            best = max(part.lines, key=lambda line: line.score)
+            # Scale geometry back to original coordinates.
+            best.rect = scale_rect(best.rect, 0.5)
+            best.rect = Rect(
+                best.rect.x + crop_rect.x,
+                best.rect.y + crop_rect.y,
+                best.rect.width,
+                best.rect.height,
+            )
+            best.polygon = [(x * 0.5 + crop_rect.x, y * 0.5 + crop_rect.y) for x, y in best.polygon]
+            if best.score > line.score + 0.05 and best.text.strip():
+                improved[idx] = best
+        if not improved:
+            return result
+        new_lines = list(result.lines)
+        for idx, replacement in improved.items():
+            new_lines[idx] = replacement
+        return OcrResult(
+            lines=new_lines,
+            engine=result.engine,
+            elapsed_ms=result.elapsed_ms,
+        )
 
     def _recognize_tiled(
         self, image: Image.Image, languages: list[str], *, max_side: int
