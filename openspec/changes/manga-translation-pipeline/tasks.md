@@ -14,7 +14,7 @@
 - [x] Side-by-side original vs translated view
 
 ## P2: Advanced
-- [ ] Region-level re-translation and re-rendering
+- [x] Region-level re-translation and re-rendering
 - [ ] Vertical typesetting improvement
 - [ ] Low-resolution / decorative text handling
 - [ ] Benchmark against Torii, Koharu, BallonsTranslator

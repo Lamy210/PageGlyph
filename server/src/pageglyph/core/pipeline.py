@@ -621,6 +621,106 @@ class Pipeline:
         draw_groups(rendered, groups, self.settings.image, target_lang=target_lang)
         return rendered
 
+    def retranslate_region(
+        self,
+        image: Image.Image,
+        groups: list[TextGroup],
+        *,
+        region: Rect | list[int] | None = None,
+        source_lang: str = "auto",
+        target_lang: str = "",
+        translator: Translator | None = None,
+        cancel_event: threading.Event | None = None,
+    ) -> tuple[Image.Image, list[TextGroup]]:
+        """Re-translate and re-render a subset of groups on an already-translated page.
+
+        Parameters
+        ----------
+        image:
+            The currently rendered (translated) page image.
+        groups:
+            Full list of ``TextGroup`` objects from the prior translation.
+        region:
+            Either a ``Rect`` bounding box (selects groups whose centroid falls
+            inside) or a list of group indices to re-translate.  When *None*,
+            all groups are re-translated.
+        source_lang, target_lang:
+            Language hints forwarded to the translator.
+        translator:
+            Optional per-request translator override.
+        cancel_event:
+            Cooperative cancellation signal.
+
+        Returns
+        -------
+        tuple[Image.Image, list[TextGroup]]
+            The updated page image and the full groups list with target text
+            refreshed for the selected region.
+        """
+        target = normalize(target_lang or self.settings.translate.target_lang)
+
+        # --- select groups --------------------------------------------------
+        if region is None:
+            selected_indices = set(range(len(groups)))
+        elif isinstance(region, list):
+            selected_indices = {i for i in region if 0 <= i < len(groups)}
+        else:  # Rect
+            selected_indices = set()
+            for idx, g in enumerate(groups):
+                cx = g.rect.x + g.rect.width / 2
+                cy = g.rect.y + g.rect.height / 2
+                if (
+                    region.x <= cx <= region.x + region.width
+                    and region.y <= cy <= region.y + region.height
+                ):
+                    selected_indices.add(idx)
+
+        if not selected_indices:
+            return image.copy(), list(groups)
+
+        selected = [groups[i] for i in sorted(selected_indices)]
+
+        # --- translate ------------------------------------------------------
+        texts = [g.text for g in selected]
+        translations, _, _ = self.translate_texts(
+            texts,
+            source_lang=source_lang,
+            target_lang=target,
+            translator=translator,
+            use_cache=True,
+            cancel_event=cancel_event,
+        )
+
+        # Update target text on selected groups (mutate copies)
+        updated_groups = list(groups)
+        for new_target, idx in zip(translations, sorted(selected_indices), strict=False):
+            g = updated_groups[idx]
+            updated_groups[idx] = TextGroup(
+                lines=g.lines,
+                text=g.text,
+                rect=g.rect,
+                direction=g.direction,
+                target=new_target,
+                id=g.id,
+                panel_id=getattr(g, "panel_id", None),
+            )
+
+        # --- inpaint + typeset only the selected region ---------------------
+        working = image.convert("RGBA") if image.mode == "RGBA" else image.convert("RGB")
+        array = np.asarray(working.convert("RGB"))
+        cleaned = remove_text(array, selected, self.settings.image)
+        rendered = Image.fromarray(cleaned)
+        if working.mode == "RGBA":
+            rendered = rendered.convert("RGBA")
+        draw_groups(
+            rendered,
+            [updated_groups[i] for i in sorted(selected_indices)],
+            self.settings.image,
+            target_lang=target,
+        )
+
+        return rendered, updated_groups
+
     # -- ImageTrans per-request config ---------------------------------
     def translator_for_request(self, apis: str | None) -> Translator | None:
         return translator_from_imagetrans_apis(
