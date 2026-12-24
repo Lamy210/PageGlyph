@@ -170,13 +170,18 @@ class Pipeline:
         use_cache: bool = True,
         cancel_event: threading.Event | None = None,
         glossary: dict[str, str] | None = None,
+        series_id: str = "",
     ) -> tuple[list[str], Translator, bool]:
         translator = translator or self.translator
         source = normalize(source_lang) if source_lang else "auto"
         target = normalize(target_lang or self.settings.translate.target_lang)
         if not texts:
             return [], translator, False
-        effective_glossary = glossary if glossary is not None else self._glossary
+        effective_glossary = dict(glossary if glossary is not None else self._glossary)
+        if series_id:
+            effective_glossary = _merge_character_names(
+                effective_glossary, series_id, self.settings
+            )
         variant = self._cache_variant(context, effective_glossary, translator)
         if source == "auto":
             guessed = detect(" ".join(texts))
@@ -244,6 +249,7 @@ class Pipeline:
         on_details: DetailsCallback | None = None,
         no_cache: bool = False,
         cancel_event: threading.Event | None = None,
+        series_id: str = "",
     ) -> PageResult:
         def check_cancel() -> None:
             if cancel_event is not None and cancel_event.is_set():
@@ -420,6 +426,7 @@ class Pipeline:
                     context=p_context,
                     use_cache=not no_cache,
                     cancel_event=cancel_event,
+                    series_id=series_id,
                 )
                 translated_all.extend(p_translated)
                 groups_ordered.extend(p_groups)
@@ -694,6 +701,33 @@ def _restore_groups(payload: object) -> list[TextGroup]:
             )
         )
     return groups
+
+
+def _merge_character_names(
+    glossary: dict[str, str], series_id: str, settings: Settings
+) -> dict[str, str]:
+    """Merge character name mappings from SQLite into the effective glossary.
+
+    Character names take priority over static glossary entries so that
+    per-series name translations remain consistent across pages/chapters.
+    Returns a *new* dict; the input is not mutated.
+    """
+    if not series_id:
+        return glossary
+    try:
+        from pageglyph.manga.memory import GlossaryStore
+
+        db_path = settings.home / "manga_memory.db"
+        store = GlossaryStore(db_path)
+        char_names = store.get_character_names(series_id)
+        if not char_names:
+            return glossary
+        merged = dict(glossary)
+        merged.update(char_names)
+        return merged
+    except Exception as exc:
+        log.warning("failed to load character names for series %s: %s", series_id, exc)
+        return glossary
 
 
 def _load_glossary(path: str) -> dict[str, str]:
