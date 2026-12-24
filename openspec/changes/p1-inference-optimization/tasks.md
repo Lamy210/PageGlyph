@@ -8,7 +8,7 @@
 - [x] `pageglyph models list|install` (Ollama pull / MLX convert)
 - [x] Hy-MT3 1.8B support via Ollama/GGUF and MLX conversion (manual model path)
 - [x] Gemma 4 12B/E4B/26B-A4B catalogue + thinking-off handling (Ollama)
-- [ ] MLX prompt cache / KV reuse for repeated system prompts
+- [x] MLX prompt cache / KV reuse for repeated system prompts
 - [x] Optional CoreML execution provider for onnxruntime
 - [ ] Apple Vision horizontal fast path + RapidOCR fallback orchestration
 - [ ] Load/unload policy based on available unified memory
