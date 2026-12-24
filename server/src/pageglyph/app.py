@@ -18,6 +18,7 @@ from pageglyph import __version__
 from pageglyph.api import imagetrans, manga, openai, rest, web, websocket_relay
 from pageglyph.api.deps import BodyTooLarge
 from pageglyph.api.desktop_relay import DesktopRelayHub
+from pageglyph.archive.jobs import ArchiveJobStore
 from pageglyph.config import Settings, load_settings
 from pageglyph.core.jobs import JobCancelled, JobRejected
 from pageglyph.core.metrics import Metrics
@@ -117,6 +118,7 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
         if getattr(app.state, "desktop_relay", None) is None:
             app.state.desktop_relay = DesktopRelayHub()
         app.state.pdf_jobs = PdfJobStore(settings)
+        app.state.archive_jobs = ArchiveJobStore(settings)
         log.info(
             "PageGlyph %s listening on %s:%s (ocr=%s, translate=%s)",
             __version__,
@@ -128,6 +130,7 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
         try:
             yield
         finally:
+            app.state.archive_jobs.shutdown()
             app.state.pdf_jobs.shutdown()
             app.state.pipeline.close()
 

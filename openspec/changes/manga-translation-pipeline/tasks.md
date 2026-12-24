@@ -10,7 +10,7 @@
 ## P1: Context & Batch
 - [x] Panel-level context window (prev/next panel reference)
 - [x] Character tracking across pages/chapters
-- [ ] CBZ/ZIP/image-folder batch processor
+- [x] CBZ/ZIP/image-folder batch processor
 - [ ] Side-by-side original vs translated view
 
 ## P2: Advanced
