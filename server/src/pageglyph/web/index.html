@@ -21,6 +21,7 @@
     <button role="tab" aria-selected="true" data-tab="image">Image</button>
     <button role="tab" aria-selected="false" data-tab="text">Text</button>
     <button role="tab" aria-selected="false" data-tab="pdf">Scanned PDF</button>
+    <button role="tab" aria-selected="false" data-tab="archive">Archive</button>
     <button role="tab" aria-selected="false" data-tab="diagnostics">Diagnostics</button>
     <button role="tab" aria-selected="false" data-tab="settings">Settings</button>
   </div>
@@ -109,6 +110,48 @@
         </label>
         <button class="primary" id="pdf-go">Translate PDF</button>
         <span class="status" id="pdf-status"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-archive" role="tabpanel">
+    <div class="card">
+      <p>Translate CBZ/ZIP archives of manga pages. Upload an archive, then view original vs translated pages side-by-side.</p>
+      <input type="file" id="archive-file" accept=".zip,.cbz,application/zip">
+      <div class="row" style="margin-top:1rem">
+        <label>Source
+          <select id="archive-source">
+            <option value="auto">Auto</option><option value="ja">Japanese</option>
+            <option value="en">English</option><option value="zh">Chinese</option>
+            <option value="ko">Korean</option>
+          </select>
+        </label>
+        <label>Target
+          <select id="archive-target">
+            <option value="en">English</option><option value="ja">Japanese</option>
+            <option value="zh">Chinese</option><option value="ko">Korean</option>
+          </select>
+        </label>
+        <button class="primary" id="archive-go" disabled>Translate archive</button>
+        <button class="ghost" id="archive-download" hidden>Download result</button>
+      </div>
+      <p class="status" id="archive-status"></p>
+      <div id="archive-progress" hidden>
+        <progress id="archive-progress-bar" max="100" value="0"></progress>
+        <span id="archive-progress-text">0 / 0</span>
+      </div>
+    </div>
+    <div id="archive-compare" hidden>
+      <div class="card">
+        <div class="row">
+          <button class="ghost" id="archive-prev">← Prev</button>
+          <span id="archive-page-label">Page 1 / 1</span>
+          <button class="ghost" id="archive-next">Next →</button>
+        </div>
+      </div>
+      <div class="compare">
+        <figure><figcaption>Original</figcaption><img id="archive-original" alt="original page"></figure>
+        <figure><figcaption>Translated</figcaption><img id="archive-translated" alt="translated page"></figure>
       </div>
     </div>
   </section>

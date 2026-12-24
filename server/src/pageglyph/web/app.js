@@ -279,3 +279,128 @@ $('diag-go').addEventListener('click', async () => {
     setBusy(button, false);
   }
 });
+
+// -- archive panel ---------------------------------------------------------
+
+{
+  const fileInput = $('archive-file');
+  const goBtn = $('archive-go');
+  const downloadBtn = $('archive-download');
+  const statusEl = $('archive-status');
+  const progressWrap = $('archive-progress');
+  const progressBar = $('archive-progress-bar');
+  const progressText = $('archive-progress-text');
+  const compareWrap = $('archive-compare');
+  const origImg = $('archive-original');
+  const transImg = $('archive-translated');
+  const pageLabel = $('archive-page-label');
+  const prevBtn = $('archive-prev');
+  const nextBtn = $('archive-next');
+
+  let currentJobId = null;
+  let pollTimer = null;
+  let pages = [];
+  let currentPage = 0;
+
+  fileInput.addEventListener('change', () => {
+    goBtn.disabled = !fileInput.files.length;
+  });
+
+  goBtn.addEventListener('click', async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    goBtn.disabled = true;
+    downloadBtn.hidden = true;
+    compareWrap.hidden = true;
+    progressWrap.hidden = false;
+    progressBar.value = 0;
+    progressText.textContent = 'Uploading…';
+    setStatus(statusEl, '');
+
+    const form = new FormData();
+    form.append('file', file);
+    form.append('sourceLang', $('archive-source').value);
+    form.append('targetLang', $('archive-target').value);
+
+    try {
+      const res = await api('/api/v1/translate/archive/jobs', { method: 'POST', body: form });
+      if (!res.ok) throw new Error(await res.text());
+      const job = await res.json();
+      currentJobId = job.id;
+      progressText.textContent = 'Queued…';
+      startPolling();
+    } catch (err) {
+      setStatus(statusEl, 'Upload failed: ' + err.message, true);
+      goBtn.disabled = false;
+      progressWrap.hidden = true;
+    }
+  });
+
+  function startPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(pollJob, 1500);
+  }
+
+  async function pollJob() {
+    if (!currentJobId) return;
+    try {
+      const jobRes = await api('/api/v1/translate/archive/jobs/' + currentJobId);
+      const job = await jobRes.json();
+      const done = job.progress?.done || 0;
+      const total = job.progress?.total || 0;
+      progressBar.max = total || 100;
+      progressBar.value = done;
+      progressText.textContent = done + ' / ' + total;
+
+      if (job.status === 'completed' || job.status === 'partial') {
+        clearInterval(pollTimer);
+        pollTimer = null;
+        setStatus(statusEl, job.status === 'partial' ? 'Completed with errors' : 'Completed');
+        if (job.resultUrl) {
+          downloadBtn.hidden = false;
+          downloadBtn.onclick = () => window.open(job.resultUrl, '_blank');
+        }
+        if (job.pagesUrl) {
+          await loadPages(job.pagesUrl);
+        }
+        goBtn.disabled = false;
+      } else if (job.status === 'failed' || job.status === 'cancelled') {
+        clearInterval(pollTimer);
+        pollTimer = null;
+        setStatus(statusEl, job.error || job.status, true);
+        goBtn.disabled = false;
+      }
+    } catch (err) {
+      setStatus(statusEl, 'Poll error: ' + err.message, true);
+    }
+  }
+
+  async function loadPages(pagesUrl) {
+    try {
+      const pagesRes = await api(pagesUrl);
+      const data = await pagesRes.json();
+      pages = data.pages || [];
+      if (pages.length > 0) {
+        currentPage = 0;
+        compareWrap.hidden = false;
+        showPage(0);
+      }
+    } catch (err) {
+      setStatus(statusEl, 'Could not load pages: ' + err.message, true);
+    }
+  }
+
+  function showPage(idx) {
+    if (idx < 0 || idx >= pages.length) return;
+    currentPage = idx;
+    const page = pages[idx];
+    origImg.src = page.originalUrl;
+    transImg.src = page.translatedUrl;
+    pageLabel.textContent = 'Page ' + (idx + 1) + ' / ' + pages.length;
+    prevBtn.disabled = idx === 0;
+    nextBtn.disabled = idx === pages.length - 1;
+  }
+
+  prevBtn.addEventListener('click', () => showPage(currentPage - 1));
+  nextBtn.addEventListener('click', () => showPage(currentPage + 1));
+}

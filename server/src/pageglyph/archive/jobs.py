@@ -73,9 +73,10 @@ class ArchiveJob:
     failed_pages: int = 0
     error: str = ""
     has_result: bool = False
+    has_pages: bool = False
     attempts: int = 0
 
-    def to_dict(self, *, result_url: str = "") -> dict[str, Any]:
+    def to_dict(self, *, result_url: str = "", pages_url: str = "") -> dict[str, Any]:
         return {
             "id": self.id,
             "status": self.status,
@@ -87,6 +88,7 @@ class ArchiveJob:
             "created": self.created,
             "updated": self.updated,
             "resultUrl": result_url or None,
+            "pagesUrl": pages_url or None,
             "attempts": self.attempts,
         }
 
@@ -203,6 +205,93 @@ class ArchiveJobStore:
                 return path.read_bytes()
             except OSError:
                 return None
+
+    def read_page(self, job_id: str, page_index: int, side: str) -> tuple[bytes, str] | None:
+        """Return (image_bytes, media_type) for a single page.
+
+        ``side`` must be ``"original"`` or ``"translated"``.  Returns ``None``
+        when the job does not exist, has no retained pages, or the requested
+        image file is missing.
+        """
+        self._prune()
+        with self._lock:
+            job = self._records.get(job_id)
+            if job is None or not getattr(job, "has_pages", False):
+                return None
+            if job.status not in {"completed", "partial"}:
+                return None
+        work_dir = self.root / job_id
+        if side == "original":
+            extracted_dir = work_dir / "extracted"
+            # Find the file by index – entries are sorted alphabetically during
+            # extraction so we reconstruct the same order here.
+            try:
+                entries = sorted(
+                    p.relative_to(extracted_dir).as_posix()
+                    for p in extracted_dir.rglob("*")
+                    if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
+                )
+            except OSError:
+                return None
+            if page_index < 0 or page_index >= len(entries):
+                return None
+            target = extracted_dir / entries[page_index]
+            media = _guess_media_type(target.suffix)
+        elif side == "translated":
+            translated_dir = work_dir / "translated"
+            # Translated files are named 0000.png / 0000.jpg etc.
+            target_png = translated_dir / f"{page_index:04d}.png"
+            target_jpg = translated_dir / f"{page_index:04d}.jpg"
+            if target_png.is_file():
+                target = target_png
+                media = "image/png"
+            elif target_jpg.is_file():
+                target = target_jpg
+                media = "image/jpeg"
+            else:
+                return None
+        else:
+            return None
+        try:
+            return target.read_bytes(), media
+        except OSError:
+            return None
+
+    def list_pages(self, job_id: str) -> list[dict[str, Any]] | None:
+        """Return per-page metadata for the side-by-side viewer."""
+        self._prune()
+        with self._lock:
+            job = self._records.get(job_id)
+            if job is None or not getattr(job, "has_pages", False):
+                return None
+            if job.status not in {"completed", "partial"}:
+                return None
+        completed = self._load_completed_pages(job_id)
+        work_dir = self.root / job_id
+        extracted_dir = work_dir / "extracted"
+        try:
+            entries = sorted(
+                p.relative_to(extracted_dir).as_posix()
+                for p in extracted_dir.rglob("*")
+                if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
+            )
+        except OSError:
+            return None
+        pages: list[dict[str, Any]] = []
+        for idx, name in enumerate(entries):
+            info = completed.get(idx)
+            pages.append(
+                {
+                    "index": idx,
+                    "name": name,
+                    "success": info.success if info else False,
+                    "boxes": info.boxes if info else 0,
+                    "error": info.error if info else "",
+                    "originalUrl": f"/api/v1/translate/archive/jobs/{job_id}/pages/{idx}/original",
+                    "translatedUrl": f"/api/v1/translate/archive/jobs/{job_id}/pages/{idx}/translated",
+                }
+            )
+        return pages
 
     def cancel(self, job_id: str) -> ArchiveJob | None:
         with self._lock:
@@ -468,18 +557,21 @@ class ArchiveJobStore:
                 current.done = total
                 current.boxes = boxes_count
                 current.failed_pages = failed_count
-                current.status = "partial" if failed_count > 0 and failed_count < total else (
-                    "failed" if failed_count == total else "completed"
+                current.status = (
+                    "partial"
+                    if failed_count > 0 and failed_count < total
+                    else ("failed" if failed_count == total else "completed")
                 )
                 current.has_result = True
+                current.has_pages = True
                 current.updated = time.time()
                 self._save(current)
                 discard = False
         if discard:
             result_path.unlink(missing_ok=True)
             return
-        shutil.rmtree(extracted_dir, ignore_errors=True)
-        shutil.rmtree(work_dir / "translated", ignore_errors=True)
+        # Keep extracted/ and translated/ for the side-by-side comparison view.
+        # Only remove the pages checkpoint directory (progress metadata).
         shutil.rmtree(work_dir / "pages", ignore_errors=True)
         self._prune()
 
@@ -527,15 +619,17 @@ class ArchiveJobStore:
                 except (OSError, ValueError):
                     entries = []
             entries = [e for e in entries if e.get("index") != page.index]
-            entries.append({
-                "index": page.index,
-                "name": page.name,
-                "media_type": page.media_type,
-                "boxes": page.boxes,
-                "elapsed_ms": page.elapsed_ms,
-                "success": page.success,
-                "error": page.error,
-            })
+            entries.append(
+                {
+                    "index": page.index,
+                    "name": page.name,
+                    "media_type": page.media_type,
+                    "boxes": page.boxes,
+                    "elapsed_ms": page.elapsed_ms,
+                    "success": page.success,
+                    "error": page.error,
+                }
+            )
             entries.sort(key=lambda e: int(e.get("index", 0)))
             meta_tmp = pages_dir / ".pages.json.tmp"
             with meta_tmp.open("w", encoding="utf-8") as handle:
@@ -638,6 +732,7 @@ class ArchiveJobStore:
 
 # -- helpers ------------------------------------------------------------
 
+
 def _extract_archive_images(data: bytes, dest: Path) -> list[str]:
     """Extract supported images from a ZIP/CBZ archive into dest.
 
@@ -702,3 +797,19 @@ def _pack_result_archive(
         ]
         zf.writestr("results.json", json.dumps(manifest, ensure_ascii=False, indent=2))
     tmp.replace(output)
+
+
+def _guess_media_type(suffix: str) -> str:
+    """Return a MIME type for common image suffixes."""
+    mapping = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+        ".bmp": "image/bmp",
+        ".gif": "image/gif",
+        ".avif": "image/avif",
+        ".tiff": "image/tiff",
+        ".tif": "image/tiff",
+    }
+    return mapping.get(suffix.lower(), "application/octet-stream")

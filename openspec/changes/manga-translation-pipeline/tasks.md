@@ -11,7 +11,7 @@
 - [x] Panel-level context window (prev/next panel reference)
 - [x] Character tracking across pages/chapters
 - [x] CBZ/ZIP/image-folder batch processor
-- [ ] Side-by-side original vs translated view
+- [x] Side-by-side original vs translated view
 
 ## P2: Advanced
 - [ ] Region-level re-translation and re-rendering
