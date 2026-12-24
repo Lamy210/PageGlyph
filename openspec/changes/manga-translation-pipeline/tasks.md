@@ -15,6 +15,6 @@
 
 ## P2: Advanced
 - [x] Region-level re-translation and re-rendering
-- [ ] Vertical typesetting improvement
+- [x] Vertical typesetting improvement
 - [ ] Low-resolution / decorative text handling
 - [ ] Benchmark against Torii, Koharu, BallonsTranslator
