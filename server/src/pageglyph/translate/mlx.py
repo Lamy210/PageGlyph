@@ -232,8 +232,8 @@ class MLXTranslator(Translator):
         # Reuse KV state for repeated system prompts.  The cache is a mutable
         # list that mlx_lm.populate/generate fills on first call and reads on
         # subsequent calls, skipping the prefill phase for the system tokens.
-        prompt_cache = self._get_prompt_cache(system) if system else None
         with self._lock:
+            prompt_cache = self._get_prompt_cache(system) if system else None
             try:
                 text = generate(
                     self._model,
