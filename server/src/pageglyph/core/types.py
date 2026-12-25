@@ -178,6 +178,9 @@ class OcrResult:
     lines: list[TextLine]
     engine: str
     elapsed_ms: float = 0.0
+    #: Sub-threshold OCR candidates stashed by concrete engines for
+    #: decorative/SFX re-OCR.  Each entry is ``(rect, score)``.
+    decorative_candidates: list[tuple[Rect, float]] = field(default_factory=list)
 
 
 @dataclass

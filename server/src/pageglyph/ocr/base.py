@@ -82,7 +82,7 @@ class OcrEngine(ABC):
                 candidates.append((line.rect, line.score))
         # Also check for stashed sub-threshold candidates (set by concrete
         # engines when decorative_reocr is enabled).
-        for rect, score in getattr(result, "_decorative_candidates", []):
+        for rect, score in result.decorative_candidates:
             if rect.area >= min_area:
                 candidates.append((rect, score))
         if not candidates:
