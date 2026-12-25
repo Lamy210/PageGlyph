@@ -11,8 +11,10 @@ Recommended models:
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import threading
+from collections import OrderedDict
 from typing import Any
 
 from pageglyph.core.prompts import is_hymt_model
@@ -28,6 +30,11 @@ from .base import (
 log = logging.getLogger(__name__)
 
 DEFAULT_MLX_MODEL = "mlx-community/Qwen3-4B-Instruct-2507-4bit"
+
+#: Maximum number of system-prompt KV caches to retain.  Each cache holds the
+#: mutable KV state that ``mlx_lm.generate`` populates on first use and reuses
+#: on subsequent calls with the same system prompt.
+_MAX_PROMPT_CACHES = 8
 
 
 class MLXTranslator(Translator):
@@ -64,6 +71,8 @@ class MLXTranslator(Translator):
         self._tokenizer: Any = None
         self._lock = threading.Lock()
         self._loaded = False
+        #: LRU map from SHA-256(system_prompt)[:16] → mutable KV cache list.
+        self._prompt_caches: OrderedDict[str, list[Any]] = OrderedDict()
         if not lazy:
             self._ensure_loaded()
 
@@ -187,6 +196,18 @@ class MLXTranslator(Translator):
             "finish_reason": "stop",
         }
 
+    def _get_prompt_cache(self, system: str) -> list[Any]:
+        """Return a reusable KV cache list for *system*, evicting LRU if needed."""
+        key = hashlib.sha256(system.encode()).hexdigest()[:16]
+        if key in self._prompt_caches:
+            self._prompt_caches.move_to_end(key)
+            return self._prompt_caches[key]
+        while len(self._prompt_caches) >= _MAX_PROMPT_CACHES:
+            self._prompt_caches.popitem(last=False)
+        cache: list[Any] = []
+        self._prompt_caches[key] = cache
+        return cache
+
     def _generate(self, system: str, user: str) -> str:
         if not self.available:
             raise TranslationError(
@@ -208,7 +229,11 @@ class MLXTranslator(Translator):
             prompt = self._tokenizer.apply_chat_template(
                 messages, add_generation_prompt=True, tokenize=False
             )
+        # Reuse KV state for repeated system prompts.  The cache is a mutable
+        # list that mlx_lm.populate/generate fills on first call and reads on
+        # subsequent calls, skipping the prefill phase for the system tokens.
         with self._lock:
+            prompt_cache = self._get_prompt_cache(system) if system else None
             try:
                 text = generate(
                     self._model,
@@ -218,15 +243,28 @@ class MLXTranslator(Translator):
                     verbose=False,
                     temp=self.temperature,
                     top_p=0.9,
+                    prompt_cache=prompt_cache,
                 )
             except TypeError:
-                text = generate(
-                    self._model,
-                    self._tokenizer,
-                    prompt=prompt,
-                    max_tokens=self.max_tokens,
-                    verbose=False,
-                )
+                # Older mlx_lm without prompt_cache support — fall back.
+                try:
+                    text = generate(
+                        self._model,
+                        self._tokenizer,
+                        prompt=prompt,
+                        max_tokens=self.max_tokens,
+                        verbose=False,
+                        temp=self.temperature,
+                        top_p=0.9,
+                    )
+                except TypeError:
+                    text = generate(
+                        self._model,
+                        self._tokenizer,
+                        prompt=prompt,
+                        max_tokens=self.max_tokens,
+                        verbose=False,
+                    )
         if not text.strip():
             raise TranslationError("MLX returned an empty response")
         return text
