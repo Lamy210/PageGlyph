@@ -850,3 +850,167 @@ async def cache_clear(pipeline: PipelineDep, auth: AdminDep) -> dict[str, Any]:
     del auth
     pipeline.cache.clear()
     return {"success": True, "stats": pipeline.cache.stats()}
+
+
+# -- Archive (CBZ/ZIP) batch translation jobs ----------------------------
+
+
+def _archive_job_payload(job: Any) -> dict[str, Any]:
+    result_url = (
+        f"/api/v1/translate/archive/jobs/{job.id}/result"
+        if job.status in {"completed", "partial"} and job.has_result
+        else ""
+    )
+    pages_url = (
+        f"/api/v1/translate/archive/jobs/{job.id}/pages"
+        if job.status in {"completed", "partial"} and getattr(job, "has_pages", False)
+        else ""
+    )
+    return job.to_dict(result_url=result_url, pages_url=pages_url)
+
+
+@router.post("/translate/archive/jobs", status_code=202)
+async def archive_job_create(
+    request: Request,
+    pipeline: PipelineDep,
+    settings: SettingsDep,
+    auth: JobAuthDep,
+    file: UploadFile = File(...),
+    source_lang: str = Form(default="auto", alias="sourceLang"),
+    target_lang: str = Form(default="", alias="targetLang"),
+    series_id: str = Form(default="", alias="seriesId"),
+) -> JSONResponse:
+    del auth
+    data = await file.read()
+    if len(data) > settings.server.max_upload_mb * 1024 * 1024:
+        return _error("archive is too large", 413)
+    # Basic validation: must be a valid ZIP/CBZ.
+    import io as _io
+    import zipfile as _zf
+
+    try:
+        with _zf.ZipFile(_io.BytesIO(data)) as zf:
+            if not any(
+                Path(n).suffix.lower()
+                in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".avif", ".tiff", ".tif"}
+                for n in zf.namelist()
+                if not n.startswith("__MACOSX/") and not n.endswith("/")
+            ):
+                return _error("no supported images found in archive")
+    except _zf.BadZipFile:
+        return _error("not a valid ZIP/CBZ archive")
+    from pageglyph.archive.jobs import ArchiveJobStore
+
+    store: ArchiveJobStore = request.app.state.archive_jobs
+    job = await asyncio.to_thread(
+        store.create,
+        data,
+        pipeline,
+        settings,
+        source_lang=source_lang,
+        target_lang=target_lang,
+        series_id=series_id,
+        source_name=file.filename or "",
+    )
+    return JSONResponse(_archive_job_payload(job), status_code=202)
+
+
+@router.get("/translate/archive/jobs")
+async def archive_job_list(request: Request, auth: JobAuthDep) -> dict[str, Any]:
+    del auth
+    return {"jobs": [_archive_job_payload(j) for j in request.app.state.archive_jobs.list()]}
+
+
+@router.get("/translate/archive/jobs/{job_id}")
+async def archive_job_status(request: Request, job_id: str, auth: JobAuthDep) -> JSONResponse:
+    del auth
+    job = request.app.state.archive_jobs.get(job_id)
+    if job is None:
+        return _error("job not found", 404, "not_found")
+    return JSONResponse(_archive_job_payload(job))
+
+
+@router.get("/translate/archive/jobs/{job_id}/result")
+async def archive_job_result(request: Request, job_id: str, auth: JobAuthDep) -> Response:
+    del auth
+    data = request.app.state.archive_jobs.read_result(job_id)
+    if data is None:
+        job = request.app.state.archive_jobs.get(job_id)
+        if job is None:
+            return _error("job not found", 404, "not_found")
+        return _error(f"job is {job.status}", 409, "not_ready")
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="pageglyph-archive-{job_id}.zip"'},
+    )
+
+
+@router.delete("/translate/archive/jobs/{job_id}")
+async def archive_job_cancel(request: Request, job_id: str, auth: JobAuthDep) -> JSONResponse:
+    del auth
+    store = request.app.state.archive_jobs
+    job = store.get(job_id)
+    if job is None:
+        return _error("job not found", 404, "not_found")
+    if job.status in TERMINAL:
+        store.remove(job_id)
+        return JSONResponse({"id": job_id, "deleted": True})
+    job = store.cancel(job_id)
+    return JSONResponse(_archive_job_payload(job))
+
+
+@router.post("/translate/archive/jobs/{job_id}/resume", status_code=202)
+async def archive_job_resume(
+    request: Request,
+    job_id: str,
+    pipeline: PipelineDep,
+    settings: SettingsDep,
+    auth: JobAuthDep,
+) -> JSONResponse:
+    del auth
+    store = request.app.state.archive_jobs
+    job = store.get(job_id)
+    if job is None:
+        return _error("job not found", 404, "not_found")
+    if job.status not in {"failed", "cancelled"}:
+        return _error(
+            f"job is {job.status}; only failed or cancelled jobs can resume",
+            409,
+            "not_resumable",
+        )
+    resumed = await asyncio.to_thread(store.resume, job_id, pipeline, settings)
+    return JSONResponse(_archive_job_payload(resumed), status_code=202)
+
+
+@router.get("/translate/archive/jobs/{job_id}/pages")
+async def archive_job_pages(request: Request, job_id: str, auth: JobAuthDep) -> JSONResponse:
+    """Return per-page metadata and image URLs for the side-by-side viewer."""
+    del auth
+    store = request.app.state.archive_jobs
+    pages = await asyncio.to_thread(store.list_pages, job_id)
+    if pages is None:
+        job = store.get(job_id)
+        if job is None:
+            return _error("job not found", 404, "not_found")
+        return _error(f"job is {job.status}; pages not available", 409, "not_ready")
+    return JSONResponse({"pages": pages})
+
+
+@router.get("/translate/archive/jobs/{job_id}/pages/{page_index}/{side}")
+async def archive_job_page_image(
+    request: Request, job_id: str, page_index: int, side: str, auth: JobAuthDep
+) -> Response:
+    """Serve a single original or translated page image."""
+    del auth
+    if side not in {"original", "translated"}:
+        return _error("side must be 'original' or 'translated'", 400, "invalid_side")
+    store = request.app.state.archive_jobs
+    result = await asyncio.to_thread(store.read_page, job_id, page_index, side)
+    if result is None:
+        job = store.get(job_id)
+        if job is None:
+            return _error("job not found", 404, "not_found")
+        return _error("page image not available", 404, "not_found")
+    image_bytes, media_type = result
+    return Response(content=image_bytes, media_type=media_type)

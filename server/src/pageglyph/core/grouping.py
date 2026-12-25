@@ -84,7 +84,13 @@ def group_lines(
 def _order_by_panels(
     groups: list[TextGroup], panels: list[tuple[int, int, int, int]] | None
 ) -> list[TextGroup]:
-    """Stable-reorder groups into panel order (panels pre-sorted by caller)."""
+    """Stable-reorder groups into panel order and stamp ``panel_id``.
+
+    Panels must be pre-sorted in reading order by the caller.  Each group
+    is assigned to the smallest panel whose bbox contains its centroid;
+    groups outside every panel keep ``panel_id = None`` and sort after
+    all paneled groups.
+    """
     if not panels or len(panels) < 2:
         return groups
 
@@ -103,6 +109,18 @@ def _order_by_panels(
         group.id = index
         for line in group.lines:
             line.group_id = index
+        # Assign panel_id based on centroid containment
+        cx = group.rect.x + group.rect.width / 2
+        cy = group.rect.y + group.rect.height / 2
+        assigned_panel: int | None = None
+        best_area: int | None = None
+        for panel_index, (x, y, w, h) in enumerate(panels):
+            if x <= cx <= x + w and y <= cy <= y + h:
+                area = w * h
+                if best_area is None or area < best_area:
+                    assigned_panel = panel_index
+                    best_area = area
+        group.panel_id = assigned_panel
     return ordered
 
 

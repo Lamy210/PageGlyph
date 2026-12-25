@@ -8,13 +8,13 @@
 - [x] Image restoration per-bubble (LaMa/MI-GAN evaluation)
 
 ## P1: Context & Batch
-- [ ] Panel-level context window (prev/next panel reference)
-- [ ] Character tracking across pages/chapters
-- [ ] CBZ/ZIP/image-folder batch processor
-- [ ] Side-by-side original vs translated view
+- [x] Panel-level context window (prev/next panel reference)
+- [x] Character tracking across pages/chapters
+- [x] CBZ/ZIP/image-folder batch processor
+- [x] Side-by-side original vs translated view
 
 ## P2: Advanced
-- [ ] Region-level re-translation and re-rendering
-- [ ] Vertical typesetting improvement
-- [ ] Low-resolution / decorative text handling
+- [x] Region-level re-translation and re-rendering
+- [x] Vertical typesetting improvement
+- [x] Low-resolution / decorative text handling
 - [ ] Benchmark against Torii, Koharu, BallonsTranslator

@@ -28,6 +28,26 @@ NO_LINE_START = set("、。，．, .!?！？：；:;）)]}』」】〕》〉ー�
 #: Characters that may not end a line.
 NO_LINE_END = set("（([{『「【〔《〈")
 
+#: CJK punctuation that should be vertically centered rather than
+#: baseline-aligned when rendered in vertical layout.  The value is the
+#: approximate fraction of the em-square by which the glyph should be
+#: shifted *upward* from the baseline position so it appears centred
+#: within the character cell.
+_VERTICAL_PUNCT_CENTER: dict[str, float] = {
+    "、": 0.35,
+    "。": 0.35,
+    "，": 0.30,
+    "．": 0.30,
+    "！": 0.25,
+    "？": 0.25,
+    "！？": 0.25,
+    "：": 0.25,
+    "；": 0.25,
+    "…": 0.30,
+    "‥": 0.30,
+    "・": 0.30,
+}
+
 _FONT_CANDIDATES_CJK = [
     "/System/Library/Fonts/AquaKana.ttc",
     "/System/Library/Fonts/Hiragino Sans GB.ttc",
@@ -491,8 +511,14 @@ def _draw_vertical(
             y += max(0, (height - len(chunk) * char_step) // 2)
         for char in chunk:
             width = _text_width(font, char)
+            # Vertical punctuation centering: shift certain CJK punctuation
+            # upward so it appears centred in the character cell rather than
+            # baseline-aligned like regular glyphs.
+            y_offset = 0
+            if char in _VERTICAL_PUNCT_CENTER:
+                y_offset = -int(size * _VERTICAL_PUNCT_CENTER[char])
             draw.text(
-                (x - width, y),
+                (x - width, y + y_offset),
                 char,
                 font=font,
                 fill=fill,

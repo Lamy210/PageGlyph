@@ -129,6 +129,7 @@ async def translate_manga_page(
         decoded,
         source_lang=source_lang,
         target_lang=target_lang,
+        series_id=series_id,
     )
 
     # Classify text types

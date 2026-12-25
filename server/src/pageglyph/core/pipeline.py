@@ -146,6 +146,8 @@ class Pipeline:
                 self.settings.ocr.rapidocr_lang,
                 self.settings.ocr.line_reocr,
                 self.settings.ocr.vertical,
+                self.settings.ocr.decorative_reocr,
+                self.settings.ocr.decorative_min_area,
             )
             cached = self.cache.get_ocr(key)
             if cached is not None:
@@ -170,13 +172,18 @@ class Pipeline:
         use_cache: bool = True,
         cancel_event: threading.Event | None = None,
         glossary: dict[str, str] | None = None,
+        series_id: str = "",
     ) -> tuple[list[str], Translator, bool]:
         translator = translator or self.translator
         source = normalize(source_lang) if source_lang else "auto"
         target = normalize(target_lang or self.settings.translate.target_lang)
         if not texts:
             return [], translator, False
-        effective_glossary = glossary if glossary is not None else self._glossary
+        effective_glossary = dict(glossary if glossary is not None else self._glossary)
+        if series_id:
+            effective_glossary = _merge_character_names(
+                effective_glossary, series_id, self.settings
+            )
         variant = self._cache_variant(context, effective_glossary, translator)
         if source == "auto":
             guessed = detect(" ".join(texts))
@@ -244,6 +251,7 @@ class Pipeline:
         on_details: DetailsCallback | None = None,
         no_cache: bool = False,
         cancel_event: threading.Event | None = None,
+        series_id: str = "",
     ) -> PageResult:
         def check_cancel() -> None:
             if cancel_event is not None and cancel_event.is_set():
@@ -373,22 +381,62 @@ class Pipeline:
             if translator is None:
                 translator = self.translator
             engine_name, model_name = translator.name, translator.model
-            texts = [group.text for group in groups]
             report("translate", 0, len(groups))
             translate_started = time.perf_counter()
-            translated, translator, _ = self.translate_texts(
-                texts,
-                source_lang=source,
-                target_lang=target,
-                translator=translator,
-                context=context_note,
-                use_cache=not no_cache,
-                cancel_event=cancel_event,
+
+            # Build per-panel text lookup for neighbor context injection.
+            panel_texts: dict[int | None, list[str]] = {}
+            for g in groups:
+                panel_texts.setdefault(g.panel_id, []).append(g.text)
+            sorted_panel_ids = sorted(
+                panel_texts.keys(), key=lambda pid: (pid is None, pid if pid is not None else 0)
             )
+
+            def _panel_context(panel_id: int | None) -> str:
+                """Return context_note augmented with prev/next panel source text."""
+                parts: list[str] = []
+                if context_note:
+                    parts.append(context_note)
+                if panel_id is not None and len(sorted_panel_ids) > 1:
+                    idx = sorted_panel_ids.index(panel_id)
+                    if idx > 0:
+                        prev_pid = sorted_panel_ids[idx - 1]
+                        if prev_pid is not None:
+                            prev_text = " ".join(panel_texts[prev_pid])[:300]
+                            if prev_text:
+                                parts.append(f"[Previous panel text]: {prev_text}")
+                    if idx < len(sorted_panel_ids) - 1:
+                        next_pid = sorted_panel_ids[idx + 1]
+                        if next_pid is not None:
+                            next_text = " ".join(panel_texts[next_pid])[:300]
+                            if next_text:
+                                parts.append(f"[Next panel text]: {next_text}")
+                return "\n".join(parts) if parts else ""
+
+            # Translate groups panel-by-panel so each gets neighbor context.
+            translated_all: list[str] = []
+            groups_ordered: list[TextGroup] = []
+            for pid in sorted_panel_ids:
+                p_groups = [g for g in groups if g.panel_id == pid]
+                p_texts = [g.text for g in p_groups]
+                p_context = _panel_context(pid)
+                p_translated, translator, _ = self.translate_texts(
+                    p_texts,
+                    source_lang=source,
+                    target_lang=target,
+                    translator=translator,
+                    context=p_context,
+                    use_cache=not no_cache,
+                    cancel_event=cancel_event,
+                    series_id=series_id,
+                )
+                translated_all.extend(p_translated)
+                groups_ordered.extend(p_groups)
+
             translate_ms = (time.perf_counter() - translate_started) * 1000
             check_cancel()
             report("translate", len(groups), len(groups))
-            for group, text in zip(groups, translated, strict=True):
+            for group, text in zip(groups_ordered, translated_all, strict=True):
                 group.target = text
             if on_details:
                 on_details(
@@ -575,6 +623,106 @@ class Pipeline:
         draw_groups(rendered, groups, self.settings.image, target_lang=target_lang)
         return rendered
 
+    def retranslate_region(
+        self,
+        image: Image.Image,
+        groups: list[TextGroup],
+        *,
+        region: Rect | list[int] | None = None,
+        source_lang: str = "auto",
+        target_lang: str = "",
+        translator: Translator | None = None,
+        cancel_event: threading.Event | None = None,
+    ) -> tuple[Image.Image, list[TextGroup]]:
+        """Re-translate and re-render a subset of groups on an already-translated page.
+
+        Parameters
+        ----------
+        image:
+            The currently rendered (translated) page image.
+        groups:
+            Full list of ``TextGroup`` objects from the prior translation.
+        region:
+            Either a ``Rect`` bounding box (selects groups whose centroid falls
+            inside) or a list of group indices to re-translate.  When *None*,
+            all groups are re-translated.
+        source_lang, target_lang:
+            Language hints forwarded to the translator.
+        translator:
+            Optional per-request translator override.
+        cancel_event:
+            Cooperative cancellation signal.
+
+        Returns
+        -------
+        tuple[Image.Image, list[TextGroup]]
+            The updated page image and the full groups list with target text
+            refreshed for the selected region.
+        """
+        target = normalize(target_lang or self.settings.translate.target_lang)
+
+        # --- select groups --------------------------------------------------
+        if region is None:
+            selected_indices = set(range(len(groups)))
+        elif isinstance(region, list):
+            selected_indices = {i for i in region if 0 <= i < len(groups)}
+        else:  # Rect
+            selected_indices = set()
+            for idx, g in enumerate(groups):
+                cx = g.rect.x + g.rect.width / 2
+                cy = g.rect.y + g.rect.height / 2
+                if (
+                    region.x <= cx <= region.x + region.width
+                    and region.y <= cy <= region.y + region.height
+                ):
+                    selected_indices.add(idx)
+
+        if not selected_indices:
+            return image.copy(), list(groups)
+
+        selected = [groups[i] for i in sorted(selected_indices)]
+
+        # --- translate ------------------------------------------------------
+        texts = [g.text for g in selected]
+        translations, _, _ = self.translate_texts(
+            texts,
+            source_lang=source_lang,
+            target_lang=target,
+            translator=translator,
+            use_cache=True,
+            cancel_event=cancel_event,
+        )
+
+        # Update target text on selected groups (mutate copies)
+        updated_groups = list(groups)
+        for new_target, idx in zip(translations, sorted(selected_indices), strict=False):
+            g = updated_groups[idx]
+            updated_groups[idx] = TextGroup(
+                lines=g.lines,
+                text=g.text,
+                rect=g.rect,
+                direction=g.direction,
+                target=new_target,
+                id=g.id,
+                panel_id=getattr(g, "panel_id", None),
+            )
+
+        # --- inpaint + typeset only the selected region ---------------------
+        working = image.convert("RGBA") if image.mode == "RGBA" else image.convert("RGB")
+        array = np.asarray(working.convert("RGB"))
+        cleaned = remove_text(array, selected, self.settings.image)
+        rendered = Image.fromarray(cleaned)
+        if working.mode == "RGBA":
+            rendered = rendered.convert("RGBA")
+        draw_groups(
+            rendered,
+            [updated_groups[i] for i in sorted(selected_indices)],
+            self.settings.image,
+            target_lang=target,
+        )
+
+        return rendered, updated_groups
+
     # -- ImageTrans per-request config ---------------------------------
     def translator_for_request(self, apis: str | None) -> Translator | None:
         return translator_from_imagetrans_apis(
@@ -655,6 +803,33 @@ def _restore_groups(payload: object) -> list[TextGroup]:
             )
         )
     return groups
+
+
+def _merge_character_names(
+    glossary: dict[str, str], series_id: str, settings: Settings
+) -> dict[str, str]:
+    """Merge character name mappings from SQLite into the effective glossary.
+
+    Character names take priority over static glossary entries so that
+    per-series name translations remain consistent across pages/chapters.
+    Returns a *new* dict; the input is not mutated.
+    """
+    if not series_id:
+        return glossary
+    try:
+        from pageglyph.manga.memory import GlossaryStore
+
+        db_path = settings.home / "manga_memory.db"
+        store = GlossaryStore(db_path)
+        char_names = store.get_character_names(series_id)
+        if not char_names:
+            return glossary
+        merged = dict(glossary)
+        merged.update(char_names)
+        return merged
+    except Exception as exc:
+        log.warning("failed to load character names for series %s: %s", series_id, exc)
+        return glossary
 
 
 def _load_glossary(path: str) -> dict[str, str]:

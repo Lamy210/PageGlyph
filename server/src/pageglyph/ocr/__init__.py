@@ -31,6 +31,8 @@ def build_ocr(settings: OcrSettings) -> OcrEngine:
 
     rapid = _rapid(settings)
     rapid.line_reocr = settings.line_reocr
+    rapid.decorative_reocr = settings.decorative_reocr
+    rapid.decorative_min_area = settings.decorative_min_area
     if not rapid.available:
         vision = _vision(settings)
         if vision.available:
@@ -74,4 +76,7 @@ def _hybrid(settings: OcrSettings) -> OcrEngine | None:
     hybrid.line_reocr = settings.line_reocr
     vision.line_reocr = settings.line_reocr
     rapid.line_reocr = settings.line_reocr
+    for eng in (hybrid, vision, rapid):
+        eng.decorative_reocr = settings.decorative_reocr
+        eng.decorative_min_area = settings.decorative_min_area
     return hybrid

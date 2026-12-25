@@ -220,6 +220,63 @@ class GlossaryStore:
             cur.execute("DELETE FROM glossary WHERE id = ?", (term_id,))
             return cur.rowcount > 0
 
+    # ── Character name tracking ───────────────────────────────────────
+
+    def add_character_name(
+        self,
+        original: str,
+        translated: str,
+        series_id: str,
+        *,
+        aliases: list[str] | None = None,
+        notes: str = "",
+    ) -> int:
+        """Add or update a character name mapping for a series."""
+        import json
+
+        alias_json = json.dumps(aliases or [], ensure_ascii=False)
+        with self._cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO character_names (original, translated, series_id, aliases, notes)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(original, series_id)
+                DO UPDATE SET translated=excluded.translated,
+                              aliases=excluded.aliases,
+                              notes=excluded.notes
+                """,
+                (original, translated, series_id, alias_json, notes),
+            )
+            return cur.lastrowid or 0
+
+    def get_character_names(self, series_id: str) -> dict[str, str]:
+        """Return all character name mappings for a series as {original: translated}."""
+        with self._cursor() as cur:
+            cur.execute(
+                "SELECT original, translated FROM character_names WHERE series_id = ?",
+                (series_id,),
+            )
+            return {row["original"]: row["translated"] for row in cur.fetchall()}
+
+    def lookup_character_name(self, original: str, series_id: str) -> str | None:
+        """Look up a single character name translation. Returns None if not found."""
+        with self._cursor() as cur:
+            cur.execute(
+                "SELECT translated FROM character_names WHERE original = ? AND series_id = ?",
+                (original, series_id),
+            )
+            row = cur.fetchone()
+            return row["translated"] if row else None
+
+    def delete_character_name(self, original: str, series_id: str) -> bool:
+        """Delete a character name mapping."""
+        with self._cursor() as cur:
+            cur.execute(
+                "DELETE FROM character_names WHERE original = ? AND series_id = ?",
+                (original, series_id),
+            )
+            return cur.rowcount > 0
+
 
 class TranslationMemory:
     """Translation memory with fuzzy matching and context awareness."""
