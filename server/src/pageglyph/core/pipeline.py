@@ -6,6 +6,7 @@ import contextlib
 import csv
 import json
 import logging
+import sqlite3
 import threading
 import time
 from collections.abc import Callable
@@ -695,7 +696,7 @@ class Pipeline:
 
         # Update target text on selected groups (mutate copies)
         updated_groups = list(groups)
-        for new_target, idx in zip(translations, sorted(selected_indices), strict=False):
+        for new_target, idx in zip(translations, sorted(selected_indices), strict=True):
             g = updated_groups[idx]
             updated_groups[idx] = TextGroup(
                 lines=g.lines,
@@ -790,6 +791,10 @@ def _restore_groups(payload: object) -> list[TextGroup]:
             )
         except (TypeError, ValueError):
             continue
+        panel_id_raw = item.get("panelId")
+        panel_id: int | None = None
+        if isinstance(panel_id_raw, int):
+            panel_id = panel_id_raw
         groups.append(
             TextGroup(
                 lines=lines,
@@ -800,6 +805,7 @@ def _restore_groups(payload: object) -> list[TextGroup]:
                 id=int(item.get("id") or len(groups))
                 if isinstance(item.get("id"), int)
                 else len(groups),
+                panel_id=panel_id,
             )
         )
     return groups
@@ -827,7 +833,7 @@ def _merge_character_names(
         merged = dict(glossary)
         merged.update(char_names)
         return merged
-    except Exception as exc:
+    except sqlite3.Error as exc:
         log.warning("failed to load character names for series %s: %s", series_id, exc)
         return glossary
 

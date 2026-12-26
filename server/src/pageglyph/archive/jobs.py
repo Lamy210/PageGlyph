@@ -733,18 +733,36 @@ class ArchiveJobStore:
 # -- helpers ------------------------------------------------------------
 
 
+_MAX_EXTRACT_ENTRIES = 1000
+_MAX_EXTRACT_MB = 400  # uncompressed ceiling (10× default upload limit)
+
+
 def _extract_archive_images(data: bytes, dest: Path) -> list[str]:
     """Extract supported images from a ZIP/CBZ archive into dest.
 
     Returns a sorted list of relative filenames (preserving subdirectory
     structure) that were successfully extracted. Non-image files and macOS
     metadata (__MACOSX, .DS_Store) are silently skipped.
+
+    Security guards:
+    - Path traversal: every resolved target must stay inside *dest*.
+    - Decompression bomb: cumulative uncompressed size capped at
+      ``_MAX_EXTRACT_MB``.
+    - Entry count: archives with more than ``_MAX_EXTRACT_ENTRIES`` members
+      are rejected.
+    - Symlinks: symbolic-link entries are skipped.
     """
     dest.mkdir(parents=True, exist_ok=True)
+    dest_resolved = dest.resolve()
     extracted: list[str] = []
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             names = sorted(zf.namelist())
+            if len(names) > _MAX_EXTRACT_ENTRIES:
+                raise ValueError(
+                    f"archive contains too many entries ({len(names)} > {_MAX_EXTRACT_ENTRIES})"
+                )
+            total_bytes = 0
             for name in names:
                 if name.startswith("__MACOSX/") or name.endswith("/.DS_Store"):
                     continue
@@ -753,7 +771,16 @@ def _extract_archive_images(data: bytes, dest: Path) -> list[str]:
                 suffix = Path(name).suffix.lower()
                 if suffix not in IMAGE_EXTENSIONS:
                     continue
+                info = zf.getinfo(name)
+                # Skip symbolic links (external_attr high byte encodes mode).
+                if (info.external_attr >> 16) & 0o120000 == 0o120000:
+                    continue
+                total_bytes += info.file_size
+                if total_bytes > _MAX_EXTRACT_MB * 1024 * 1024:
+                    raise ValueError(f"uncompressed size exceeds limit ({_MAX_EXTRACT_MB} MB)")
                 target = dest / name
+                if not target.resolve().is_relative_to(dest_resolved):
+                    raise ValueError(f"path traversal detected: {name}")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with zf.open(name) as src, target.open("wb") as dst:
                     shutil.copyfileobj(src, dst)
