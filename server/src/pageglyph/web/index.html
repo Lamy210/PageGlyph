@@ -109,8 +109,20 @@
           </select>
         </label>
         <button class="primary" id="pdf-go">Translate PDF</button>
+        <button class="ghost" id="pdf-cancel" hidden>Cancel</button>
+        <button class="ghost" id="pdf-resume" hidden>Resume</button>
+        <button class="ghost" id="pdf-download" hidden>Download result</button>
         <span class="status" id="pdf-status"></span>
       </div>
+      <div id="pdf-progress" hidden>
+        <progress id="pdf-progress-bar" max="100" value="0"></progress>
+        <span id="pdf-progress-text">0 / 0</span>
+      </div>
+    </div>
+    <div class="card" id="pdf-jobs-card">
+      <h3 style="margin-top:0">Recent PDF jobs</h3>
+      <table><thead><tr><th>Status</th><th>File</th><th>Progress</th><th>Created</th><th>Actions</th></tr></thead>
+      <tbody id="pdf-jobs"></tbody></table>
     </div>
   </section>
 

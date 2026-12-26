@@ -184,36 +184,199 @@ $('text-go').addEventListener('click', async () => {
 });
 
 // -- PDF -----------------------------------------------------------------
-$('pdf-go').addEventListener('click', async () => {
-  const file = $('pdf-file').files[0];
-  if (!file) { setStatus('pdf-status', 'Choose a PDF first', 'error'); return; }
-  const button = $('pdf-go');
-  setBusy(button, true, 'Translating pages…');
-  setStatus('pdf-status', 'This can take a while for scanned documents.');
-  const body = new FormData();
-  body.append('file', file);
-  body.append('sourceLang', $('pdf-source').value);
-  body.append('targetLang', $('pdf-target').value);
-  try {
-    const response = await api('/api/v1/translate/pdf', { method: 'POST', body });
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'pageglyph-translated.pdf';
-    link.textContent = 'Download translated PDF';
-    link.className = 'primary';
-    const holder = $('pdf-status');
-    holder.replaceChildren(link);
-    const pages = response.headers.get('X-PageGlyph-Pages') || '?';
-    const extra = document.createTextNode(` ${pages} pages translated. `);
-    holder.prepend(extra);
-  } catch (error) {
-    setStatus('pdf-status', String(error.message || error), 'error');
-  } finally {
-    setBusy(button, false);
+{
+  const fileInput = $('pdf-file');
+  const goBtn = $('pdf-go');
+  const cancelBtn = $('pdf-cancel');
+  const resumeBtn = $('pdf-resume');
+  const downloadBtn = $('pdf-download');
+  const statusEl = $('pdf-status');
+  const progressWrap = $('pdf-progress');
+  const progressBar = $('pdf-progress-bar');
+  const progressText = $('pdf-progress-text');
+  const jobsBody = $('pdf-jobs');
+
+  let currentJobId = null;
+  let pollTimer = null;
+
+  fileInput.addEventListener('change', () => {
+    goBtn.disabled = !fileInput.files.length;
+  });
+
+  goBtn.addEventListener('click', async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    goBtn.disabled = true;
+    downloadBtn.hidden = true;
+    resumeBtn.hidden = true;
+    cancelBtn.hidden = false;
+    progressWrap.hidden = false;
+    progressBar.value = 0;
+    progressText.textContent = 'Uploading…';
+    setStatus(statusEl, '');
+
+    const form = new FormData();
+    form.append('file', file);
+    form.append('sourceLang', $('pdf-source').value);
+    form.append('targetLang', $('pdf-target').value);
+
+    try {
+      const res = await api('/api/v1/translate/pdf/jobs', { method: 'POST', body: form });
+      const job = await res.json();
+      currentJobId = job.id;
+      progressText.textContent = 'Queued…';
+      startPolling();
+      refreshJobs();
+    } catch (err) {
+      setStatus(statusEl, 'Upload failed: ' + err.message, 'error');
+      goBtn.disabled = false;
+      cancelBtn.hidden = true;
+      progressWrap.hidden = true;
+    }
+  });
+
+  cancelBtn.addEventListener('click', async () => {
+    if (!currentJobId) return;
+    cancelBtn.disabled = true;
+    try {
+      await api('/api/v1/translate/pdf/jobs/' + currentJobId, { method: 'DELETE' });
+    } catch (err) {
+      setStatus(statusEl, 'Cancel failed: ' + err.message, 'error');
+    }
+    cancelBtn.disabled = false;
+  });
+
+  resumeBtn.addEventListener('click', async () => {
+    if (!currentJobId) return;
+    resumeBtn.disabled = true;
+    cancelBtn.hidden = false;
+    downloadBtn.hidden = true;
+    progressWrap.hidden = false;
+    progressBar.value = 0;
+    progressText.textContent = 'Resuming…';
+    setStatus(statusEl, '');
+    try {
+      await api('/api/v1/translate/pdf/jobs/' + currentJobId + '/resume', { method: 'POST' });
+      startPolling();
+      refreshJobs();
+    } catch (err) {
+      setStatus(statusEl, 'Resume failed: ' + err.message, 'error');
+      resumeBtn.disabled = false;
+    }
+  });
+
+  function startPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(pollJob, 1500);
   }
-});
+
+  async function pollJob() {
+    if (!currentJobId) return;
+    try {
+      const res = await api('/api/v1/translate/pdf/jobs/' + currentJobId);
+      const job = await res.json();
+      const done = job.progress?.done || 0;
+      const total = job.progress?.total || 0;
+      progressBar.max = total || 100;
+      progressBar.value = done;
+      progressText.textContent = done + ' / ' + total;
+
+      if (job.status === 'completed') {
+        stopPolling();
+        setStatus(statusEl, 'Completed', 'ok');
+        cancelBtn.hidden = true;
+        resumeBtn.hidden = true;
+        if (job.resultUrl) {
+          downloadBtn.hidden = false;
+          downloadBtn.onclick = () => window.open(job.resultUrl, '_blank');
+        }
+        goBtn.disabled = false;
+      } else if (job.status === 'failed') {
+        stopPolling();
+        setStatus(statusEl, job.error || 'Failed', 'error');
+        cancelBtn.hidden = true;
+        resumeBtn.hidden = false;
+        resumeBtn.disabled = false;
+        goBtn.disabled = false;
+      } else if (job.status === 'cancelled') {
+        stopPolling();
+        setStatus(statusEl, 'Cancelled', 'error');
+        cancelBtn.hidden = true;
+        resumeBtn.hidden = false;
+        resumeBtn.disabled = false;
+        goBtn.disabled = false;
+      }
+      refreshJobs();
+    } catch (err) {
+      setStatus(statusEl, 'Poll error: ' + err.message, 'error');
+    }
+  }
+
+  function stopPolling() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  }
+
+  async function refreshJobs() {
+    try {
+      const res = await api('/api/v1/translate/pdf/jobs');
+      const data = await res.json();
+      const jobs = data.jobs || [];
+      jobsBody.replaceChildren();
+      for (const job of jobs) {
+        const tr = document.createElement('tr');
+        const status = document.createElement('td');
+        status.textContent = job.status;
+        if (job.status === 'completed') status.style.color = 'green';
+        else if (job.status === 'failed' || job.status === 'cancelled') status.style.color = 'red';
+        tr.appendChild(status);
+
+        const name = document.createElement('td');
+        name.textContent = job.sourceName || job.id.slice(0, 8);
+        tr.appendChild(name);
+
+        const prog = document.createElement('td');
+        const done = job.progress?.done || 0;
+        const total = job.progress?.total || 0;
+        prog.textContent = total ? `${done}/${total}` : '—';
+        tr.appendChild(prog);
+
+        const created = document.createElement('td');
+        created.textContent = new Date(job.created * 1000).toLocaleString();
+        tr.appendChild(created);
+
+        const actions = document.createElement('td');
+        if (job.status === 'completed' && job.resultUrl) {
+          const dl = document.createElement('a');
+          dl.href = job.resultUrl;
+          dl.textContent = 'Download';
+          dl.className = 'ghost';
+          dl.style.textDecoration = 'none';
+          actions.appendChild(dl);
+        } else if (job.status === 'failed' || job.status === 'cancelled') {
+          const rb = document.createElement('button');
+          rb.className = 'ghost';
+          rb.textContent = 'Resume';
+          rb.onclick = () => {
+            currentJobId = job.id;
+            resumeBtn.hidden = false;
+            resumeBtn.click();
+          };
+          actions.appendChild(rb);
+        }
+        tr.appendChild(actions);
+        jobsBody.appendChild(tr);
+      }
+    } catch { /* ignore list errors during polling */ }
+  }
+
+  // Load recent jobs on tab activation
+  for (const tab of document.querySelectorAll('[role="tab"]')) {
+    if (tab.dataset.tab === 'pdf') {
+      tab.addEventListener('click', refreshJobs);
+    }
+  }
+  refreshJobs();
+}
 
 loadStatus();
 

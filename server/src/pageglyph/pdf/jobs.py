@@ -72,6 +72,7 @@ class PdfJob:
             "updated": self.updated,
             "resultUrl": result_url or None,
             "attempts": self.attempts,
+            "sourceName": self.source_name,
         }
 
 
