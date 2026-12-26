@@ -112,7 +112,7 @@ class TextGroup:
         )
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        result: dict[str, Any] = {
             "id": self.id,
             "text": self.text,
             "target": self.target,
@@ -120,6 +120,9 @@ class TextGroup:
             "direction": self.direction,
             "lines": [line.to_imagetrans() for line in self.lines],
         }
+        if self.panel_id is not None:
+            result["panelId"] = self.panel_id
+        return result
 
 
 def join_lines(texts: list[str], direction: Direction = "horizontal") -> str:
@@ -178,6 +181,9 @@ class OcrResult:
     lines: list[TextLine]
     engine: str
     elapsed_ms: float = 0.0
+    #: Sub-threshold decorative text candidates stashed by OCR engines
+    #: when ``decorative_reocr`` is enabled.
+    decorative_candidates: list[tuple[Rect, float]] = field(default_factory=list)
 
 
 @dataclass
