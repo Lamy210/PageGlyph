@@ -183,6 +183,7 @@ class ArchiveJobStore:
                 self._threads.pop(job_id, None)
             shutil.rmtree(directory, ignore_errors=True)
             raise RuntimeError(f"could not start archive job: {exc}") from exc
+        log.info("job.created job_id=%s type=archive status=queued", job_id)
         return job
 
     def get(self, job_id: str) -> ArchiveJob | None:
@@ -430,6 +431,7 @@ class ArchiveJobStore:
             job.status = "running"
             job.updated = time.time()
             self._save(job)
+        log.info("job.running job_id=%s type=archive", job_id)
 
         # Extract images from the uploaded archive.
         work_dir = self.root / job_id
@@ -568,8 +570,17 @@ class ArchiveJobStore:
                 self._save(current)
                 discard = False
         if discard:
+            log.info("job.finished job_id=%s type=archive status=cancelled", job_id)
             result_path.unlink(missing_ok=True)
             return
+        log.info(
+            "job.finished job_id=%s type=archive status=%s pages=%d boxes=%d failed_pages=%d",
+            job_id,
+            current.status,
+            total,
+            boxes_count,
+            failed_count,
+        )
         # Keep extracted/ and translated/ for the side-by-side comparison view.
         # Only remove the pages checkpoint directory (progress metadata).
         shutil.rmtree(work_dir / "pages", ignore_errors=True)
@@ -655,6 +666,7 @@ class ArchiveJobStore:
                 self._save(job)
             except OSError as exc:
                 log.warning("could not persist archive job finish: %s", exc)
+        log.info("job.finished job_id=%s type=archive status=%s", job_id, final_status)
         result = self.root / job_id / "result.zip"
         if result.exists():
             result.unlink(missing_ok=True)

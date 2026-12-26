@@ -165,6 +165,7 @@ class PdfJobStore:
                 self._threads.pop(job_id, None)
             shutil.rmtree(directory, ignore_errors=True)
             raise RuntimeError(f"could not start PDF job: {exc}") from exc
+        log.info("job.created job_id=%s type=pdf status=queued", job_id)
         return job
 
     def get(self, job_id: str) -> PdfJob | None:
@@ -301,6 +302,7 @@ class PdfJobStore:
             job.status = "running"
             job.updated = time.time()
             self._save(job)
+        log.info("job.running job_id=%s type=pdf", job_id)
 
         def progress(done: int, total: int) -> None:
             with self._lock:
@@ -369,8 +371,15 @@ class PdfJobStore:
                 self._save(current)
                 discard = False
         if discard:
+            log.info("job.finished job_id=%s type=pdf status=cancelled", job_id)
             result.unlink(missing_ok=True)
             return
+        log.info(
+            "job.finished job_id=%s type=pdf status=completed pages=%d boxes=%d",
+            job_id,
+            len(pages),
+            sum(p.boxes for p in pages),
+        )
         shutil.rmtree(directory / "pages", ignore_errors=True)
         self._prune()
 
@@ -499,6 +508,7 @@ class PdfJobStore:
                 self._save(job)
             except OSError as exc:
                 log.warning("could not persist PDF job finish: %s", exc)
+        log.info("job.finished job_id=%s type=pdf status=%s", job_id, final_status)
         result = self.root / job_id / "result.pdf"
         if result.exists():
             result.unlink(missing_ok=True)
