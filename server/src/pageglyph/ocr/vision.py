@@ -146,5 +146,5 @@ class VisionOcrEngine(OcrEngine):
         }
         ocr_result = OcrResult(lines=lines, engine=self.name)
         if decorative_candidates:
-            ocr_result._decorative_candidates = decorative_candidates  # type: ignore[attr-defined]
+            ocr_result.decorative_candidates = decorative_candidates
         return ocr_result

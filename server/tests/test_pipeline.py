@@ -580,3 +580,39 @@ def test_pdf_rejects_out_of_range_dpi(pipeline):
 
     with pytest.raises(PdfError, match="dpi"):
         translate_pdf(b"%PDF-1.4\n", pipeline, pipeline.settings, dpi=10)
+
+
+def test_text_group_panel_id_round_trip():
+    """TextGroup.to_dict() and _restore_groups() must preserve panel_id."""
+    from pageglyph.core.pipeline import _restore_groups
+    from pageglyph.core.types import Rect, TextGroup, TextLine
+
+    line = TextLine(text="hello", rect=Rect(0, 0, 100, 20))
+    group = TextGroup(
+        lines=[line],
+        text="hello",
+        rect=Rect(0, 0, 100, 20),
+        direction="horizontal",
+        target="translated",
+        id=0,
+        panel_id=3,
+    )
+    serialized = [group.to_dict()]
+    restored = _restore_groups(serialized)
+    assert len(restored) == 1
+    assert restored[0].panel_id == 3
+
+
+def test_text_group_panel_id_none_omitted_from_dict():
+    """When panel_id is None, it should not appear in the serialized dict."""
+    from pageglyph.core.types import Rect, TextGroup, TextLine
+
+    line = TextLine(text="hello", rect=Rect(0, 0, 100, 20))
+    group = TextGroup(
+        lines=[line],
+        text="hello",
+        rect=Rect(0, 0, 100, 20),
+        panel_id=None,
+    )
+    d = group.to_dict()
+    assert "panelId" not in d
