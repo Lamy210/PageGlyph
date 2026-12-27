@@ -1,5 +1,9 @@
 # Proposal: Competitor Analysis & Feature Parity
 
+## Why
+
+PageGlyphの翻訳品質・性能を向上させるには、既存の競合製品やOSSの実装方式を深く理解し、再利用可能な設計・アルゴリズムを特定する必要がある。表面的な機能比較ではなく、実装レベルでの差分分析が不可欠である。
+
 ## Summary
 Immersive Translate, Torii, Koharu, BabelDOC等の競合製品・OSSについて、実際の動作・アーキテクチャ・アルゴリズム・使用モデルを調査し、PageGlyphとの機能・性能差分を整理する。
 
