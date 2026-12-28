@@ -17,4 +17,4 @@
 - [x] Region-level re-translation and re-rendering
 - [x] Vertical typesetting improvement
 - [x] Low-resolution / decorative text handling
-- [ ] Benchmark against Torii, Koharu, BallonsTranslator
+- [x] Benchmark against Torii, Koharu, BallonsTranslator
