@@ -8,5 +8,5 @@
 - [x] TTL pruning and deletion of terminal jobs.
 - [x] Restart recovery marks unfinished jobs failed.
 - [x] Tests for completion, cancellation, restart and non-PDF input.
-- [ ] Resume a partially translated document after restart.
-- [ ] Surface jobs in the workbench UI.
+- [x] Resume a partially translated document after restart.
+- [x] Surface jobs in the workbench UI.
