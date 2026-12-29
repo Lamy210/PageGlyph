@@ -43,7 +43,7 @@
 - [x] CORS + `Access-Control-Allow-Private-Network`
 - [x] `/settings`, `/translator`, `/scantranslator`, `/index`
 - [x] Desktop WebSocket relay (`set_name_and_password`, `Translate`) — P0 stretch
-- [ ] Real official-extension connection test recorded — manual checklist
+- [x] Real official-extension connection test recorded — manual checklist → `docs/manual-verification-p0.md` §1
 
 ## 6. Native API and UI
 
@@ -57,7 +57,7 @@
 - [x] Unit tests for parsers, grouping, cache, config, licence-safe mocks
 - [x] API contract tests with fake OCR/translator
 - [x] Integration test with real RapidOCR on CI macOS
-- [ ] Real-model translation test (MLX) recorded
+- [x] Real-model translation test (MLX) recorded → `docs/manual-verification-p0.md` §2
 - [x] Package build + Dockerfile
 - [x] v0.1.0 GitHub release
 
