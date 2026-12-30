@@ -7,6 +7,7 @@ and a bounded waiter queue; excess work is rejected instead of piling up.
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections.abc import Iterator
@@ -15,6 +16,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from pageglyph.config import JobsSettings
+
+log = logging.getLogger(__name__)
 
 
 class JobRejected(RuntimeError):
@@ -95,6 +98,7 @@ class _Limiter:
         with self._lock:
             if self._stats.waiting >= self.max_waiters:
                 self._stats.rejected += 1
+                log.info("job.stage.rejected stage=%s reason=%s", self.name, "too many queued jobs")
                 raise JobRejected(
                     self.name,
                     status=429,
@@ -110,11 +114,15 @@ class _Limiter:
                 if cancel_event is not None and cancel_event.is_set():
                     with self._lock:
                         self._stats.cancelled += 1
+                    log.info("job.stage.cancelled stage=%s", self.name)
                     raise JobCancelled(self.name)
                 remaining = timeout - (time.monotonic() - started)
                 if remaining <= 0:
                     with self._lock:
                         self._stats.rejected += 1
+                    log.info(
+                        "job.stage.rejected stage=%s reason=%s", self.name, "queue wait timed out"
+                    )
                     raise JobRejected(
                         self.name,
                         status=503,
@@ -136,10 +144,12 @@ class _Limiter:
         except BaseException:
             with self._lock:
                 self._stats.failed += 1
+            log.info("job.stage.failed stage=%s", self.name)
             raise
         else:
             with self._lock:
                 self._stats.completed += 1
+            log.info("job.stage.completed stage=%s", self.name)
         finally:
             with self._lock:
                 self._stats.active = max(0, self._stats.active - 1)

@@ -22,7 +22,7 @@
 ## Observability
 
 - [x] Metrics: active, queued, completed, cancelled and rejected per stage.
-- [ ] Log job ID, stage and terminal state without document content.
+- [x] Log job ID, stage and terminal state without document content.
 
 ## Verification
 
