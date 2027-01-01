@@ -114,3 +114,39 @@ def test_image_cache_capacity_evicts_oldest(tmp_path):
     assert count == 2
     assert cache.get_image("k0") is None
     assert cache.get_image("k3") is not None
+
+
+def test_ocr_cache_capacity_evicts_oldest(tmp_path):
+    cache = Cache(tmp_path / "c.sqlite3", enabled=True, max_ocr_entries=2)
+    lines = [TextLine(text="a", rect=Rect(0, 0, 1, 1), score=0.9, direction="horizontal")]
+    for index in range(4):
+        key = digest("ocr", f"img{index}")
+        cache.put_ocr(key, OcrResult(lines=lines, engine="fake"))
+    count = cache.connection().execute("SELECT COUNT(*) FROM ocr").fetchone()[0]
+    assert count == 2
+    assert cache.get_ocr(digest("ocr", "img0")) is None
+    assert cache.get_ocr(digest("ocr", "img3")) is not None
+
+
+def test_page_stats_capacity_evicts_oldest(tmp_path):
+    cache = Cache(tmp_path / "c.sqlite3", enabled=True, max_page_stats_entries=3)
+    for _ in range(5):
+        cache.record_page(kind="/translate", pages=1, seconds=1.0, engine="e", model="m")
+    count = cache.connection().execute("SELECT COUNT(*) FROM page_stats").fetchone()[0]
+    assert count == 3
+
+
+def test_stats_includes_cap_information(tmp_path):
+    cache = Cache(
+        tmp_path / "c.sqlite3",
+        enabled=True,
+        max_entries=100,
+        max_ocr_entries=50,
+        max_image_entries=20,
+        max_page_stats_entries=200,
+    )
+    s = cache.stats()
+    assert s["translations"]["cap"] == 100
+    assert s["ocr"]["cap"] == 50
+    assert s["images"]["cap"] == 20
+    assert s["page_stats"]["cap"] == 200
