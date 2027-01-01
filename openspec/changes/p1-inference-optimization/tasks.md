@@ -26,7 +26,7 @@
 
 - [x] Rendered-image cache keyed by image+settings+target
 - [ ] Parallel OCR for multi-image batches with bounded workers
-- [ ] PDF job queue with progress and resume
+- [x] PDF job queue with progress and resume
 - [x] SQLite cache pruning and size caps
 - [x] Benchmark suite: cold/warm, fixture set, memory
 - [x] Recorded benchmark report in `docs/benchmarks/`
@@ -41,7 +41,7 @@
 ## Reliability
 
 - [x] Provider contract tests (Ollama, LM Studio, vLLM)
-- [ ] Retry/backoff and circuit breaker metrics
+- [x] Retry/backoff and circuit breaker metrics
 - [x] Crash-safe cache writes
 - [ ] Long-run soak test (500 images)
 
