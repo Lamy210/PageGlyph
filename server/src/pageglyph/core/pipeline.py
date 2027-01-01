@@ -106,6 +106,12 @@ class Pipeline:
     def set_translator(self, translator: Translator | None) -> None:
         self._translator = translator
 
+    def set_metrics(self, metrics: object) -> None:
+        """Attach a Metrics instance to the translator (if it supports it)."""
+        translator = self.translator
+        if hasattr(translator, "_metrics"):
+            translator._metrics = metrics  # type: ignore[attr-defined]
+
     @property
     def last_error(self) -> str:
         return self._last_error
@@ -215,7 +221,9 @@ class Pipeline:
                 and getattr(translator, "supports_segment_ids", False)
                 else None
             )
-            with self.scheduler.stage("translate", cancel_event=cancel_event, job_id=series_id or ""):
+            with self.scheduler.stage(
+                "translate", cancel_event=cancel_event, job_id=series_id or ""
+            ):
                 result = translator.translate(
                     TranslationRequest(
                         texts=missing,
@@ -340,7 +348,10 @@ class Pipeline:
         report("ocr")
         ocr_started = time.perf_counter()
         ocr_result = self.ocr_image(
-            decoded, source_lang=source, cache=not no_cache, cancel_event=cancel_event,
+            decoded,
+            source_lang=source,
+            cache=not no_cache,
+            cancel_event=cancel_event,
             job_id=job_id,
         )
         ocr_ms = (time.perf_counter() - ocr_started) * 1000
@@ -536,7 +547,10 @@ class Pipeline:
                 }
             )
         ocr_result = self.ocr_image(
-            decoded, source_lang=source_lang, cache=False, cancel_event=cancel_event,
+            decoded,
+            source_lang=source_lang,
+            cache=False,
+            cancel_event=cancel_event,
             job_id=job_id,
         )
         source_text = " ".join(line.text for line in ocr_result.lines if line.text).strip()

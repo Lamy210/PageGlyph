@@ -114,6 +114,7 @@ def create_app(settings: Settings | None = None, pipeline: Pipeline | None = Non
         app.state.settings = settings
         app.state.pipeline = pipeline or Pipeline(settings)
         app.state.metrics = Metrics()
+        app.state.pipeline.set_metrics(app.state.metrics)
         app.state.monitor = Monitor(store_previews=settings.server.status_preview)
         if getattr(app.state, "desktop_relay", None) is None:
             app.state.desktop_relay = DesktopRelayHub()

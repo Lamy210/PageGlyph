@@ -17,21 +17,26 @@ _lock = threading.Lock()
 _cache: dict[str, Translator] = {}
 
 
-def build_translator(settings: TranslateSettings, *, use_cache: bool = True) -> Translator:
+def build_translator(
+    settings: TranslateSettings,
+    *,
+    use_cache: bool = True,
+    metrics: object | None = None,
+) -> Translator:
     key = _settings_key(settings)
     if use_cache:
         with _lock:
             cached = _cache.get(key)
             if cached is not None:
                 return cached
-    translator = _build(settings)
+    translator = _build(settings, metrics=metrics)
     if use_cache:
         with _lock:
             _cache[key] = translator
     return translator
 
 
-def _build(settings: TranslateSettings) -> Translator:
+def _build(settings: TranslateSettings, *, metrics: object | None = None) -> Translator:
     provider = settings.provider.lower().strip()
     if provider in {"none", "identity", "off"}:
         from .identity import IdentityTranslator
@@ -55,6 +60,7 @@ def _build(settings: TranslateSettings) -> Translator:
         return OllamaTranslator(
             host=host,
             model=settings.model,
+            metrics=metrics,
             **settings_kwargs(settings),
         )
     if provider in {"openai", "lmstudio", "vllm", "openai-compatible"}:
@@ -70,6 +76,7 @@ def _build(settings: TranslateSettings) -> Translator:
             api_key=settings.api_key.get_secret_value() if settings.api_key else "",
             allow_external=settings.allow_external,
             provider_label=provider if provider != "openai-compatible" else "openai",
+            metrics=metrics,
             **settings_kwargs(settings),
         )
     if provider != "auto":
@@ -86,6 +93,7 @@ def _build(settings: TranslateSettings) -> Translator:
             model=settings.model,
             api_key=settings.api_key.get_secret_value() if settings.api_key else "",
             allow_external=settings.allow_external,
+            metrics=metrics,
             **settings_kwargs(settings),
         )
 
@@ -93,7 +101,9 @@ def _build(settings: TranslateSettings) -> Translator:
 
     if ollama_available():
         try:
-            return OllamaTranslator(model=settings.model, **settings_kwargs(settings))
+            return OllamaTranslator(
+                model=settings.model, metrics=metrics, **settings_kwargs(settings)
+            )
         except TranslationError as exc:
             log.info("Ollama detected but unusable: %s", exc)
 

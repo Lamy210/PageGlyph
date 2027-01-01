@@ -50,6 +50,7 @@ class OllamaTranslator(OpenAICompatibleTranslator):
         max_input_chars: int = 10000,
         strategy: str = "batched-json",
         json_mode: bool = False,
+        metrics: object | None = None,
     ) -> None:
         self.ollama_host = host.rstrip("/")
         self._discovered = model or discover_model(self.ollama_host)
@@ -74,6 +75,7 @@ class OllamaTranslator(OpenAICompatibleTranslator):
             provider_label="ollama",
             json_mode=json_mode,
             prompt_profile="hymt" if self._raw_template else "",
+            metrics=metrics,
         )
 
     # -- Hy-MT3 raw-template support ---------------------------------

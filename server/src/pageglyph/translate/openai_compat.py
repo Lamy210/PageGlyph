@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from pageglyph.core.metrics import CircuitBreaker, Metrics
 from pageglyph.core.prompts import is_hymt_model
 from pageglyph.core.types import TranslationRequest, TranslationResult
 
@@ -116,6 +117,7 @@ class OpenAICompatibleTranslator(Translator):
         json_mode: bool = False,
         prompt_profile: str = "",
         allow_private_fetch: bool | None = None,
+        metrics: Metrics | None = None,
     ) -> None:
         self.base_url = base_url
         self.model = model
@@ -134,6 +136,8 @@ class OpenAICompatibleTranslator(Translator):
         )
         self._client_lock = threading.Lock()
         self.prompt_profile = prompt_profile or ("hymt" if is_hymt_model(model) else "generic")
+        self._metrics = metrics
+        self._circuit_breaker = CircuitBreaker(threshold=5)
         # Gemma 4 enables thinking by default.  Translation wants the answer,
         # not a reasoning trace (and a small token budget can otherwise return
         # an empty string).  Ollama's OpenAI surface honours this field.
@@ -286,6 +290,10 @@ class OpenAICompatibleTranslator(Translator):
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         url = chat_endpoint(self.base_url)
+        if self._circuit_breaker.is_open:
+            raise TranslationError(
+                f"{self.name} circuit breaker open after {self._circuit_breaker.consecutive_failures} consecutive failures"
+            )
         last_error: Exception | None = None
         http_ms = 0.0
         retry_ms = 0.0
@@ -306,6 +314,14 @@ class OpenAICompatibleTranslator(Translator):
                     body["_pg_http_ms"] = round(http_ms)
                     body["_pg_retry_ms"] = round(retry_ms)
                     body["_pg_http_attempts"] = attempt + 1
+                # Record metrics on success
+                if self._metrics is not None:
+                    self._metrics.inc("translate_requests_total")
+                    self._metrics.observe("translate_http_duration", http_ms / 1000.0)
+                    if retry_ms > 0:
+                        self._metrics.inc("translate_retries_total", attempt)
+                        self._metrics.observe("translate_retry_duration", retry_ms / 1000.0)
+                self._circuit_breaker.record_success()
                 return body
             except (httpx.HTTPError, KeyError, ValueError) as exc:
                 last_error = exc
@@ -314,6 +330,15 @@ class OpenAICompatibleTranslator(Translator):
                     retry_ms += delay * 1000
                     time.sleep(delay)
                     continue
+        # Record metrics on failure
+        if self._metrics is not None:
+            self._metrics.inc("translate_requests_total")
+            self._metrics.inc("translate_errors_total")
+            self._metrics.observe("translate_http_duration", http_ms / 1000.0)
+            if retry_ms > 0:
+                self._metrics.inc("translate_retries_total", 2)
+                self._metrics.observe("translate_retry_duration", retry_ms / 1000.0)
+        self._circuit_breaker.record_failure()
         if isinstance(last_error, httpx.HTTPStatusError):
             body = last_error.response.text[:300]
             raise TranslationError(

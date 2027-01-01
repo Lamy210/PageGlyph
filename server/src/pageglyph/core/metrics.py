@@ -49,6 +49,43 @@ class Metrics:
             return "\n".join(lines) + "\n"
 
 
+class CircuitBreaker:
+    """Simple consecutive-failure circuit breaker.
+
+    After ``threshold`` consecutive failures the breaker trips open.
+    It resets to closed on the next success, or after ``reset_s`` seconds
+    in the half-open state (not time-based here — reset on success only,
+    keeping it synchronous and dependency-free).
+    """
+
+    def __init__(self, threshold: int = 5) -> None:
+        self.threshold = max(1, threshold)
+        self._failures = 0
+        self._tripped = False
+        self._lock = threading.Lock()
+
+    @property
+    def is_open(self) -> bool:
+        with self._lock:
+            return self._tripped
+
+    def record_success(self) -> None:
+        with self._lock:
+            self._failures = 0
+            self._tripped = False
+
+    def record_failure(self) -> None:
+        with self._lock:
+            self._failures += 1
+            if self._failures >= self.threshold:
+                self._tripped = True
+
+    @property
+    def consecutive_failures(self) -> int:
+        with self._lock:
+            return self._failures
+
+
 def _metric_name(name: str) -> str:
     return "pageglyph_" + "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in name)
 
