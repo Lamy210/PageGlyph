@@ -50,3 +50,6 @@ extension/.paddleocr-entry.mjs
 # Downloaded dataset images (regenerate via scripts/dataset_adapter.py)
 fixtures/datasets/
 .wxt/
+
+# Kander local project binding (contains no secrets, but is host-specific)
+.kander-config.json
