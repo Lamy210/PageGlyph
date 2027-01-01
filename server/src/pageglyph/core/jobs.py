@@ -94,11 +94,15 @@ class _Limiter:
         self,
         timeout: float,
         cancel_event: threading.Event | None = None,
+        job_id: str = "",
     ) -> Iterator[None]:
         with self._lock:
             if self._stats.waiting >= self.max_waiters:
                 self._stats.rejected += 1
-                log.info("job.stage.rejected stage=%s reason=%s", self.name, "too many queued jobs")
+                log.info(
+                    "job stage",
+                    extra={"job_id": job_id, "stage": self.name, "state": "rejected"},
+                )
                 raise JobRejected(
                     self.name,
                     status=429,
@@ -107,6 +111,10 @@ class _Limiter:
                 )
             self._stats.waiting += 1
             self._stats.max_waiting = max(self._stats.max_waiting, self._stats.waiting)
+        log.info(
+            "job stage",
+            extra={"job_id": job_id, "stage": self.name, "state": "queued"},
+        )
         acquired = False
         started = time.monotonic()
         try:
@@ -114,14 +122,18 @@ class _Limiter:
                 if cancel_event is not None and cancel_event.is_set():
                     with self._lock:
                         self._stats.cancelled += 1
-                    log.info("job.stage.cancelled stage=%s", self.name)
+                    log.info(
+                        "job stage",
+                        extra={"job_id": job_id, "stage": self.name, "state": "cancelled"},
+                    )
                     raise JobCancelled(self.name)
                 remaining = timeout - (time.monotonic() - started)
                 if remaining <= 0:
                     with self._lock:
                         self._stats.rejected += 1
                     log.info(
-                        "job.stage.rejected stage=%s reason=%s", self.name, "queue wait timed out"
+                        "job stage",
+                        extra={"job_id": job_id, "stage": self.name, "state": "rejected"},
                     )
                     raise JobRejected(
                         self.name,
@@ -139,17 +151,27 @@ class _Limiter:
                     self._stats.active += 1
                     self._stats.wait_seconds += time.monotonic() - started
                     self._stats.wait_samples += 1
+        log.info(
+            "job stage",
+            extra={"job_id": job_id, "stage": self.name, "state": "started"},
+        )
         try:
             yield
         except BaseException:
             with self._lock:
                 self._stats.failed += 1
-            log.info("job.stage.failed stage=%s", self.name)
+            log.info(
+                "job stage",
+                extra={"job_id": job_id, "stage": self.name, "state": "failed"},
+            )
             raise
         else:
             with self._lock:
                 self._stats.completed += 1
-            log.info("job.stage.completed stage=%s", self.name)
+            log.info(
+                "job stage",
+                extra={"job_id": job_id, "stage": self.name, "state": "completed"},
+            )
         finally:
             with self._lock:
                 self._stats.active = max(0, self._stats.active - 1)
@@ -178,12 +200,13 @@ class JobScheduler:
         name: str,
         *,
         cancel_event: threading.Event | None = None,
+        job_id: str = "",
     ) -> Iterator[None]:
         limiter = self._limiters.get(name)
         if limiter is None or not self.enabled:
             yield
             return
-        with limiter.slot(self.queue_timeout_s, cancel_event=cancel_event):
+        with limiter.slot(self.queue_timeout_s, cancel_event=cancel_event, job_id=job_id):
             yield
 
     def snapshot(self) -> dict[str, Any]:

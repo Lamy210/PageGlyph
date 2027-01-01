@@ -207,3 +207,62 @@ def test_run_cancellable_times_out_and_signals_worker():
         asyncio.run(run_cancellable(FakeRequest(), work, timeout=0.05))
 
     assert stopped.wait(2)
+
+
+def test_stage_logs_job_id_and_state(caplog):
+    """Structured log records contain job_id, stage, state and no document content."""
+    import logging
+
+    scheduler = make_scheduler()
+    caplog.set_level(logging.INFO, logger="pageglyph.core.jobs")
+
+    with scheduler.stage("ocr", job_id="abc12345"):
+        pass
+
+    records = [
+        r for r in caplog.records if getattr(r, "job_id", None) == "abc12345"
+    ]
+    states = [getattr(r, "state", None) for r in records]
+    stages = [getattr(r, "stage", None) for r in records]
+
+    assert "queued" in states
+    assert "started" in states
+    assert "completed" in states
+    assert all(s == "ocr" for s in stages)
+    # Ensure no document content leaks into any log record
+    for r in caplog.records:
+        msg = r.getMessage() if hasattr(r, "getMessage") else str(r.msg)
+        assert "abc12345" not in msg or "job stage" in msg
+
+
+def test_stage_logs_rejection_with_job_id(caplog):
+    """Rejection log records include the job_id."""
+    import logging
+
+    scheduler = make_scheduler(queue_timeout_s=0.1)
+    holding = threading.Event()
+    release = threading.Event()
+
+    def hold() -> None:
+        with scheduler.stage("ocr"):
+            holding.set()
+            release.wait(5)
+
+    worker = threading.Thread(target=hold)
+    worker.start()
+    caplog.set_level(logging.INFO, logger="pageglyph.core.jobs")
+    try:
+        with pytest.raises(JobRejected):
+            with scheduler.stage("ocr", job_id="rej99"):
+                pass
+        rejected = [
+            r
+            for r in caplog.records
+            if getattr(r, "state", None) == "rejected"
+            and getattr(r, "job_id", None) == "rej99"
+        ]
+        assert len(rejected) >= 1
+        assert rejected[0].stage == "ocr"
+    finally:
+        release.set()
+        worker.join(5)

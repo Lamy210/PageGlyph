@@ -9,6 +9,7 @@ import logging
 import sqlite3
 import threading
 import time
+import uuid
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -129,6 +130,7 @@ class Pipeline:
         source_lang: str = "auto",
         cache: bool | None = None,
         cancel_event: threading.Event | None = None,
+        job_id: str = "",
     ) -> OcrResult:
         languages = ocr_languages_for(source_lang, self.settings.ocr.languages)
         use_cache = self.settings.ocr.cache if cache is None else cache
@@ -153,7 +155,7 @@ class Pipeline:
             cached = self.cache.get_ocr(key)
             if cached is not None:
                 return cached
-        with self.scheduler.stage("ocr", cancel_event=cancel_event):
+        with self.scheduler.stage("ocr", cancel_event=cancel_event, job_id=job_id or ""):
             result = self.ocr.recognize(
                 decoded.image, languages, max_side=self.settings.ocr.max_side
             )
@@ -213,7 +215,7 @@ class Pipeline:
                 and getattr(translator, "supports_segment_ids", False)
                 else None
             )
-            with self.scheduler.stage("translate", cancel_event=cancel_event):
+            with self.scheduler.stage("translate", cancel_event=cancel_event, job_id=series_id or ""):
                 result = translator.translate(
                     TranslationRequest(
                         texts=missing,
@@ -254,6 +256,8 @@ class Pipeline:
         cancel_event: threading.Event | None = None,
         series_id: str = "",
     ) -> PageResult:
+        job_id = series_id or uuid.uuid4().hex[:8]
+
         def check_cancel() -> None:
             if cancel_event is not None and cancel_event.is_set():
                 raise TranslationCancelled("translation cancelled")
@@ -336,7 +340,8 @@ class Pipeline:
         report("ocr")
         ocr_started = time.perf_counter()
         ocr_result = self.ocr_image(
-            decoded, source_lang=source, cache=not no_cache, cancel_event=cancel_event
+            decoded, source_lang=source, cache=not no_cache, cancel_event=cancel_event,
+            job_id=job_id,
         )
         ocr_ms = (time.perf_counter() - ocr_started) * 1000
         check_cancel()
@@ -455,7 +460,7 @@ class Pipeline:
         if not without_image:
             report("render")
             render_started = time.perf_counter()
-            with self.scheduler.stage("render", cancel_event=cancel_event):
+            with self.scheduler.stage("render", cancel_event=cancel_event, job_id=job_id):
                 rendered = self._render(decoded.image, groups, target)
             image_bytes, media_type = encode_image(
                 rendered, fmt=fmt, quality=self.settings.image.quality
@@ -513,7 +518,9 @@ class Pipeline:
         progress: ProgressCallback | None = None,
         on_details: DetailsCallback | None = None,
         cancel_event: threading.Event | None = None,
+        series_id: str = "",
     ) -> dict[str, Any]:
+        job_id = series_id or uuid.uuid4().hex[:8]
         if progress:
             progress("ocr", 0, 1)
         decoded = data if isinstance(data, DecodedImage) else decode_image(data)
@@ -529,7 +536,8 @@ class Pipeline:
                 }
             )
         ocr_result = self.ocr_image(
-            decoded, source_lang=source_lang, cache=False, cancel_event=cancel_event
+            decoded, source_lang=source_lang, cache=False, cancel_event=cancel_event,
+            job_id=job_id,
         )
         source_text = " ".join(line.text for line in ocr_result.lines if line.text).strip()
         target = normalize(target_lang or self.settings.translate.target_lang)
@@ -551,6 +559,7 @@ class Pipeline:
                 translator=translator,
                 use_cache=True,
                 cancel_event=cancel_event,
+                series_id=job_id,
             )
             targets.append({"engine": translator.name, "text": translations[0]})
             if on_details:
