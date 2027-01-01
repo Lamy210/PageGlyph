@@ -85,6 +85,7 @@ class Cache:
         max_entries: int = 0,
         max_ocr_entries: int = 0,
         max_image_entries: int = 0,
+        max_page_stats_entries: int = 0,
     ) -> None:
         self.path = path
         self.enabled = enabled
@@ -94,6 +95,7 @@ class Cache:
         self.max_entries = max_entries
         self.max_ocr_entries = max_ocr_entries
         self.max_image_entries = max_image_entries
+        self.max_page_stats_entries = max_page_stats_entries
         self._local = threading.local()
         if enabled:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -298,6 +300,7 @@ class Cache:
                 "VALUES(?,?,?,?,?,?,?)",
                 (time.time(), kind, pages, seconds / pages, engine, model, 1 if success else 0),
             )
+            self._trim("page_stats", self.max_page_stats_entries)
 
     def page_stats(self, limit: int = 500) -> dict[str, object]:
         if not self.enabled:
@@ -327,11 +330,17 @@ class Cache:
             return {"enabled": False}
         conn = self.connection()
         result: dict[str, object] = {"enabled": True, "path": str(self.path)}
+        caps = {
+            "translations": self.max_entries,
+            "ocr": self.max_ocr_entries,
+            "images": self.max_image_entries,
+            "page_stats": self.max_page_stats_entries,
+        }
         for table in ("translations", "ocr", "images"):
             row = conn.execute(f"SELECT COUNT(*), COALESCE(SUM(hits),0) FROM {table}").fetchone()
-            result[table] = {"entries": int(row[0]), "hits": int(row[1])}
+            result[table] = {"entries": int(row[0]), "hits": int(row[1]), "cap": caps[table]}
         row = conn.execute("SELECT COUNT(*) FROM page_stats").fetchone()
-        result["page_stats"] = {"entries": int(row[0])}
+        result["page_stats"] = {"entries": int(row[0]), "cap": caps["page_stats"]}
         return result
 
     def prune(self, days: int | None = None) -> int:

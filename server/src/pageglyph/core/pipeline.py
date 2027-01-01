@@ -68,6 +68,7 @@ class Pipeline:
                 max_entries=settings.translate.cache_max_entries,
                 max_ocr_entries=settings.cache.max_ocr_entries,
                 max_image_entries=settings.cache.max_image_entries,
+                max_page_stats_entries=settings.cache.max_page_stats_entries,
             )
         )
         self._ocr = ocr

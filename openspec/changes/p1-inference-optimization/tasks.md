@@ -27,7 +27,7 @@
 - [x] Rendered-image cache keyed by image+settings+target
 - [ ] Parallel OCR for multi-image batches with bounded workers
 - [ ] PDF job queue with progress and resume
-- [ ] SQLite cache pruning and size caps
+- [x] SQLite cache pruning and size caps
 - [x] Benchmark suite: cold/warm, fixture set, memory
 - [x] Recorded benchmark report in `docs/benchmarks/`
 

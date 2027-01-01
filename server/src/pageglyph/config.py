@@ -177,6 +177,7 @@ class CacheSettings(BaseModel):
     #: Per-table entry caps; 0 means unlimited.  Oldest entries are evicted.
     max_ocr_entries: int = 20_000
     max_image_entries: int = 2_000
+    max_page_stats_entries: int = 50_000
 
 
 class PdfSettings(BaseModel):
