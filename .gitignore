@@ -53,3 +53,7 @@ fixtures/datasets/
 
 # Kander local project binding (contains no secrets, but is host-specific)
 .kander-config.json
+
+# Paperclip and Kander local artifacts (never committed)
+.paperclip/
+AGENTS.md
