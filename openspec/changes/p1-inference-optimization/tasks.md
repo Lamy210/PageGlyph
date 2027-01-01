@@ -50,6 +50,6 @@
 - [ ] Adaptive Inference Engine: content-type-based model selection (Fast/Balanced/Quality/LowMemory)
 - [ ] Bubble-level OCR + translation + restoration pipeline integration
 - [ ] Serifu/onoma/narration classifier implementation
-- [ ] Glossary + translation memory schema (SQLite)
+- [x] Glossary + translation memory schema (SQLite)
 - [ ] LaMa/MI-GAN image restoration evaluation for per-bubble processing
 - [ ] Panel-level context window (prev/next panel reference)
