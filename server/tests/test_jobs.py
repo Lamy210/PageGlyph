@@ -219,9 +219,7 @@ def test_stage_logs_job_id_and_state(caplog):
     with scheduler.stage("ocr", job_id="abc12345"):
         pass
 
-    records = [
-        r for r in caplog.records if getattr(r, "job_id", None) == "abc12345"
-    ]
+    records = [r for r in caplog.records if getattr(r, "job_id", None) == "abc12345"]
     states = [getattr(r, "state", None) for r in records]
     stages = [getattr(r, "stage", None) for r in records]
 
@@ -252,14 +250,12 @@ def test_stage_logs_rejection_with_job_id(caplog):
     worker.start()
     caplog.set_level(logging.INFO, logger="pageglyph.core.jobs")
     try:
-        with pytest.raises(JobRejected):
-            with scheduler.stage("ocr", job_id="rej99"):
-                pass
+        with pytest.raises(JobRejected), scheduler.stage("ocr", job_id="rej99"):
+            pass
         rejected = [
             r
             for r in caplog.records
-            if getattr(r, "state", None) == "rejected"
-            and getattr(r, "job_id", None) == "rej99"
+            if getattr(r, "state", None) == "rejected" and getattr(r, "job_id", None) == "rej99"
         ]
         assert len(rejected) >= 1
         assert rejected[0].stage == "ocr"
