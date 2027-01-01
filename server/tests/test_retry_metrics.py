@@ -2,22 +2,11 @@
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
+import pytest
 
-# Ensure correct worktree src is on path
-_src = str(Path(__file__).resolve().parent.parent / "src")
-if _src not in sys.path:
-    sys.path.insert(0, _src)
-for _mod in list(sys.modules):
-    if _mod.startswith("pageglyph"):
-        del sys.modules[_mod]
-
-import pytest  # noqa: E402
-
-from pageglyph.core.metrics import CircuitBreaker, Metrics  # noqa: E402
-from pageglyph.translate.base import TranslationError  # noqa: E402
-from pageglyph.translate.openai_compat import OpenAICompatibleTranslator  # noqa: E402
+from pageglyph.core.metrics import CircuitBreaker, Metrics
+from pageglyph.translate.base import TranslationError
+from pageglyph.translate.openai_compat import OpenAICompatibleTranslator
 
 
 class TestCircuitBreaker:
